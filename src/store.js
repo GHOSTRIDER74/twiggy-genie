@@ -1,0 +1,134 @@
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { ensure } from "./catalog.js";
+
+const derive = promisify(scrypt);
+const digest = (s) => createHash("sha256").update(s).digest("hex");
+export const id = () => randomBytes(24).toString("base64url");
+export const phases = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
+
+export function store(path, clock = Date.now, step = 30000) {
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,profile TEXT NOT NULL,cart TEXT DEFAULT '[]',revision INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),expires INTEGER);
+ CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY REFERENCES users(id),token TEXT UNIQUE,revision INTEGER,expires INTEGER,high INTEGER);
+ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),snapshot TEXT,placed INTEGER,cancelled INTEGER DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);`);
+  const get = (q, ...args) => db.prepare(q).get(...args);
+  const run = (q, ...args) => db.prepare(q).run(...args);
+  function issue(uid) {
+    const token = id();
+    run(
+      "INSERT INTO sessions VALUES(?,?,?)",
+      digest(token),
+      uid,
+      clock() + 86400000,
+    );
+    return { token };
+  }
+  async function register(profile, email = null, password = null) {
+    const uid = id(),
+      salt = id();
+    const hash = password ? await derive(password, salt, 64) : null;
+    ensure(
+      !email || !get("SELECT id FROM users WHERE email=?", email),
+      "EXISTS",
+      "Email already registered",
+      409,
+    );
+    run(
+      "INSERT INTO users(id,email,salt,hash,profile) VALUES(?,?,?,?,?)",
+      uid,
+      email,
+      salt,
+      hash,
+      JSON.stringify(profile),
+    );
+    return issue(uid);
+  }
+  async function login(email, password) {
+    const u = get("SELECT * FROM users WHERE email=?", email);
+    const hash = await derive(password, u?.salt ?? id(), 64);
+    ensure(
+      u && timingSafeEqual(hash, u.hash),
+      "LOGIN",
+      "Check your email and password",
+      401,
+    );
+    return issue(u.id);
+  }
+  function user(uid) {
+    const row = get("SELECT profile,cart,revision FROM users WHERE id=?", uid);
+    return {
+      uid,
+      profile: JSON.parse(row.profile),
+      cart: JSON.parse(row.cart),
+      revision: row.revision,
+    };
+  }
+  function save(u, cart, profile = u.profile) {
+    run(
+      "UPDATE users SET cart=?,profile=?,revision=revision+1 WHERE id=?",
+      JSON.stringify(cart),
+      JSON.stringify(profile),
+      u.uid,
+    );
+    run("DELETE FROM previews WHERE uid=?", u.uid);
+  }
+  function tx(fn) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      db.exec("COMMIT");
+      return result;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  function history(uid, orderId) {
+    return db
+      .prepare(
+        "SELECT * FROM orders WHERE uid=? AND (? IS NULL OR id=?) ORDER BY placed DESC LIMIT 20",
+      )
+      .all(uid, orderId ?? null, orderId ?? null)
+      .map((o) => ({
+        ...JSON.parse(o.snapshot),
+        order_id: o.id,
+        placed_at: o.placed,
+        status: o.cancelled
+          ? "CANCELLED"
+          : phases[Math.min(4, Math.floor((clock() - o.placed) / step))],
+      }));
+  }
+  return {
+    get,
+    run,
+    tx,
+    register,
+    login,
+    clock,
+    user,
+    save,
+    history,
+    close: () => db.close(),
+    authenticate(token) {
+      const session = get(
+        "SELECT uid FROM sessions WHERE hash=? AND expires>?",
+        digest(token),
+        clock(),
+      );
+      ensure(session, "AUTH", "A valid bearer token is required", 401);
+      return session.uid;
+    },
+    logout: (token) => run("DELETE FROM sessions WHERE hash=?", digest(token)),
+  };
+}

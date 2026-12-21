@@ -1,0 +1,106 @@
+import express from "express";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import { z } from "zod";
+import { cities, allergens, profile, Problem, ensure } from "./catalog.js";
+import { invoke } from "./commerce.js";
+
+const credentials = z.strictObject({
+  email: z.email().max(254).toLowerCase(),
+  password: z.string().min(10).max(128),
+});
+export function appFor(db, mount = () => {}) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(
+    helmet({
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    }),
+    express.json({ limit: "24kb" }),
+  );
+  app.get("/health", (_, res) => res.json({ ok: true }));
+  app.get("/api/options", (_, res) => res.json({ cities, allergens }));
+  app.use(express.static("public"));
+  app.use((req, res, next) => {
+    const origin = req.get("origin");
+    ensure(
+      !origin ||
+        origin === "http://" + req.get("host") ||
+        origin === "https://" + req.get("host") ||
+        origin === process.env.PUBLIC_ORIGIN,
+      "ORIGIN",
+      "Invalid origin",
+      403,
+    );
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  app.use(
+    ["/api/auth", "/api/eval"],
+    rateLimit({
+      windowMs: 60000,
+      limit: 80,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
+  app.post("/api/eval/token", async (req, res) =>
+    res.json(await db.register(profile.parse(req.body))),
+  );
+  app.post("/api/auth/signup", async (req, res) => {
+    const a = credentials.extend({ profile }).parse(req.body);
+    res.status(201).json(await db.register(a.profile, a.email, a.password));
+  });
+  app.post("/api/auth/login", async (req, res) => {
+    const { email, password } = credentials.parse(req.body);
+    res.json(await db.login(email, password));
+  });
+  app.use((req, res, next) => {
+    req.token = /^Bearer ([\w-]+)$/i.exec(req.get("authorization"))?.[1] ?? "";
+    req.uid = db.authenticate(req.token);
+    next();
+  });
+  app.post("/api/logout", (req, res) => {
+    db.logout(req.token);
+    res.sendStatus(204);
+  });
+  app.get("/api/profile", (req, res) => res.json(db.user(req.uid).profile));
+  app.put("/api/profile", (req, res) => {
+    const p = profile.parse(req.body);
+    db.tx(() => db.save(db.user(req.uid), [], p));
+    res.json(p);
+  });
+  app.get("/api/orders", (req, res) => res.json(db.history(req.uid)));
+  app.get("/api/cart", (req, res) =>
+    res.json(invoke(db, req.uid, "view_cart", {})),
+  );
+  app.post("/api/commerce/:name", (req, res) =>
+    res.json(invoke(db, req.uid, req.params.name, req.body ?? {})),
+  );
+  mount(app, db);
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof z.ZodError)
+      return res
+        .status(400)
+        .json({
+          code: "INPUT",
+          message: err.issues
+            .map((i) => i.path.join(".") + " " + i.message)
+            .join(", "),
+        });
+    if (err instanceof Problem) {
+      if (err.status === 401) res.set("WWW-Authenticate", "Bearer");
+      return res
+        .status(err.status)
+        .json({ code: err.code, message: err.message });
+    }
+    if (err.status === 400 || err.status === 413)
+      return res
+        .status(err.status)
+        .json({ code: "BODY", message: "Invalid or oversized JSON" });
+    console.error(err);
+    res.status(500).json({ code: "INTERNAL", message: "Something went wrong" });
+  });
+  return app;
+}

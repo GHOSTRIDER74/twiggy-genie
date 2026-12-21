@@ -1,0 +1,10 @@
+node_modules/
+twiggy_genie_v1/
+*.zip
+*.sqlite*
+.env*
+*.log
+.tmp/
+coverage/
+playwright-report/
+test-results/

@@ -1,0 +1,357 @@
+import { z } from "zod";
+import {
+  byRestaurant,
+  byDish,
+  compatible,
+  details,
+  matches,
+  search,
+  ensure,
+  diet,
+  allergyList,
+  cities,
+} from "./catalog.js";
+import { id } from "./store.js";
+const price = z.number().int().nonnegative();
+const spice = z.number().int().min(1).max(5);
+const filters = {
+  query: z.string().trim().max(100).optional(),
+  veg: z.boolean().optional(),
+  diet: diet.optional(),
+  exclude_allergens: allergyList.optional(),
+  min_price: price.optional(),
+  max_price: price.optional(),
+  min_spice: spice.optional(),
+  max_spice: spice.optional(),
+  max_eta: price.optional(),
+};
+const item = z.object({
+  id: z.string(),
+  name: z.string(),
+  restaurant_id: z.string(),
+  price,
+  prep_minutes: price,
+  rating: z.number(),
+  spice_level: spice,
+  veg_type: z.enum(["veg", "egg", "nonveg"]),
+  jain_friendly: z.boolean(),
+  allergens: z.array(z.string()),
+  eta_minutes: price,
+});
+const restaurant = z.object({
+  id: z.string(),
+  name: z.string(),
+  city: z.string(),
+  cuisine: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  rating: z.number(),
+  open_hours: z.string(),
+  is_open: z.boolean(),
+  price_band: price,
+  distance_km: z.number(),
+  travel_minutes: price,
+});
+const cart = z.object({
+  items: z.array(item.extend({ quantity: price })),
+  restaurant: restaurant.nullable(),
+  total: price,
+  budget: price,
+  eta_minutes: price,
+  revision: price,
+});
+const order = cart.extend({
+  order_id: z.string(),
+  status: z.enum([
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CANCELLED",
+  ]),
+  placed_at: price,
+  address: z.string(),
+});
+const key = z.string().min(1).max(80);
+const spec = (description, input, output, execute) => ({
+  description,
+  input: z.strictObject(input),
+  output,
+  execute,
+});
+function local(r, p) {
+  ensure(
+    r && r.city === p.city,
+    "LOCATION",
+    "Restaurant unavailable in your city",
+    404,
+  );
+  return r;
+}
+function summarize(u) {
+  const p = u.profile;
+  let restaurant = null,
+    total = 0,
+    eta_minutes = 0;
+  const items = u.cart.map(({ dish_id, quantity }) => {
+    const d = byDish.get(dish_id);
+    ensure(d, "DISH", "Unknown dish", 404);
+    const r = local(byRestaurant.get(d.restaurant_id), p);
+    ensure(r.is_open, "CLOSED", "This restaurant is closed");
+    ensure(
+      !restaurant || restaurant.id === r.id,
+      "MIXED",
+      "Use one restaurant per cart. Clear the cart to switch.",
+    );
+    ensure(compatible(d, p), "UNSAFE", "Dish conflicts with diet or allergens");
+    ensure(
+      quantity >= 1 && quantity <= 99,
+      "QUANTITY",
+      "Choose 1 to 99 portions",
+    );
+    restaurant = details(r, p);
+    const eta = d.prep_minutes + restaurant.travel_minutes;
+    eta_minutes = Math.max(eta_minutes, eta);
+    total += d.price * quantity;
+    return { ...d, quantity, eta_minutes: eta };
+  });
+  ensure(
+    total <= p.budget,
+    "BUDGET",
+    "Total ₹" +
+      total +
+      " exceeds your ₹" +
+      p.budget +
+      " budget. Change your profile to raise the limit.",
+  );
+  return {
+    items,
+    restaurant,
+    total,
+    eta_minutes,
+    budget: p.budget,
+    revision: u.revision,
+  };
+}
+function track(db, u, a) {
+  const result = db.history(u.uid, a.order_id)[0];
+  ensure(result, "ORDER", "Order not found", 404);
+  return result;
+}
+export const tools = {
+  search_restaurants: spec(
+    "Find local restaurants. Filters apply together to the same safe dish. Prices in INR, ETA in minutes. Closed venues hidden by default.",
+    {
+      ...filters,
+      city: z.enum(cities).optional(),
+      cuisine: z.string().trim().max(60).optional(),
+      min_rating: z.number().min(0).max(5).optional(),
+      open_only: z.boolean().optional(),
+    },
+    z.object({
+      restaurants: z.array(
+        restaurant.extend({
+          min_price: price,
+          eta_minutes: price,
+          best_match: item,
+        }),
+      ),
+    }),
+    (_, u, a) => ({ restaurants: search(u.profile, a) }),
+  ),
+  get_menu: spec(
+    "Read compatible menu items for a restaurant, with dish IDs and ETA.",
+    { restaurant_id: key, ...filters },
+    z.object({ restaurant, dishes: z.array(item) }),
+    (_, u, a) => {
+      const r = local(byRestaurant.get(a.restaurant_id), u.profile);
+      return {
+        restaurant: details(r, u.profile),
+        dishes: matches(r, u.profile, a),
+      };
+    },
+  ),
+  add_to_cart: spec(
+    "Add portions (default 1). mode set sets absolute quantity, 0 removes. replace_dish_id swaps atomically. mode clear empties cart. Optional expected_revision rejects stale edits.",
+    {
+      dish_id: key.optional(),
+      quantity: z.number().int().min(0).max(99).default(1),
+      mode: z.enum(["add", "set", "clear"]).default("add"),
+      replace_dish_id: key.optional(),
+      expected_revision: price.optional(),
+    },
+    cart,
+    (db, u, a) => {
+      ensure(
+        a.expected_revision == null || u.revision === a.expected_revision,
+        "STALE",
+        "Cart changed. Check your cart again.",
+        409,
+      );
+      const next = new Map(u.cart.map((i) => [i.dish_id, i.quantity]));
+      if (a.mode === "clear") next.clear();
+      else {
+        ensure(
+          a.dish_id && byDish.has(a.dish_id),
+          "DISH",
+          "Select a valid dish",
+        );
+        if (a.replace_dish_id)
+          ensure(
+            next.delete(a.replace_dish_id),
+            "MISSING",
+            "Item is no longer in the cart",
+          );
+        if (!a.quantity)
+          ensure(
+            next.delete(a.dish_id),
+            "MISSING",
+            "Item is no longer in the cart",
+          );
+        else
+          next.set(
+            a.dish_id,
+            a.quantity + (a.mode === "set" ? 0 : (next.get(a.dish_id) ?? 0)),
+          );
+      }
+      const rows = Array.from(next, ([dish_id, quantity]) => ({
+        dish_id,
+        quantity,
+      }));
+      const result = summarize({ ...u, cart: rows, revision: u.revision + 1 });
+      db.save(u, rows);
+      return result;
+    },
+  ),
+  view_cart: spec(
+    "Read the authenticated user’s cart and revision.",
+    {},
+    cart,
+    (_, u) => summarize(u),
+  ),
+  preview_order: spec(
+    "Show this summary to the user. Ask for explicit approval. Previews expire in 5 minutes. Above ₹2,000 ask again after the first approval.",
+    { expected_revision: price.optional() },
+    cart.extend({
+      confirmation_id: key,
+      expires_at: price,
+      requires_extra_confirmation: z.boolean(),
+      address: z.string(),
+    }),
+    (db, u, a) => {
+      ensure(u.cart.length, "EMPTY", "Your cart is empty");
+      ensure(
+        a.expected_revision == null || u.revision === a.expected_revision,
+        "STALE",
+        "Cart changed. Check your cart again.",
+        409,
+      );
+      const summary = summarize(u),
+        token = id(),
+        expires = db.clock() + 300000,
+        high = summary.total > 2000;
+      db.run(
+        "INSERT OR REPLACE INTO previews VALUES(?,?,?,?,?)",
+        u.uid,
+        token,
+        u.revision,
+        expires,
+        Number(high),
+      );
+      return {
+        ...summary,
+        confirmation_id: token,
+        expires_at: expires,
+        requires_extra_confirmation: high,
+        address: u.profile.address,
+      };
+    },
+  ),
+  place_order: spec(
+    "Only after approval of preview_order. Above ₹2,000 the first attempt returns CONFIRM_AGAIN. Ask again then retry the same id with confirm_high_value true.",
+    { confirmation_id: key, confirm_high_value: z.boolean().optional() },
+    order,
+    (db, u, a) => {
+      const t = db.get(
+        "SELECT * FROM previews WHERE uid=? AND token=? AND revision=? AND expires>?",
+        u.uid,
+        a.confirmation_id,
+        u.revision,
+        db.clock(),
+      );
+      ensure(
+        t && u.cart.length,
+        "PREVIEW",
+        "Missing, expired or changed preview. Review again.",
+        409,
+      );
+      const summary = summarize(u);
+      if (summary.total > 2000) {
+        if (t.high === 1) {
+          db.run("UPDATE previews SET high=2 WHERE uid=?", u.uid);
+          return { challenge: true };
+        }
+        ensure(
+          a.confirm_high_value === true,
+          "CONFIRM_AGAIN",
+          "Please explicitly confirm this high-value order again.",
+          409,
+        );
+      }
+      const order_id = id();
+      db.run(
+        "INSERT INTO orders(id,uid,snapshot,placed) VALUES(?,?,?,?)",
+        order_id,
+        u.uid,
+        JSON.stringify({ ...summary, address: u.profile.address }),
+        db.clock(),
+      );
+      db.save(u, []);
+      return track(db, u, { order_id });
+    },
+  ),
+  track_order: spec(
+    "Track your order by ID or latest if omitted.",
+    { order_id: key.optional() },
+    order,
+    track,
+  ),
+  cancel_order: spec(
+    "Cancel a specific order before preparation starts.",
+    { order_id: key },
+    order,
+    (db, u, a) => {
+      const o = track(db, u, a);
+      ensure(
+        ["PLACED", "ACCEPTED"].includes(o.status),
+        "TOO_LATE",
+        "This order can no longer be cancelled",
+        409,
+      );
+      db.run(
+        "UPDATE orders SET cancelled=1 WHERE uid=? AND id=?",
+        u.uid,
+        a.order_id,
+      );
+      return track(db, u, a);
+    },
+  ),
+};
+export function invoke(db, uid, name, input) {
+  const tool = Object.hasOwn(tools, name) && tools[name];
+  ensure(tool, "TOOL", "Unknown action", 404);
+  const args = tool.input.parse(input);
+  const result = db.tx(() => {
+    const out = tool.execute(db, db.user(uid), args);
+    return out.challenge ? out : tool.output.parse(out);
+  });
+  // The challenge transition must commit even though no order was created.
+  ensure(
+    !result.challenge,
+    "CONFIRM_AGAIN",
+    "Please confirm this order over ₹2,000 a second time.",
+    409,
+  );
+  return result;
+}
