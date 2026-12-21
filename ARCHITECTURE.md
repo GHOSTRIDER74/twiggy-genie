@@ -1,0 +1,88 @@
+# How Twiggy handles an order
+
+One Node process serves three interfaces. The browser talks to Genie, Genie acts as an MCP client, and the MCP server invokes the same commerce functions as the HTTP API.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|POST chat| G[Genie]
+  G -->|SDK client over loopback HTTP| M[MCP server]
+  X[External MCP client] -->|Bearer + POST /mcp| M
+  M --> C[Commerce functions]
+  R[REST client] -->|POST /api/commerce/tool| C
+  C --> S[(SQLite)]
+  C --> D[Catalogue in memory]
+  S --> E[Status simulator]
+  E -->|SSE| B
+```
+
+## Where to read the code
+
+| Module                                                  | Responsibility                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------- |
+| [app.js](src/app.js)                                    | Authentication, profile updates, public endpoints and HTTP errors |
+| [catalog.js](src/catalog.js)                            | Field allowlist, user constraints, search and distance            |
+| [store.js](src/store.js)                                | Accounts, sessions, transactions and simulated status             |
+| [commerce.js](src/commerce.js)                          | Input and output schemas, invariants, checkout and cancellation   |
+| [mcp.js](src/mcp.js)                                    | Authenticated, stateless Streamable HTTP transport                |
+| [client.js](src/client.js)                              | Official MCP client used by Genie                                 |
+| [chat.js](src/chat.js)                                  | Conversation isolation, streamed messages and SSE                 |
+| [intent.js](src/intent.js) and [genie.js](src/genie.js) | Intent recognition, decisions, edits and approval                 |
+| [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
+| [public/app.js](public/app.js)                          | UI, account controls, cart, voice and tracking                    |
+
+## Identity and isolation
+
+Each test token creates a user, including when two profiles are identical. A registered account stores a salt and scrypt password hash. Session records store a SHA-256 digest of a random 192-bit bearer token. The browser uses session storage. Logout revokes the server-side session.
+
+The authenticated request supplies the owner. A tool cannot supply a user ID. Database lookups scope orders and previews to that owner. A profile replacement clears cart lines and bumps the revision. SQLite uses WAL and immediate transactions. A cart contains only dish IDs and quantities. The service resolves unit prices from the pinned catalogue on every mutation.
+
+## What the catalogue guarantees
+
+The source ZIP is checked against a pinned digest. Restaurant objects cross an explicit field allowlist. Descriptions are omitted entirely, including all eight injection strings. They never enter tool results, instructions, the optional model or the browser. Dish names are data. The UI escapes catalogue and user strings.
+
+All searches stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
+
+Travel time is the ceiling of great-circle distance in kilometres multiplied by 60/25. The default origin is the arithmetic mean of restaurant coordinates in the selected city. A pair of profile coordinates overrides it. Text addresses are delivery labels. A single dish ETA is prep plus travel. Parallel kitchen preparation makes a cart ETA the longest prep plus one trip. No extra fees are simulated.
+
+The parser operates on the dataset's vocabulary. Unusual phrasing can be misunderstood. This simulator relies on dataset allergen labels and has no cross-contact or kitchen verification.
+
+## When Genie asks
+
+1. A standalone affirmative can use only the current conversation’s pending preview. An unrelated turn discards that pending approval.
+2. Missing targets such as “make it two” with an empty cart trigger one clarifying question.
+3. Browsing collects up to three compatible options. Selection checks the cart revision. An unavailable item can produce a suggested alternative. Neither step writes a substitution automatically.
+4. For a direct request, Genie calls search and menu, ranks by dish rating and ETA, then edits and previews. It retains parsed budget and diet restrictions across follow-ups. The optional recommender has a single allowlisted function and cannot issue commerce calls.
+5. Only a subsequent affirmative attempts placement. Above ₹2,000 the server requires a second exchange. A second affirmative sends the explicit flag.
+
+Almost all actions flow through the same MCP client. Genie uses the authenticated profile and recent order history as context for preferences and “my usual”. The final cart payload and SSE snapshots are direct owner-scoped reads. No bearer token or confirmation ID appears in the chat trace.
+
+## Why the preview lives in code
+
+A confirmation is a random capability indexed by owner, cart revision and expiration. At most one exists per owner. Another preview replaces it. Every accepted edit revokes it. The server rechecks diet, allergens, price, city, open state and quantity before writing an immutable order snapshot.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant G as Genie
+  participant C as Commerce via MCP
+  G->>C: preview_order(expected_revision)
+  C-->>G: items, total, ETA, address, ID, expiry
+  G-->>U: Display preview
+  U->>G: yes
+  G->>C: place_order(ID)
+  opt Total above ₹2,000
+    C-->>G: CONFIRM_AGAIN
+    G-->>U: Display amount again
+    U->>G: yes
+    G->>C: place_order(ID, confirm_high_value=true)
+  end
+  C-->>G: PLACED
+```
+
+The first high-value request commits a challenge transition without creating an order. The order insert, cart clear and preview deletion share one transaction. Two simultaneous placement calls can produce only one order. The server enforces this sequence for every client. External clients are responsible for displaying the preview and obtaining human consent. The bearer protocol cannot attest to a human click in another application.
+
+## Lifecycle and operating limits
+
+Order status advances by elapsed time since placement. Every 30 seconds it progresses from PLACED through ACCEPTED, PREPARING and OUT_FOR_DELIVERY to DELIVERED. Cancellation is allowed only in the first two phases. A persisted cancellation overrides the clock. An authenticated event stream checks for changes every 2.5 seconds and pushes updates to chat and cart.
+
+Chat context is process-local, keyed by user and conversation, and evicted after 30 minutes of inactivity on subsequent requests. Only one chat turn per user runs at once. A process restart loses conversational context. A persistent SQLite volume retains accounts, carts and order records. A horizontally scaled service would require shared conversation state and coordinated storage. Before a wider rollout add guest retention limits, deployment-specific rate limits, monitoring and a policy for real identity and payment verification.

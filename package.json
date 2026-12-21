@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "start": "node src/server.js",
     "eval": "node scripts/eval.js",
     "seed": "node scripts/seed.js",

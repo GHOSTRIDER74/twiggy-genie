@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!public/
+!public/**
+!scripts/
+!scripts/seed.js
+!src/
+!src/**

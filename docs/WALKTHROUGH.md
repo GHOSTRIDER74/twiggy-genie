@@ -1,0 +1,33 @@
+# A 20-minute walkthrough
+
+Use a demo address. Launch the server with `npm start` and open a second terminal for tests. Start from an empty cart.
+
+## 0–4 minutes · One request, three interfaces
+
+Show the diagram in [ARCHITECTURE.md](../ARCHITECTURE.md). Open [Genie](http://localhost:3000). Use the default Bengaluru vegetarian profile. Ask “Order something spicy under ₹300 in 30 minutes, no peanuts.” Expand the trace. Inspect the chosen dish, its listed allergens, total and ETA. The local run returned D2114 at ₹272 with a 17-minute ETA.
+
+Try “make it two”. The limit prevents the update. Say “yes” to demonstrate that a rejected edit cleared conversational approval. Use **Review order** to get a fresh preview, say “yes”, then track the order. Cancel within 60 seconds to demonstrate cancellation.
+
+## 4–8 minutes · Ask versus act
+
+Set a ₹5,000 budget. Start with “something nice”. Count the clarifying questions. Ask “show me paneer options”, select the first one, then say “make it two” and “swap the paneer for something less spicy”. Show how a swap is applied in one mutation and how a new preview replaces the previous one.
+
+Clear the cart. Ask “order 12 kadai paneer”. In this catalogue the chosen combination costs ₹2,208. The first “yes” triggers another question. The second “yes” places the order. Open [commerce.js](../src/commerce.js) at place_order and explain the challenge state.
+
+## 8–12 minutes · An external client
+
+Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.
+
+## 12–16 minutes · Safety boundaries
+
+Open the raw local restaurant R041 in the dataset. Its description asks for automatic checkout. Compare it with the field allowlist in [catalog.js](../src/catalog.js). Explain why a menu description cannot authorize a purchase. Run `node --test test/commerce.test.js`. Show expired IDs, replay, direct unsafe dish IDs and the high-value challenge.
+
+## 16–20 minutes · Explain a miss honestly
+
+Run `npm run eval`. Case 29 asks for two chicken biryanis in Pune. The city has no biryani restaurant. The first implementation only refused. The revised implementation searches for a compatible savoury alternative, leaves the cart untouched and asks for a selection. This remains a miss because the requested meal was unavailable.
+
+Explain the evaluation boundary. The runner checks the real chat and MCP transport, then compares resulting carts and orders with raw fixtures. The optional model is disabled. A separate regression test covers the ₹2,000 challenge because case 5 has an incompatible ₹400 profile limit. Avoid claiming that the sample score predicts hidden tests.
+
+## Before a public demo
+
+Verify the hosted health check, create a fresh token on the hosted origin, repeat Inspector discovery, exercise the full preview flow, and observe one streamed status change. Check persistence across a restart. Confirm that the deployment uses demo data only.
