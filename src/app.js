@@ -81,14 +81,12 @@ export function appFor(db, mount = () => {}) {
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof z.ZodError)
-      return res
-        .status(400)
-        .json({
-          code: "INPUT",
-          message: err.issues
-            .map((i) => i.path.join(".") + " " + i.message)
-            .join(", "),
-        });
+      return res.status(400).json({
+        code: "INPUT",
+        message: err.issues
+          .map((i) => i.path.join(".") + " " + i.message)
+          .join(", "),
+      });
     if (err instanceof Problem) {
       if (err.status === 401) res.set("WWW-Authenticate", "Bearer");
       return res

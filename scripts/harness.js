@@ -1,0 +1,55 @@
+import { appFor } from "../src/app.js";
+import { store } from "../src/store.js";
+import { mount } from "../src/chat.js";
+export async function harness() {
+  const db = store(":memory:");
+  const server = appFor(db, mount).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  const base = "http://127.0.0.1:" + server.address().port;
+  async function session(profile) {
+    const token = (
+      await (
+        await fetch(base + "/api/eval/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(profile),
+        })
+      ).json()
+    ).token;
+    if (!token) throw Error("Failed to mint test token");
+    const headers = {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    };
+    const get = async (path) =>
+      (await fetch(base + "/api/" + path, { headers })).json();
+    const send = async (text) => {
+      const res = await fetch(base + "/api/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ text }),
+      });
+      const events = (await res.text())
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      const result = events.at(-1);
+      return {
+        ...result,
+        calls: events.filter((e) => e.type === "tool").map((e) => e.name),
+        stream: events
+          .filter((e) => e.type === "delta")
+          .map((e) => e.text)
+          .join(""),
+      };
+    };
+    return { get, send };
+  }
+  return {
+    session,
+    close() {
+      server.close();
+      db.close();
+    },
+  };
+}

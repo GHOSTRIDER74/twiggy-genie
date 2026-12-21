@@ -30,3 +30,7 @@ npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header 
 | cancel_order | `{"order_id":"FROM_PLACE"}` before preparation |
 
 The latest preview for this user and cart revision expires after five minutes. After a CONFIRM_AGAIN error, ask for a second explicit approval and retry with the same ID and `confirm_high_value: true`. An early flag cannot bypass the challenge. All transactions are simulated.
+
+## Local agent evaluation
+
+Run `npm run eval` to exercise the streaming chat over HTTP, the official MCP client/server pair, and an isolated in-memory database. See [the measured run](eval-results.json). 35/40 task successes, zero measured constraint violations, 3.55 tool calls and 155.55 ms per task, $0 model spend with the deterministic parser. Of 17 placements, 6 clarifications and 17 refusals, five refusals count as misses. Cases 5, 15 and 29 ask for biryani unavailable locally. Cases 20 and 34 lack a local dessert within the cap. The high-value path is separately tested with a feasible cart.
