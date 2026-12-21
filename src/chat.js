@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { memoryFor } from "./memory.js";
 import { connect } from "./client.js";
 import { Problem, ensure } from "./catalog.js";
 import { respond, callTool } from "./genie.js";
@@ -27,7 +28,9 @@ export function mount(app, db, recommend) {
     const controller = new AbortController();
     const { signal } = controller;
     res.once("close", () => controller.abort());
-    const history = (state.turns ?? []).map((t) => t.user);
+    const history = (state.turns ?? [])
+      .filter((t) => t.kind !== "memory" && t.kind !== "refuse")
+      .map((t) => t.user);
     const profile = db.user(uid).profile;
     res
       .set({
@@ -66,7 +69,9 @@ export function mount(app, db, recommend) {
         state,
         call,
         profile,
-        history: () => db.history(uid),
+        memory: memoryFor(db, uid),
+        explain: (search) => emit({ type: "intent", search }),
+        history: () => db.recentOrders(uid),
         recommend: recommend
           ? async (input) => {
               return recommend(input, {

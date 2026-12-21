@@ -288,6 +288,19 @@ async function send(text) {
           " ms";
         reply.querySelector(".trace").append(step);
       }
+      if (e.type === "intent") {
+        const { dish, cuisine, portions, budget, max_eta, priority } = e.search;
+        const step = document.createElement("div");
+        step.textContent = [
+          portions + " × " + (dish || cuisine || "menu item"),
+          "up to " + money(budget),
+          max_eta && max_eta + " min",
+          priority,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        reply.querySelector(".trace").append(step);
+      }
       if (e.type === "model") {
         if (e.retry && e.phase === "writing") {
           buffer.reset();
@@ -296,12 +309,12 @@ async function send(text) {
         const step = document.createElement("div");
         step.textContent =
           (e.retry ? "Retry · " : "") +
-          (e.phase === "writing" ? "Writing · " : "Dish search · ") +
+          (e.phase === "writing" ? "Writing · " : "Food intent · ") +
           e.model;
         reply.querySelector(".trace").append(step);
         summary.textContent =
           e.phase === "matching"
-            ? "Finding a match…"
+            ? "Understanding your request…"
             : "Writing with " + e.model + "…";
       }
       if (e.type === "fallback") {
@@ -351,6 +364,12 @@ async function send(text) {
     e.options?.forEach((name, i) =>
       actions.append(promptButton(name, "Option " + (i + 1))),
     );
+    if (e.kind === "memory") {
+      actions.append(
+        promptButton("Suggest for me", "Suggest something for me"),
+        promptButton("Forget preferences", "Forget my preferences"),
+      );
+    }
     if (e.kind === "placed")
       actions.append(promptButton("Track order", "Track my order"));
     if (e.kind === "refuse" && cart.items.length)

@@ -47,6 +47,7 @@ export async function harness(model) {
       return {
         ...result,
         calls: events.filter((e) => e.type === "tool").map((e) => e.name),
+        search: events.find((e) => e.type === "intent")?.search,
         attempts: events.filter((e) => e.type === "model"),
         tokens: visible.filter((e) => e.source === "model").length,
         fallback: events.some((e) => e.type === "fallback"),

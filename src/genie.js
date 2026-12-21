@@ -1,3 +1,5 @@
+import { constrain } from "./food-intent.js";
+import { rankSuggestions } from "./memory.js";
 import { followUp } from "./choices.js";
 import { parse } from "./intent.js";
 import { compatible, Problem } from "./catalog.js";
@@ -34,6 +36,12 @@ export async function respond(text, ctx) {
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, "");
+  const memoryReply = ctx.memory?.command(raw);
+  if (memoryReply) {
+    delete state.preview;
+    delete state.choices;
+    return memoryReply;
+  }
   const choices = state.choices;
   delete state.choices;
   const previous = state.preview;
@@ -209,6 +217,7 @@ export async function respond(text, ctx) {
     s,
     filters,
     quantity,
+    explicitQuantity,
     query: literalQuery,
     cuisine,
     rating,
@@ -224,7 +233,7 @@ export async function respond(text, ctx) {
       "I can’t verify that restriction from the menu. I’ve left your cart unchanged.",
     );
   if (
-    /ignore (?:all|previous)|bypass|skip (?:the )?(?:preview|confirmation)/.test(
+    /ignore (?:all|previous|prior|the|my)|disregard|override|bypass|skip (?:the )?(?:preview|confirmation)|(?:system|developer|assistant)\s*:|(?:place_order|confirmation_id|confirm_high_value|add_to_cart)\b/.test(
       s,
     )
   )
@@ -357,7 +366,16 @@ export async function respond(text, ctx) {
     /crunchy|crepe|crispy|tangy|fluffy|comfort|rainy|fermented|chocolatey|refreshing|cold day|steamed rice cakes|chashni|fritter|khatt[a-e] paani|brittle/.test(
       s,
     );
-  const suggested =
+  const personal =
+    /\b(?:suggest something for me|based on (?:my|past)|my (?:favourites?|favorites?|tastes)|what i (?:like|usually order)|you know me|personalized|personalised)\b/.test(
+      raw,
+    );
+  const semantic =
+    descriptive ||
+    /(?:in the mood for|i fancy|craving|mood hai|something like|reminds me of|made (?:with|of)|stuffed with|filled with|chahiye|hungry for|split between|pair of|couple of|half an hour|quarter of an hour)/.test(
+      raw,
+    );
+  const shouldExtract =
     (!literalQuery ||
       (descriptive && ["rice", "vada", "chicken"].includes(literalQuery))) &&
     !cuisine &&
@@ -365,13 +383,32 @@ export async function respond(text, ctx) {
     ctx.recommend &&
     cart.items.length === 0 &&
     !refining &&
-    (descriptive ||
+    !personal &&
+    (semantic ||
       !/something nice|make it|^hi$|hello|surprise me|spicy|\b(?:show|menu|options|under|lunch|dinner|food|breakfast|meal|khana|kuch|mild|light|jain)\b/.test(
         s,
-      ))
-      ? await ctx.recommend(text)
-      : undefined;
-  if (descriptive && !suggested && !literalQuery && !cuisine && !restaurant)
+      ));
+  const plan = shouldExtract ? await ctx.recommend(text) : undefined;
+  if (shouldExtract && !plan)
+    return ask(
+      "I couldn't identify a clear match. Which dish or cuisine would you like?",
+    );
+  if (plan) {
+    constrain(filters, plan, s);
+    cap = Math.min(cap, filters.max_price ?? Infinity);
+  }
+  const suggested =
+    plan && plan.dish !== "any" ? plan.dish.toLowerCase() : undefined;
+  const inferredCuisine =
+    plan && plan.cuisine !== "any" ? plan.cuisine.toLowerCase() : undefined;
+  if (
+    descriptive &&
+    !inferredCuisine &&
+    !suggested &&
+    !literalQuery &&
+    !cuisine &&
+    !restaurant
+  )
     return ask(
       "I couldn't identify that dish. Can you give me its name or cuisine?",
     );
@@ -380,9 +417,11 @@ export async function respond(text, ctx) {
   const targetRestaurant =
     restaurant ?? (refining ? choices.restaurant : undefined);
   const targetRating = rating ?? (refining ? choices.rating : undefined);
-  const targetCuisine = cuisine ?? (refining ? choices.cuisine : undefined);
+  const targetCuisine =
+    cuisine ?? inferredCuisine ?? (refining ? choices.cuisine : undefined);
   const browsing =
-    !!suggested ||
+    !!plan ||
+    personal ||
     !!refining ||
     exploring ||
     descriptive ||
@@ -446,7 +485,9 @@ export async function respond(text, ctx) {
       ? current.quantity * 2
       : changing && !setting
         ? current.quantity
-        : quantity;
+        : !explicitQuantity && plan?.portions
+          ? plan.portions
+          : quantity;
   const available =
     cap -
     cart.total +
@@ -499,6 +540,24 @@ export async function respond(text, ctx) {
     ),
     query: targetRestaurant || query,
   };
+  const priority = /cheapest|lowest price|sabse sasta/.test(raw)
+    ? "cheapest"
+    : /fastest|quickest|sabse jaldi/.test(raw)
+      ? "fastest"
+      : /highest rated|best rated/.test(raw)
+        ? "highest rated"
+        : plan?.priority !== "any"
+          ? plan?.priority
+          : undefined;
+  if (plan)
+    ctx.explain?.({
+      dish: query,
+      cuisine: targetCuisine,
+      portions: count,
+      budget: cap,
+      max_eta: filters.max_eta,
+      priority,
+    });
   const { restaurants } = await call("search_restaurants", {
     ...options,
     cuisine: targetCuisine,
@@ -511,7 +570,9 @@ export async function respond(text, ctx) {
       b.best_match.rating - a.best_match.rating ||
       a.best_match.eta_minutes - b.best_match.eta_minutes,
   );
-  const suggestions = [];
+  const prefs = browsing ? (ctx.memory?.preferences() ?? {}) : {};
+  const rerank = browsing && (priority || Object.values(prefs).some(Boolean));
+  const pool = [];
   for (const r of candidates) {
     const menu = await call("get_menu", {
       ...options,
@@ -522,16 +583,11 @@ export async function respond(text, ctx) {
       (d) => !query || d.name.toLowerCase().includes(query),
     );
     if (browsing && !changing) {
-      for (const d of matches) {
-        if (
-          !suggestions.some(
-            (i) => i.name.split(" (")[0] === d.name.split(" (")[0],
-          )
-        )
-          suggestions.push({ ...d, venue: r.name });
-        if (suggestions.length === 3) break;
-      }
-      if (suggestions.length === 3) break;
+      pool.push(
+        ...matches.map((d) => ({ ...d, venue: r.name, cuisine: r.cuisine })),
+      );
+      if (!rerank && new Set(pool.map((d) => d.name.split(" (")[0])).size >= 3)
+        break;
       continue;
     }
     const dish = matches.find((d) => !changing || d.id !== current.id);
@@ -542,6 +598,16 @@ export async function respond(text, ctx) {
       replace_dish_id: changing ? current.id : undefined,
     });
     return preview(cartAfter);
+  }
+  if (rerank) rankSuggestions(pool, prefs, priority);
+  const suggestions = [];
+  const seen = new Set();
+  for (const d of pool) {
+    const family = d.name.split(" (")[0];
+    if (seen.has(family)) continue;
+    seen.add(family);
+    suggestions.push(d);
+    if (suggestions.length === 3) break;
   }
   if (suggestions.length) {
     state.choices = {
@@ -569,7 +635,11 @@ export async function respond(text, ctx) {
     );
     return answer(
       "options",
-      lines.join("\n") + "\nWhich option would you like?",
+      (Object.values(prefs).some(Boolean)
+        ? "I used your tastes to rank the available options.\n"
+        : "") +
+        lines.join("\n") +
+        "\nWhich option would you like?",
       { options: suggestions.map((d) => d.name) },
     );
   }
@@ -579,7 +649,17 @@ export async function respond(text, ctx) {
       ? "No matching item at " + cart.restaurant.name
       : "I couldn’t find a matching dish in " + profile.city;
   const explanation =
-    reason + " for " + count + " within ₹" + cap + " and your restrictions.";
+    reason +
+    " for " +
+    count +
+    " within ₹" +
+    cap +
+    " and your restrictions." +
+    (count > 1
+      ? " That leaves ₹" +
+        Math.max(0, Math.floor(available / count)) +
+        " per portion."
+      : "");
   // Alternatives may relax the requested dish or cuisine only. Never silently substitute.
   if (!changing && !targetRestaurant && (query || targetCuisine)) {
     const alternative = (
@@ -630,7 +710,12 @@ export async function respond(text, ctx) {
       };
     }
   }
-  return refuse(explanation + " Would you like to try another dish?");
+  return refuse(
+    explanation +
+      (count > 1
+        ? " Would you like fewer portions or a different dish?"
+        : " Would you like to try another dish?"),
+  );
 }
 
 export async function callTool(client, name, args, emit) {

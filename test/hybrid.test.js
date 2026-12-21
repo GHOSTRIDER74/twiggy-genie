@@ -1,3 +1,4 @@
+import { searchIntent } from "./fixtures.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createModel } from "../src/models.js";
@@ -35,8 +36,8 @@ const dish = (name) =>
           tool_calls: [
             {
               function: {
-                name: "suggest_dish",
-                arguments: JSON.stringify({ dish: name }),
+                name: "extract_food_intent",
+                arguments: JSON.stringify(searchIntent(name)),
               },
             },
           ],
@@ -62,7 +63,7 @@ test("cloud keys stay scoped, redirects disabled, Groq gets reasoning headroom o
     });
     return dish(url.hostname === google ? "unlisted" : "Masala Dosa");
   });
-  assert.equal(await model("crispy potato crepe"), "masala dosa");
+  assert.equal((await model("crispy potato crepe")).dish, "Masala Dosa");
   assert.deepEqual(
     calls.map((c) => [c.host, c.auth, c.redirect]),
     [
@@ -70,10 +71,10 @@ test("cloud keys stay scoped, redirects disabled, Groq gets reasoning headroom o
       [groq, "Bearer test-groq", "error"],
     ],
   );
-  assert.equal(calls[0].body.max_tokens, 90);
+  assert.equal(calls[0].body.max_tokens, 256);
   assert.equal(calls[1].body.max_tokens, 512);
   assert.equal(calls[1].body.reasoning_effort, "low");
-  assert.equal(calls[1].body.tool_choice.function.name, "suggest_dish");
+  assert.equal(calls[1].body.tool_choice.function.name, "extract_food_intent");
 });
 test("abstention stays ambiguous and client cancellation stops failover", async () => {
   const calls = [];
@@ -111,12 +112,12 @@ test("local mode is loopback only, disabled mode and empty hybrid need no provid
       ]);
       return Response.json({
         choices: [
-          { message: { content: JSON.stringify({ dish: "Idli Sambar" }) } },
+          { message: { content: JSON.stringify(searchIntent("Idli Sambar")) } },
         ],
       });
     },
   );
-  assert.equal(await model("rice cakes"), "idli sambar");
+  assert.equal((await model("rice cakes")).dish, "Idli Sambar");
   assert.deepEqual(calls, [["127.0.0.1", undefined, "qwen3:4b-instruct"]]);
   assert.equal(createModel({ ...settings, GENIE_MODE: "off" }), undefined);
   assert.equal(createModel({ GENIE_MODE: "hybrid" }), undefined);

@@ -50,7 +50,10 @@ try {
     }
     if (text.includes("spiciest"))
       assert.match(r.text, /All options tie for highest spice level/);
-    if (text.includes("crepe")) assert.match(r.text, /dosa/i);
+    if (text.includes("crepe")) {
+      assert.match(r.text, /dosa/i);
+      assert.match(r.search.dish, /dosa/i);
+    }
     if (text === "the second one")
       assert.ok(
         r.cart.total <= 300 &&

@@ -34,6 +34,8 @@ flowchart LR
 | [models.js](src/models.js) | Cloud failover, time limits and local-only selection |
 | [choices.js](src/choices.js) | Follow-up references, option comparisons and quotes |
 | [stream.js](public/stream.js) | Browser buffering, cancellation and reduced motion |
+| [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions |
+| [memory.js](src/memory.js) | Saved tastes, recurring orders and ranking |
 | [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
 | [public/app.js](public/app.js)                          | UI, account controls, cart, voice and tracking                    |
 
@@ -69,17 +71,27 @@ Almost all actions flow through the same MCP client. Genie uses the authenticate
 
 Each matching or writing phase starts with Gemini. A failed request, invalid tool response, disallowed prose or broken stream can trigger one Groq attempt. A valid abstention ends the search. Cancelling the browser request stops failover. The router only retries inference. All cart writes, preview IDs, high-value challenges and order placement stay in the commerce path. Local mode has its own loopback-only transport and uses no cloud credentials.
 
-The Gemini request has a 90-token ceiling. In tests GPT-OSS 120B twice failed to produce its required tool call under that configuration. Groq uses low reasoning effort and up to 512 tokens, including reasoning. Only visible text deltas are forwarded. The UI records provider attempts separately from MCP calls.
+Gemini uses up to 256 tokens for structured extraction and 90 for commentary. In early tests GPT-OSS 120B twice failed to call the required tool at 90 tokens. Groq uses low reasoning effort and up to 512 tokens, including reasoning. Only visible text deltas are forwarded. The UI records provider attempts separately from MCP calls.
 
 A retry emits a model event with `retry: true`. On a writing retry the browser discards both queued and visible provisional prose. A final fallback leaves the commerce receipt intact. The animation uses grapheme boundaries, adapts to bursts and flushes for hidden tabs or reduced motion. Only the successful reply and authoritative receipt enter history.
 
 ## What the model does
 
-An unfamiliar craving can trigger a structured selection from the catalogue’s dish families. The server validates this response against a fixed schema before searching. A suggestion can only lead to a menu for the user to choose from.
+Explicit selections, quantity changes and approvals run through local code. For unfamiliar cravings, Gemini or Groq can return one `extract_food_intent` call. Local Qwen receives the catalogue vocabulary and a JSON schema. Both paths use the same strict Zod validator. The only intents are discovery and clarification. The remaining fields are a dish family, cuisine, servings, total price cap, ETA limit, spice, diet, excluded allergens and ranking priority. Extra fields, unknown values, multiple calls and invalid quantities fail validation. A failed extraction or abstention asks a question without modifying the cart.
+
+The application intersects price and ETA caps, retains the stricter diet and unions exclusions. The profile remains a separate hard check in commerce. An extracted request can only return suggestions. Before any later selection the application checks cart revision and total. The trace contains the applied search parameters, never provider reasoning or account identifiers. Memory commands and refusal turns are filtered out of the model’s recent-message context.
 
 For displayed recommendations, the model receives dish labels and qualitative facts. For follow-up comparisons, the server determines winners and ties and preserves original option numbering. Genie forwards the provider’s SSE text deltas through the newline-delimited chat response. An interrupted or rejected model stream clears partial commentary and keeps the verified receipt. Approval, order status, numeric totals and refusal logic remain server-owned. Descriptive prose is generated and can still be imprecise.
 
 Combined orders use one add_to_cart call with additional_items. The service computes a candidate cart, checks every line and the whole total, then saves once. A failure preserves the previous cart and revision.
+
+## Persistent taste memory
+
+The SQLite preferences table is keyed by authenticated user ID. It contains only validated dish, cuisine, spice and ranking values plus an order-history cutoff. The command parser accepts complete vocabulary matches. It has no field for addresses, diet, budget, allergy overrides, instructions or authorization. Only explicit preferences are saved to this table. Ordinary chat text follows the separate conversation retention policy.
+
+Genie derives a recurring dish from up to 20 recent orders placed after the cutoff. Cancelled orders are ignored, each order contributes at most one vote per dish family and a family needs two votes. An explicit favorite takes precedence. Forgetting clears the saved values and advances the cutoff. It keeps the user's orders, profile and cart.
+
+When personalizing a search, Genie ranks the current MCP menu results by the current request's explicit sort, then preferred dish, cuisine, spice and saved sort. Ties use dish rating, ETA and price. Saved tastes cannot introduce unavailable dishes. These searches can require more menu calls than ordinary browsing, which stops after three distinct choices.
 
 ## Why the preview lives in code
 

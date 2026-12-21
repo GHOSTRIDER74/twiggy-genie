@@ -93,6 +93,25 @@ try {
   await page.waitForSelector('#account :text("Account")');
   assert.equal(await page.evaluate(() => sessionStorage.token), undefined);
   assert.equal(db.get("SELECT count(*) AS n FROM google_identities").n, 1);
+  await page.fill("#input", "Remember I prefer mild South Indian food");
+  await page.press("#input", "Enter");
+  await page.waitForSelector(
+    '.reply:last-child:not(.generating) .receipt:text("remember mild")',
+  );
+  await page.click("#reset");
+  await page.click(".prefs [data-prompt]");
+  await page.waitForSelector(
+    '.reply:last-child:not(.generating) .receipt:text("South Indian")',
+  );
+  await page.click('.reply:last-child [data-prompt="Forget my preferences"]');
+  await page.waitForSelector(
+    '.reply:last-child:not(.generating) .receipt:text("cleared")',
+  );
+  await page.reload();
+  await page.click(".prefs [data-prompt]");
+  await page.waitForSelector(
+    '.reply:last-child:not(.generating) .receipt:text("no saved tastes")',
+  );
   assert.deepEqual(errors, []);
   console.log("Browser smoke passed");
 } finally {

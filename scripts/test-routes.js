@@ -18,7 +18,27 @@ const model = createModel(
       return Promise.resolve(new Response(null, { status: 503 }));
     if (url.hostname !== (local ? "127.0.0.1" : "api.groq.com"))
       throw Error("Unexpected host");
-    return fetch(url, options);
+    const start = performance.now();
+    return fetch(url, options).then(
+      (resp) => {
+        console.log(
+          url.hostname,
+          resp.status,
+          Math.round(performance.now() - start),
+          "ms to headers",
+        );
+        return resp;
+      },
+      (error) => {
+        console.log(
+          url.hostname,
+          error.name,
+          Math.round(performance.now() - start),
+          "ms",
+        );
+        throw error;
+      },
+    );
   },
 );
 const app = await harness(model);
@@ -32,6 +52,8 @@ try {
   const r = await send("I fancy a crispy fermented crepe stuffed with potato");
   assert.equal(r.kind, "options");
   assert.match(r.text, /dosa/i);
+  assert.match(r.search.dish, /dosa/i);
+  assert.ok(r.search.budget <= 1000);
   assert.equal(r.stream, r.text);
   assert.ok(r.tokens > 0 && !r.fallback);
   assert.equal(

@@ -4,7 +4,9 @@
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
     "model": "node scripts/model.js",
-    "test": "node --test test/*.test.js",
+    "test:adversarial": "node --test test/adversarial.test.js test/memory.test.js",
+    "test:scenarios": "node --test scripts/scenarios.js",
+    "test": "node --test test/*.test.js scripts/scenarios.js",
     "start:local": "node --env-file-if-exists=.env src/server.js --local",
     "start": "node --env-file-if-exists=.env src/server.js",
     "eval": "node scripts/eval.js",

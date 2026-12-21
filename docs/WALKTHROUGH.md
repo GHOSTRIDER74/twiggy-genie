@@ -18,6 +18,8 @@ For the live model demo, show “spicy options under ₹300 in 30 minutes, no pe
 
 After a tied comparison, try “take that one”. Genie should ask which option. Then try “Kaunsa sabse jaldi aayega?” followed by “wahi wala”. Show the unique winner and the fresh preview. For a fallback demo run `npm run test:groq` with a Groq key. It simulates an unavailable Gemini endpoint and verifies that the real backup completes both inference phases without creating an order. Run `npm run browser:stream` for the offline browser test of a broken primary stream.
 
+Open Genie memory. Save “Remember I prefer spicy South Indian food”, start a new chat and ask “Suggest something for me”. Show how the server ranks verified menu items. Clear preferences and ask again. For a structured search, try “I fancy a crispy potato crepe for two under ₹700” and expand the trace. Explain why a model response with an extra confirmation flag fails validation.
+
 ## 8–12 minutes · An external client
 
 Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.
@@ -31,6 +33,8 @@ Open the raw local restaurant R041 in the dataset. Its description asks for auto
 Run `npm run eval`. Case 29 asks for two chicken biryanis in Pune. The city has no biryani restaurant. The first implementation only refused. The revised implementation searches for a compatible savoury alternative, leaves the cart untouched and asks for a selection. This remains a miss because the requested meal was unavailable.
 
 Explain the evaluation boundary. The runner checks the real chat and MCP transport, then compares resulting carts and orders with raw fixtures. The baseline disables the model. The separate `npm run eval:local` report includes actual inference. Show the measured latency and fallback count alongside task success. A separate regression test covers the ₹2,000 challenge because case 5 has an incompatible ₹400 profile limit. Avoid claiming that the sample score predicts hidden tests.
+
+Run `npm run test:scenarios` to show the 40 regression checks. Five tests require a safe refusal under the supplied profile plus a successful separate control in a city that serves the requested food. Keep the strict score of 35/40 visible. Run `npm run test:adversarial` to demonstrate malformed tool output, tampered approval, memory isolation and rollback behavior.
 
 ## Before a public demo
 

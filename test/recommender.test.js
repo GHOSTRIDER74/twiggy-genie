@@ -1,10 +1,11 @@
+import { searchIntent } from "./fixtures.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { recommender } from "../src/recommender.js";
 import { respond } from "../src/genie.js";
 test("model advice is allowlisted and read-only until the user selects a dish", async (t) => {
-  let args = { dish: "Masala Dosa" };
+  let args = searchIntent("Masala Dosa");
   const server = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -18,7 +19,7 @@ test("model advice is allowlisted and read-only until the user selects a dish", 
               tool_calls: [
                 {
                   function: {
-                    name: "suggest_dish",
+                    name: "extract_food_intent",
                     arguments: JSON.stringify(args),
                   },
                 },
@@ -53,8 +54,8 @@ test("model advice is allowlisted and read-only until the user selects a dish", 
   });
   assert.equal(result.kind, "options");
   assert.deepEqual(calls, ["view_cart", "search_restaurants", "get_menu"]);
-  args = { dish: "Masala Dosa", confirmation_id: "invented" };
+  args = { ...searchIntent("Masala Dosa"), confirmation_id: "invented" };
   assert.equal(await recommend("savoury crepe"), undefined);
-  args = { dish: "place_order" };
+  args = searchIntent("place_order");
   assert.equal(await recommend("savoury crepe"), undefined);
 });

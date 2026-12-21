@@ -24,6 +24,7 @@ export function store(path, clock = Date.now, step = 30000) {
  CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);
  CREATE TABLE IF NOT EXISTS google_identities(subject TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL REFERENCES users(id));
  CREATE TABLE IF NOT EXISTS google_challenges(uid TEXT PRIMARY KEY REFERENCES users(id), nonce TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS preferences(uid TEXT PRIMARY KEY REFERENCES users(id),data TEXT NOT NULL CHECK(json_valid(data)),after_order INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS conversations(
  uid TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,state TEXT NOT NULL CHECK(json_valid(state)),
  expires INTEGER NOT NULL, PRIMARY KEY(uid,name));
@@ -102,12 +103,12 @@ export function store(path, clock = Date.now, step = 30000) {
       throw e;
     }
   }
-  function history(uid, orderId) {
+  function history(uid, orderId, after = -1) {
     return db
       .prepare(
-        "SELECT * FROM orders WHERE uid=? AND (? IS NULL OR id=?) ORDER BY placed DESC LIMIT 20",
+        "SELECT * FROM orders WHERE uid=? AND (? IS NULL OR id=?) AND placed>? ORDER BY placed DESC,rowid DESC LIMIT 20",
       )
-      .all(uid, orderId ?? null, orderId ?? null)
+      .all(uid, orderId ?? null, orderId ?? null, after)
       .map((o) => ({
         ...JSON.parse(o.snapshot),
         order_id: o.id,
@@ -150,6 +151,30 @@ export function store(path, clock = Date.now, step = 30000) {
     user,
     save,
     history,
+    preferences(uid) {
+      return JSON.parse(
+        get("SELECT data FROM preferences WHERE uid=?", uid)?.data ?? "{}",
+      );
+    },
+    setPreferences(uid, values, forget) {
+      run(
+        `INSERT INTO preferences(uid,data,after_order)
+      VALUES(?,?,?)
+      ON CONFLICT(uid) DO UPDATE SET data=excluded.data,after_order=CASE WHEN ? THEN excluded.after_order ELSE preferences.after_order END`,
+        uid,
+        JSON.stringify(values),
+        forget ? clock() : -1,
+        Number(forget),
+      );
+    },
+    recentOrders(uid) {
+      return history(
+        uid,
+        null,
+        get("SELECT after_order FROM preferences WHERE uid=?", uid)
+          ?.after_order ?? -1,
+      );
+    },
     conversation(uid, name) {
       const row = get(
         "SELECT state FROM conversations WHERE uid=? AND name=? AND expires>?",

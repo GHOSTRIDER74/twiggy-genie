@@ -29,6 +29,8 @@ const allergyWords = {
 };
 export function parse(text, prior = {}) {
   const s = text
+    .normalize("NFKC")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .toLowerCase()
     .replace(/(\d),(\d{3})/g, "$1$2")
     .replace(/\bbiryanis\b/g, "biryani")
@@ -55,7 +57,19 @@ export function parse(text, prior = {}) {
       /no more than|not more than|at most|(?:my )?(?:cap|limit|budget) (?:is|of)/g,
       "under",
     )
+    .replace(/(?:a )?quarter (?:of )?an hour/g, "15 minutes")
     .replace(/half (?:an )?hour/g, "30 minutes")
+    .replace(/\b(?:a )?(?:couple|pair) of\b/g, "2 portions of")
+    .replace(/\b(?:half a dozen|half dozen)\b/g, "6 portions")
+    .replace(/\b(?:a dozen|dozen)\b/g, "12 portions")
+    .replace(
+      /\b(?:don't go over|do not exceed|cap it at|spend at most|less than|no more than)\b/g,
+      "under",
+    )
+    .replace(
+      /\b(?:allergy to|intolerant to|stay away from|steer clear of|steering clear of|sensitive to|can't do)\b/g,
+      "avoid",
+    )
     .replace(/aadha ghanta|half an hour/g, "30 minutes")
     .replace(/do kar do/g, "make it 2")
     .replace(/do plate/g, "2 plates")
@@ -129,8 +143,10 @@ export function parse(text, prior = {}) {
       Math.max(dietRank.indexOf(requested), dietRank.indexOf(prior.diet))
     ];
   const filters = { ...prior, diet, exclude_allergens: [...excluded] };
-  if (limit) filters.max_price = Number(limit);
-  if (minutes) filters.max_eta = Number(minutes);
+  if (limit)
+    filters.max_price = Math.min(Number(limit), prior.max_price ?? Infinity);
+  if (minutes)
+    filters.max_eta = Math.min(Number(minutes), prior.max_eta ?? Infinity);
   if (/mild|less spicy|not spicy|low spice|no spice|light|halka/.test(s)) {
     filters.max_spice = 2;
     delete filters.min_spice;
@@ -166,6 +182,7 @@ export function parse(text, prior = {}) {
     s,
     filters,
     quantity,
+    explicitQuantity: qty != null,
     query,
     cuisine,
     rating: rating ? Number(rating) : undefined,
