@@ -43,6 +43,19 @@ export function parse(text, prior = {}) {
       x.slice(0, -1),
     )
     .replace(/kam spicy/g, "less spicy")
+    .replace(
+      /(?:can't|cannot|can’t) (?:have|eat|tolerate)|allergic (?:to|towards)|leave out|hold the|strictly avoid/g,
+      "avoid",
+    )
+    .replace(
+      /(?:do not|don't|don’t) (?:include|add|use) (?:any )?/g,
+      "without ",
+    )
+    .replace(
+      /no more than|not more than|at most|(?:my )?(?:cap|limit|budget) (?:is|of)/g,
+      "under",
+    )
+    .replace(/half (?:an )?hour/g, "30 minutes")
     .replace(/aadha ghanta|half an hour/g, "30 minutes")
     .replace(/do kar do/g, "make it 2")
     .replace(/do plate/g, "2 plates")

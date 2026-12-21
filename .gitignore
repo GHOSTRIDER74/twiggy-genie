@@ -3,6 +3,7 @@ twiggy_genie_v1/
 *.zip
 *.sqlite*
 .env*
+!.env.example
 *.log
 .tmp/
 coverage/

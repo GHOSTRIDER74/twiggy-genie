@@ -3,12 +3,14 @@
   "version": "1.0.0",
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
+    "model": "node scripts/model.js",
     "test": "node --test test/*.test.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "eval": "node scripts/eval.js",
-    "eval:local":"node --env-file-if-exists=.env scripts/eval.js --local-model",
+    "eval:local": "node --env-file-if-exists=.env scripts/eval.js --local-model",
     "seed": "node scripts/seed.js",
     "browser": "node scripts/browser.js",
+    "browser:live": "node scripts/browser-live.js",
     "test:live": "node --env-file-if-exists=.env scripts/live-model.js"
   },
   "keywords": [],

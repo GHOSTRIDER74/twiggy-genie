@@ -645,10 +645,20 @@ try {
     reply.className = "reply";
     reply.innerHTML =
       '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><div class="text"></div>';
-    reply.querySelector(".text").textContent = turn.reply;
+    const output = reply.querySelector(".text");
+    const parts = turn.reply.split("\n\n");
+    if (parts.length === 2) {
+      for (const [i, part] of parts.entries()) {
+        const block = document.createElement("div");
+        block.className = i ? "receipt" : "prose";
+        block.textContent = part;
+        output.append(block);
+      }
+    } else output.textContent = turn.reply;
     $("messages").append(sent, reply);
   }
   bottom();
+  new ResizeObserver(() => bottom()).observe($("scroll"));
   listen();
 } catch (e) {
   notice(e.message);

@@ -179,6 +179,18 @@ export const tools = {
       quantity: z.number().int().min(0).max(99).default(1),
       mode: z.enum(["add", "set", "clear"]).default("add"),
       replace_dish_id: key.optional(),
+      additional_items: z
+        .array(
+          z.strictObject({
+            dish_id: key,
+            quantity: z.number().int().min(1).max(99),
+          }),
+        )
+        .max(4)
+        .optional()
+        .describe(
+          "Extra portions to add atomically with the main dish, add mode only.",
+        ),
       expected_revision: price.optional(),
     },
     cart,
@@ -214,6 +226,19 @@ export const tools = {
             a.dish_id,
             a.quantity + (a.mode === "set" ? 0 : (next.get(a.dish_id) ?? 0)),
           );
+      }
+      if (a.additional_items?.length) {
+        ensure(
+          a.mode === "add" && a.quantity > 0 && !a.replace_dish_id,
+          "INPUT",
+          "Use add mode for multiple items.",
+        );
+        for (const extra of a.additional_items) {
+          next.set(
+            extra.dish_id,
+            (next.get(extra.dish_id) ?? 0) + extra.quantity,
+          );
+        }
       }
       const rows = Array.from(next, ([dish_id, quantity]) => ({
         dish_id,

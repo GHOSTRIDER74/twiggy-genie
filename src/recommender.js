@@ -124,19 +124,33 @@ export function recommender({
   }) => {
     // Checkout outcomes and safety messages are rendered exclusively by the application.
     if (!["preview", "options", "compare"].includes(result.kind)) return "";
-    const items = facts(result.cart?.items ?? state.choices?.items ?? []);
+    const items = result.comparison
+      ? [result.comparison]
+      : facts(result.cart?.items ?? state.choices?.items ?? []);
     if (!items.length) return "";
     const messages = [
-      { role: "system", content: system },
+      {
+        role: "system",
+        content: result.comparison
+          ? "Explain the supplied comparison result to a diner in one short sentence in the requested language. Use only the supplied winner names. If all options tie, say all options tie without listing dishes. Do not mention any other criterion, values, ingredients, or actions. No digits or markdown."
+          : system,
+      },
       {
         role: "user",
         content: JSON.stringify({
-          request: text
-            .replace(/₹?[0-9]+/g, "")
-            .replace(
-              /\b(?:peanuts?|allerg\w*|soy|dairy|gluten|tree.nuts?|shellfish)\b/gi,
-              "",
-            ),
+          language:
+            /\b(kuch|teekha|tikha|khana|andar|bina|chahiye|karo|haan|mujhe)\b/i.test(
+              text,
+            )
+              ? "Roman Hinglish"
+              : "English",
+          focus: /quick|fast|soon|time|arrive/i.test(text)
+            ? "arrival"
+            : /cheap|budget|price|cost/i.test(text)
+              ? "price"
+              : /rat(ed|ing)/i.test(text)
+                ? "reviews"
+                : "suggestion",
           mode: result.kind,
           items,
         }),
@@ -161,7 +175,10 @@ export function recommender({
         output += token;
         if (
           output.length > 500 ||
-          /[0-9₹]|\b(?:allergen|safe|allergy|placed|confirmed|paid|cancelled|ordered|peanut.free|gluten.free)\b/i.test(
+          (result.comparison &&
+            !result.comparison.criterion.includes("spice") &&
+            /\b(?:mildest|spiciest|spicier)\b/i.test(output)) ||
+          /[0-9₹]|\b(?:free|allergens?|safe|allergy|vegan|jain|vegetarian|contains?|ingredients?|milk|dairy|gluten|animal|nuts?|paid|ordered|placed|confirmed|cancelled)\b/i.test(
             output,
           )
         )

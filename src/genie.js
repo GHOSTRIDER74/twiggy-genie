@@ -161,7 +161,7 @@ export async function respond(text, ctx) {
     state.choices = choices;
     const metric = /quick|fast|soon|time|arrive/.test(raw)
       ? "eta_minutes"
-      : /spice|spicy|mild/.test(raw)
+      : /spic|mild|heat/.test(raw)
         ? "spice_level"
         : /rating|rated/.test(raw)
           ? "rating"
@@ -171,7 +171,30 @@ export async function respond(text, ctx) {
     const sorted = choices.items
       .map((d, i) => ({ d, i }))
       .sort((a, b) => (high ? -1 : 1) * (a.d[metric] - b.d[metric]));
-    const summary = sorted
+    const winners = sorted.filter(({ d }) => d[metric] === sorted[0].d[metric]);
+    const labels = {
+      eta_minutes: "fastest delivery",
+      price: high ? "highest price" : "lowest price",
+      rating: "highest rating",
+      spice_level: high ? "highest spice level" : "lowest spice level",
+    };
+    const comparison = {
+      criterion: labels[metric],
+      names:
+        winners.length === choices.items.length && winners.length > 1
+          ? ["all the options"]
+          : winners.map(({ d }) => d.name),
+      tied: winners.length > 1,
+    };
+    const headline =
+      winners.length === choices.items.length && comparison.tied
+        ? "All options tie for " + labels[metric] + "."
+        : winners.map(({ i }) => "Option " + (i + 1)).join(" and ") +
+          (comparison.tied ? " tie for " : " has the ") +
+          labels[metric] +
+          ".";
+    const summary = choices.items
+      .map((d, i) => ({ d, i }))
       .map(
         ({ d, i }) =>
           "Option " +
@@ -188,9 +211,32 @@ export async function respond(text, ctx) {
           d.rating,
       )
       .join("\n");
-    return answer("compare", summary + "\nWhich one would you like?", {
-      options: choices.items.map((d) => d.name),
-    });
+    return answer(
+      "compare",
+      headline + "\n" + summary + "\nWhich one would you like?",
+      {
+        comparison,
+        options: choices.items.map((d) => d.name),
+      },
+    );
+  }
+  const relative = raw.match(
+    /^(?:i(?:'|’)ll take|take|pick|choose|add|order|get me) (?:the )?(fastest|cheapest|mildest|spiciest|highest rated)(?: one| option)?(?: please)?$/,
+  );
+  if (choices && relative) {
+    if (cart.revision !== choices.revision)
+      return ask("Your cart changed. Which dish should I look up again?");
+    const rank = {
+      fastest: (d) => d.eta_minutes,
+      cheapest: (d) => d.price,
+      mildest: (d) => d.spice_level,
+      spiciest: (d) => -d.spice_level,
+      "highest rated": (d) => -d.rating,
+    }[relative[1]];
+    const dish = choices.items.toSorted((a, b) => rank(a) - rank(b))[0];
+    return preview(
+      await edit({ dish_id: dish.id, quantity: choices.quantity }),
+    );
   }
   const pick = raw.match(
     /^(?:(?:pick|choose|take|add|order|i’ll take|i'll take|the|option) )*(?:the )?(first|second|third|1|2|3)(?: one| option)?(?: please)?$/,
@@ -233,27 +279,123 @@ export async function respond(text, ctx) {
   if (quantity < 1 || quantity > 99)
     return ask("How many portions would you like, from 1 to 99?");
   const cap = Math.min(profile.budget, filters.max_price ?? Infinity);
+  if (
+    /^(?:how much|what (?:would|will)|would it|can i afford|what if)/.test(s) &&
+    cart.items.length === 1 &&
+    /\b\d+\b/.test(s) &&
+    !literalQuery &&
+    !/allerg|without|avoid/.test(s)
+  ) {
+    const [d] = cart.items;
+    const number = Number(s.match(/\b(\d+)\b/)[1]);
+    if (number >= 1 && number <= 99) {
+      const cost = number * d.price;
+      return answer(
+        "quote",
+        number +
+          " × " +
+          d.name +
+          " would cost ₹" +
+          cost +
+          (cost > cap
+            ? ", above your ₹" + cap + " limit."
+            : ", within your ₹" + cap + " limit.") +
+          " Your cart is unchanged.",
+      );
+    }
+  }
+  const group = s
+    .split(/\s+(?:and|plus|aur|\+)\s+/)
+    .filter((part) => !/^(?:no |avoid |without |exclude |skip )/.test(part))
+    .map((part) => parse(part))
+    .filter((x) => x.query);
+  if (
+    group.length > 1 &&
+    !/swap|replace|remove|change|instead|make it/.test(s)
+  ) {
+    if (
+      group.length > 5 ||
+      /show|recommend|suggest|compare|options|would|cost|what if/.test(s)
+    )
+      return ask("Which dish should I look up first?");
+    if (group.some((part) => part.quantity < 1 || part.quantity > 99))
+      return ask("How many portions of each dish would you like?");
+    if (
+      cart.items.some(
+        (d) =>
+          !compatible(d, {
+            diet: filters.diet,
+            allergens: filters.exclude_allergens,
+          }),
+      )
+    )
+      return refuse(
+        "An item in your cart conflicts with your new preferences. Clear the cart first.",
+      );
+    const available = cap - cart.total;
+    const { restaurants } = await call("search_restaurants", {
+      ...filters,
+      query: restaurant ?? group[0].query,
+      max_price: Math.max(0, available),
+      min_rating: rating,
+    });
+    for (const r of restaurants) {
+      if (cart.restaurant && cart.restaurant.id !== r.id) continue;
+      const { dishes } = await call("get_menu", {
+        ...filters,
+        restaurant_id: r.id,
+      });
+      const items = group.map((part) => ({
+        dish: dishes
+          .filter((d) => d.name.toLowerCase().includes(part.query))
+          .sort((a, b) => a.price - b.price)[0],
+        quantity: part.quantity,
+      }));
+      if (
+        items.some((x) => !x.dish) ||
+        items.reduce((n, x) => n + x.quantity * x.dish.price, 0) > available
+      )
+        continue;
+      const [main, ...rest] = items.map((x) => ({
+        dish_id: x.dish.id,
+        quantity: x.quantity,
+      }));
+      return preview(await edit({ ...main, additional_items: rest }));
+    }
+    return refuse(
+      "I couldn't find all of those items at one open restaurant within ₹" +
+        cap +
+        ". Your cart is unchanged.",
+    );
+  }
   const suggested =
     !literalQuery &&
     !cuisine &&
     !restaurant &&
     ctx.recommend &&
     cart.items.length === 0 &&
-    !/something nice|make it|^hi$|hello|surprise me|spicy|\b(?:show|menu|options|under|lunch|dinner|food|breakfast|meal|khana|kuch|mild|light|jain)\b/.test(
+    (/crunchy|crepe|crispy|tangy|fluffy|comfort|rainy|fermented|chocolatey|refreshing|cold day/.test(
       s,
-    )
+    ) ||
+      !/something nice|make it|^hi$|hello|surprise me|spicy|\b(?:show|menu|options|under|lunch|dinner|food|breakfast|meal|khana|kuch|mild|light|jain)\b/.test(
+        s,
+      ))
       ? await ctx.recommend(text)
       : undefined;
   const query = literalQuery ?? suggested;
   const browsing =
     !!suggested ||
+    /(?:do not|don't|don’t) (?:order|buy|add)|just looking|only browsing|how much|can you tell|what if|compare/.test(
+      s,
+    ) ||
     (/\b(?:show|list|suggest|recommend|options|menu|browse|what can|what do|find me some|choices|what’s available)\b/.test(
       s,
     ) &&
       !/^order /.test(s));
   const changing =
     /\b(?:swap|replace|instead|change .* to|something else)\b/.test(s) ||
-    (!!cart.items.length && /\b(?:less spicy|milder)\b/.test(s));
+    (!!cart.items.length &&
+      /\b(?:less spicy|milder|cheaper|less expensive|faster)\b/.test(s));
   const setting =
     /make (?:it|that)|set to|quantity|change to|kar do|double it/.test(s);
   const removing = /\b(?:remove|delete|take out)\b/.test(s);
@@ -332,6 +474,11 @@ export async function respond(text, ctx) {
     return ask(
       "What are you in the mood for — a dish, a cuisine, or a spice level?",
     );
+  if (changing && /faster/.test(s))
+    filters.max_eta = Math.min(
+      filters.max_eta ?? Infinity,
+      current.eta_minutes - 1,
+    );
   if (changing && /less spicy|milder/.test(s)) {
     if (current.spice_level === 1)
       return refuse("That dish is already at the mildest spice level.");
@@ -340,7 +487,15 @@ export async function respond(text, ctx) {
   }
   const options = {
     ...filters,
-    max_price: Math.max(0, Math.floor(available / count)),
+    max_price: Math.max(
+      0,
+      Math.min(
+        Math.floor(available / count),
+        changing && /cheaper|less expensive/.test(s)
+          ? current.price - 1
+          : Infinity,
+      ),
+    ),
     query: restaurant || query,
   };
   const { restaurants } = await call("search_restaurants", {

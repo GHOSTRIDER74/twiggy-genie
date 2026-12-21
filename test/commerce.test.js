@@ -197,3 +197,19 @@ test("diet matrix and all seven allergens, including aliases", () => {
     ["tree_nut", "peanut", "dairy", "egg"],
   );
 });
+test("invalid extra portions roll back the whole cart and preserve revision", async (t) => {
+  const { a } = await setup(t, { ...p, budget: 5000 });
+  const unsafe = dishes.find(
+    (d) => d.restaurant_id === "R001" && d.veg_type === "nonveg",
+  );
+  const prior = a("view_cart", {});
+  assert.throws(
+    () =>
+      a("add_to_cart", {
+        dish_id: "D0001",
+        additional_items: [{ dish_id: unsafe.id, quantity: 1 }],
+      }),
+    { code: "UNSAFE" },
+  );
+  assert.deepEqual(a("view_cart", {}), prior);
+});

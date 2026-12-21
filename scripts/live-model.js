@@ -14,6 +14,7 @@ try {
   const prompts = [
     ["Show me spicy options under ₹300 in 30 minutes, no peanuts", "options"],
     ["Which one gets here fastest?", "compare"],
+    ["Which is the spiciest?", "compare"],
     ["the second one", "preview"],
     ["make it ten", "refuse"],
     ["yes", "clarify"],
@@ -42,6 +43,8 @@ try {
       assert.ok(!r.fallback && r.tokens > 1);
       assert.equal(r.stream, r.text);
     }
+    if(text.includes("fastest")){assert.match(r.text,/Option 1 has the fastest delivery/);assert.doesNotMatch(r.text,/spiciest/i)}
+    if(text.includes("spiciest"))assert.match(r.text,/All options tie for highest spice level/)
     if (text.includes("crepe")) assert.match(r.text, /dosa/i);
     if (text === "the second one")
       assert.ok(

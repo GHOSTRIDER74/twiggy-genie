@@ -32,9 +32,11 @@ flowchart LR
 
 ## Identity and isolation
 
-Each test token creates a user, including when two profiles are identical. A registered account stores a salt and scrypt password hash. Session records store a SHA-256 digest of a random 192-bit bearer token. The browser uses session storage. Logout revokes the server-side session.
+Each test token creates a user, including when two profiles are identical. A registered account stores a salt and scrypt password hash. Session records store a SHA-256 digest of a random 192-bit bearer token. The browser stores a conversation identifier in session storage and sends the session token in an HttpOnly, SameSite=Lax cookie scoped to /api. Cookie authentication requires the X-Twiggy-Web header. The external /mcp route accepts bearer authentication only. Logout revokes the server-side session.
 
 The authenticated request supplies the owner. A tool cannot supply a user ID. Database lookups scope orders and previews to that owner. A profile replacement clears cart lines and bumps the revision. SQLite uses WAL and immediate transactions. A cart contains only dish IDs and quantities. The service resolves unit prices from the pinned catalogue on every mutation.
+
+[identity.js](src/identity.js) verifies Google identity tokens with the official Google library and validates the nonce against a five-minute SQLite challenge. It maps the verified Google subject to a local user. Account rotation revokes the prior browser token. The Google mock lives in the test harness.
 
 ## What the catalogue guarantees
 
@@ -55,6 +57,14 @@ The parser operates on the dataset's vocabulary. Unusual phrasing can be misunde
 5. Only a subsequent affirmative attempts placement. Above ₹2,000 the server requires a second exchange. A second affirmative sends the explicit flag.
 
 Almost all actions flow through the same MCP client. Genie uses the authenticated profile and recent order history as context for preferences and “my usual”. The final cart payload and SSE snapshots are direct owner-scoped reads. No bearer token or confirmation ID appears in the chat trace.
+
+## What the model does
+
+An unfamiliar craving can trigger a structured selection from the catalogue’s dish families. The server validates this response against a fixed schema before searching. A suggestion can only lead to a menu for the user to choose from.
+
+For displayed recommendations, the model receives dish labels and qualitative facts. For follow-up comparisons, the server determines winners and ties and preserves original option numbering. Genie forwards the provider’s SSE text deltas through the newline-delimited chat response. An interrupted or rejected model stream clears partial commentary and keeps the verified receipt. Approval, order status, numeric totals and refusal logic remain server-owned. Descriptive prose is generated and can still be imprecise.
+
+Combined orders use one add_to_cart call with additional_items. The service computes a candidate cart, checks every line and the whole total, then saves once. A failure preserves the previous cart and revision.
 
 ## Why the preview lives in code
 
@@ -85,4 +95,4 @@ The first high-value request commits a challenge transition without creating an 
 
 Order status advances by elapsed time since placement. Every 30 seconds it progresses from PLACED through ACCEPTED, PREPARING and OUT_FOR_DELIVERY to DELIVERED. Cancellation is allowed only in the first two phases. A persisted cancellation overrides the clock. An authenticated event stream checks for changes every 2.5 seconds and pushes updates to chat and cart.
 
-Chat context is process-local, keyed by user and conversation, and evicted after 30 minutes of inactivity on subsequent requests. Only one chat turn per user runs at once. A process restart loses conversational context. A persistent SQLite volume retains accounts, carts and order records. A horizontally scaled service would require shared conversation state and coordinated storage. Before a wider rollout add guest retention limits, deployment-specific rate limits, monitoring and a policy for real identity and payment verification.
+SQLite preserves conversation state and the last 12 turns across restarts, keyed by user and conversation. It retains up to 12 conversations per user. Reads stop after 30 minutes of inactivity and subsequent writes prune expired records. Browser history exposes turn text only. Saving a profile clears that user’s chat records and cart. An in-process lock allows one active chat turn per user. A horizontally scaled service would require shared conversation state and coordinated storage. Before a wider rollout add guest retention limits, deployment-specific rate limits, monitoring and a policy for real identity and payment verification.

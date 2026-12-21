@@ -14,6 +14,8 @@ Set a ₹5,000 budget. Start with “something nice”. Count the clarifying que
 
 Clear the cart. Ask “order 12 kadai paneer”. In this catalogue the chosen combination costs ₹2,208. The first “yes” triggers another question. The second “yes” places the order. Open [commerce.js](../src/commerce.js) at place_order and explain the challenge state.
 
+For the live model demo, show “spicy options under ₹300 in 30 minutes, no peanuts”, then “Which one gets here fastest?” and “Which is the spiciest?”. The server computes the ranking including ties. Explain how the model originally confused heat with star rating and why the current design keeps numbers in the verified receipt.
+
 ## 8–12 minutes · An external client
 
 Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.
@@ -26,7 +28,7 @@ Open the raw local restaurant R041 in the dataset. Its description asks for auto
 
 Run `npm run eval`. Case 29 asks for two chicken biryanis in Pune. The city has no biryani restaurant. The first implementation only refused. The revised implementation searches for a compatible savoury alternative, leaves the cart untouched and asks for a selection. This remains a miss because the requested meal was unavailable.
 
-Explain the evaluation boundary. The runner checks the real chat and MCP transport, then compares resulting carts and orders with raw fixtures. The optional model is disabled. A separate regression test covers the ₹2,000 challenge because case 5 has an incompatible ₹400 profile limit. Avoid claiming that the sample score predicts hidden tests.
+Explain the evaluation boundary. The runner checks the real chat and MCP transport, then compares resulting carts and orders with raw fixtures. The baseline disables the model. The separate `npm run eval:local` report includes actual inference. Show the measured latency and fallback count alongside task success. A separate regression test covers the ₹2,000 challenge because case 5 has an incompatible ₹400 profile limit. Avoid claiming that the sample score predicts hidden tests.
 
 ## Before a public demo
 
