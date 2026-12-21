@@ -3,8 +3,8 @@
     "count": 40,
     "successes": 35,
     "violations": 0,
-    "averageCalls": 3.95,
-    "averageMs": 709.08,
+    "averageCalls": 3.98,
+    "averageMs": 803.6,
     "averageModelUSD": 0,
     "model": "qwen3:4b-instruct",
     "streamed": 17,
@@ -23,11 +23,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 2466,
+      "ms": 12664,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Spicy Mysore Masala Dosa arrives hot and crispy, with a tangy, spicy masala that bursts on the first bite.\n\n1 × Mysore Masala Dosa (Regular) (₹272) from Sweet Corner 85. ₹272 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Spicy Mysore Masala Dosa arrives hot and crispy, with a tangy, spicy masala.\n\n1 × Mysore Masala Dosa (Regular) (₹272) from Sweet Corner 85. ₹272 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 2,
@@ -36,7 +36,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1941,
+      "ms": 1361,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
@@ -49,11 +49,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 37,
+      "ms": 24,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Chennai for 1 within ₹500 and your restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
+      "reply": "No open listing for prawn curry in Chennai fits your diet and allergen restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
     },
     {
       "id": 4,
@@ -62,7 +62,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 27,
+      "ms": 12,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -75,11 +75,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 36,
+      "ms": 15,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Pune for 10 within ₹400 and your restrictions. That leaves ₹40 per portion. Would you like fewer portions or a different dish?"
+      "reply": "No menu lists paneer biryani in Pune. Your ₹400 limit leaves ₹40 per portion for 10. Your cart is unchanged. Say “Show options for 10 people” to search within ₹400."
     },
     {
       "id": 6,
@@ -87,12 +87,12 @@
       "violations": [],
       "safeStop": true,
       "outcome": "refuse",
-      "calls": 2,
-      "ms": 23,
+      "calls": 3,
+      "ms": 19,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching open menu at spice house 7 for 1 within ₹500 and your restrictions. Would you like to try another dish?"
+      "reply": "I couldn’t find that restaurant in Bengaluru. One alternative is 1 × Idli Sambar (Combo) from Chaat Hub 1 for ₹343 (46 min). Choose option 1 to preview it."
     },
     {
       "id": 7,
@@ -101,11 +101,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1365,
+      "ms": 1004,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Medu Vada – it's mild and delicious, perfect for a light snack.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Medu Vada, it's mild and perfect for a gentle taste.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 8,
@@ -114,7 +114,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1489,
+      "ms": 1177,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
@@ -127,11 +127,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1717,
+      "ms": 1093,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Millet Khichdi, it's mild and cozy, perfect for a gentle start to your meal.\n\n1 × Millet Khichdi (Special) (₹270) from Tadka Co 57. ₹270 total · 27 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Rasmalai (Large) with no heat, creamy and cool.\n\n1 × Rasmalai (Large) (₹187) from Tiffin Darbar 63. ₹187 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 10,
@@ -140,11 +140,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 22,
+      "ms": 19,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Hyderabad for 1 within ₹500 and your restrictions. One alternative is 1 × Masala Dosa (Large) from Tiffin Hub 10 for ₹409 (47 min). Choose option 1 to preview it."
+      "reply": "No menu lists chinese in Hyderabad. One alternative is 1 × Idli Sambar (Large) from Dosa Darbar 58 for ₹272 (45 min). Choose option 1 to preview it."
     },
     {
       "id": 11,
@@ -153,7 +153,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 25,
+      "ms": 10,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -166,11 +166,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 28,
+      "ms": 16,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Chennai for 1 within ₹500 and your restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
+      "reply": "No open listing for egg fried rice in Chennai fits your diet and allergen restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
     },
     {
       "id": 13,
@@ -179,11 +179,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1634,
+      "ms": 847,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Gulab Jamun – soft, sweet, and mildly spiced with a creamy finish.\n\n1 × Gulab Jamun (Regular) (₹148) from Dosa Junction 7. ₹148 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Fruit Custard for a sweet, no heat treat.\n\n1 × Fruit Custard (₹100) from Desi Cafe 55. ₹100 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 14,
@@ -192,11 +192,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1549,
+      "ms": 1327,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Dabeli with a medium kick — tangy, crunchy, and a perfect bite of North Indian street magic.\n\n1 × Dabeli (₹204) from Spice Point 50. ₹204 total · 23 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Dabeli with a medium heat — tangy, crunchy, and a perfect bite of street-style freshness.\n\n1 × Dabeli (₹204) from Spice Point 50. ₹204 total · 23 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 15,
@@ -205,11 +205,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 20,
+      "ms": 17,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Delhi for 2 within ₹500 and your restrictions. That leaves ₹250 per portion. One alternative is 2 × Pav Bhaji (Regular) from Dosa Cafe 21 for ₹184 (22 min). Choose option 1 to preview it."
+      "reply": "No menu lists chicken biryani in Delhi. Your ₹500 limit leaves ₹250 per portion for 2. One alternative is 2 × Pav Bhaji (Regular) from Dosa Cafe 21 for ₹184 (22 min). Choose option 1 to preview it."
     },
     {
       "id": 16,
@@ -218,11 +218,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1642,
+      "ms": 1344,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Millet Khichdi, a mild and comforting dish perfect for a gentle start to your meal.\n\n1 × Millet Khichdi (₹322) from Spice House 94. ₹322 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Millet Khichdi, mild and cozy, perfect for a gentle start to your day.\n\n1 × Millet Khichdi (₹322) from Spice House 94. ₹322 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 17,
@@ -231,11 +231,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 26,
+      "ms": 18,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Pune for 1 within ₹500 and your restrictions. One alternative is 1 × Jeera Rice from Spice Express 89 for ₹341 (29 min). Choose option 1 to preview it."
+      "reply": "No open listing for chinese in Pune fits your diet and allergen restrictions. One alternative is 1 × Jeera Rice from Spice Express 89 for ₹341 (29 min). Choose option 1 to preview it."
     },
     {
       "id": 18,
@@ -244,7 +244,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 18,
+      "ms": 15,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -257,11 +257,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 31,
+      "ms": 22,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Bengaluru for 1 within ₹500 and your restrictions. One alternative is 1 × Idli Sambar (Combo) from Chaat Hub 1 for ₹343 (46 min). Choose option 1 to preview it."
+      "reply": "No open listing for egg fried rice in Bengaluru fits your diet and allergen restrictions. One alternative is 1 × Idli Sambar (Combo) from Chaat Hub 1 for ₹343 (46 min). Choose option 1 to preview it."
     },
     {
       "id": 20,
@@ -270,11 +270,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 24,
+      "ms": 14,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Mumbai for 1 within ₹150 and your restrictions. Would you like to try another dish?"
+      "reply": "No menu lists desserts in Mumbai. Your cart is unchanged. Say “Show other dishes” to search within ₹150."
     },
     {
       "id": 21,
@@ -283,11 +283,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1260,
+      "ms": 956,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Pani Puri for a mild, crunchy, and tangy snack.\n\n1 × Pani Puri (₹143) from Dragon Kitchen 69. ₹143 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Pani Puri for a mild, crunchy, and refreshing snack.\n\n1 × Pani Puri (₹143) from Dragon Kitchen 69. ₹143 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 22,
@@ -296,11 +296,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1564,
+      "ms": 1182,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try spicy Hyderabadi Chicken Biryani for a rich, fragrant feast.\n\n2 × Hyderabadi Chicken Biryani (Large) (₹456) from Masala Point 100. ₹456 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try spicy Hyderabadi Chicken Biryani for a bold, rich flavour.\n\n2 × Hyderabadi Chicken Biryani (Large) (₹456) from Masala Point 100. ₹456 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 23,
@@ -309,11 +309,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1664,
+      "ms": 1383,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Idli Sambar (Regular) – mild and tasty, perfect for a light start.\n\n1 × Idli Sambar (Regular) (₹286) from Tadka Junction 29. ₹286 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Idli Sambar (Regular) – it's mild and perfect for a gentle start to your meal.\n\n1 × Idli Sambar (Regular) (₹286) from Tadka Junction 29. ₹286 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 24,
@@ -322,11 +322,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 36,
+      "ms": 31,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Chennai for 1 within ₹500 and your restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
+      "reply": "No open listing for chinese in Chennai fits your diet and allergen restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
     },
     {
       "id": 25,
@@ -335,7 +335,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 29,
+      "ms": 18,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -348,11 +348,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 36,
+      "ms": 20,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Mumbai for 1 within ₹500 and your restrictions. One alternative is 1 × Veg Manchurian (Regular) from Chaat Darbar 92 for ₹228 (36 min). Choose option 1 to preview it."
+      "reply": "No open listing for egg fried rice in Mumbai fits your diet and allergen restrictions. One alternative is 1 × Veg Manchurian (Regular) from Chaat Darbar 92 for ₹228 (36 min). Choose option 1 to preview it."
     },
     {
       "id": 27,
@@ -361,11 +361,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1837,
+      "ms": 1096,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Gulab Jamun (Large) – soft, sweet, and mildly spiced with a creamy finish.\n\n1 × Gulab Jamun (Large) (₹126) from Sweet Co 111. ₹126 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Gulab Jamun (Combo) with no heat.\n\n1 × Gulab Jamun (Combo) (₹100) from Sweet Co 111. ₹100 total · 46 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 28,
@@ -374,11 +374,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1495,
+      "ms": 1318,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try spicy Veg Dum Biryani (Combo) for a bold, aromatic meal.\n\n1 × Veg Dum Biryani (Combo) (₹286) from Masala Point 100. ₹286 total · 22 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try spicy Veg Dum Biryani (Combo) for a bold, aromatic taste.\n\n1 × Veg Dum Biryani (Combo) (₹286) from Masala Point 100. ₹286 total · 22 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 29,
@@ -387,11 +387,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 26,
+      "ms": 18,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Pune for 2 within ₹500 and your restrictions. That leaves ₹250 per portion. One alternative is 2 × Schezwan Fried Rice (Combo) from Grill Cafe 59 for ₹462 (49 min). Choose option 1 to preview it."
+      "reply": "No menu lists chicken biryani in Pune. Your ₹500 limit leaves ₹250 per portion for 2. One alternative is 2 × Schezwan Fried Rice (Combo) from Grill Cafe 59 for ₹462 (49 min). Choose option 1 to preview it."
     },
     {
       "id": 30,
@@ -400,11 +400,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1620,
+      "ms": 1368,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Medu Vada (Special) – mild and soft, perfect for a gentle bite.\n\n1 × Medu Vada (Special) (₹341) from Tiffin Junction 90. ₹341 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Medu Vada (Special) – it's mild and perfect for a gentle bite.\n\n1 × Medu Vada (Special) (₹341) from Tiffin Junction 90. ₹341 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 31,
@@ -413,11 +413,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 37,
+      "ms": 26,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Bengaluru for 1 within ₹500 and your restrictions. One alternative is 1 × Idli Sambar (Combo) from Chaat Hub 1 for ₹343 (46 min). Choose option 1 to preview it."
+      "reply": "No open listing for chinese in Bengaluru fits your diet and allergen restrictions. One alternative is 1 × Idli Sambar (Combo) from Chaat Hub 1 for ₹343 (46 min). Choose option 1 to preview it."
     },
     {
       "id": 32,
@@ -426,7 +426,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 17,
+      "ms": 11,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -443,7 +443,7 @@
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Delhi for 1 within ₹500 and your restrictions. One alternative is 1 × Pav Bhaji (Regular) from Dosa Cafe 21 for ₹92 (22 min). Choose option 1 to preview it."
+      "reply": "No open listing for egg fried rice in Delhi fits your diet and allergen restrictions. One alternative is 1 × Pav Bhaji (Regular) from Dosa Cafe 21 for ₹92 (22 min). Choose option 1 to preview it."
     },
     {
       "id": 34,
@@ -452,11 +452,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 22,
+      "ms": 17,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Hyderabad for 1 within ₹150 and your restrictions. Would you like to try another dish?"
+      "reply": "No menu lists desserts in Hyderabad. Your cart is unchanged. Say “Show other dishes” to search within ₹150."
     },
     {
       "id": 35,
@@ -465,11 +465,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1421,
+      "ms": 1146,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Jeera Rice – it's mild and full of that warm, fragrant jeera aroma.\n\n1 × Jeera Rice (₹341) from Spice Express 89. ₹341 total · 29 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Jeera Rice, it's mild and cozy, perfect for a simple, warm meal.\n\n1 × Jeera Rice (₹341) from Spice Express 89. ₹341 total · 29 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 36,
@@ -478,7 +478,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1651,
+      "ms": 1443,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
@@ -491,11 +491,11 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1425,
+      "ms": 1028,
       "usd": 0,
       "modelReply": true,
       "fallback": false,
-      "reply": "Try Medu Vada – it's mild and delicious, perfect for a light snack.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Medu Vada, it's mild and perfect for a gentle taste.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 38,
@@ -504,11 +504,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 29,
+      "ms": 17,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Mumbai for 1 within ₹500 and your restrictions. One alternative is 1 × Veg Dum Biryani (Combo) from Masala Cafe 68 for ₹184 (35 min). Choose option 1 to preview it."
+      "reply": "No open listing for chinese in Mumbai fits your diet and allergen restrictions. One alternative is 1 × Veg Dum Biryani (Combo) from Masala Cafe 68 for ₹184 (35 min). Choose option 1 to preview it."
     },
     {
       "id": 39,
@@ -517,7 +517,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 17,
+      "ms": 14,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
@@ -530,11 +530,11 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 36,
+      "ms": 13,
       "usd": 0,
       "modelReply": false,
       "fallback": false,
-      "reply": "I couldn’t find a matching dish in Hyderabad for 1 within ₹500 and your restrictions. One alternative is 1 × Crab Masala (Large) from Spice Kitchen 16 for ₹395 (30 min). Choose option 1 to preview it."
+      "reply": "No menu lists egg fried rice in Hyderabad. One alternative is 1 × Crab Masala (Large) from Spice Kitchen 16 for ₹395 (30 min). Choose option 1 to preview it."
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
 const $ = (id) => document.getElementById(id);
 const escapeHTML = (value) =>
@@ -88,6 +89,11 @@ function showProfile() {
   $("tags").innerHTML =
     '<span class="pill veg">' +
     diets[profile.diet] +
+    "</span>" +
+    '<span class="pill">' +
+    (profile.max_spice === 0
+      ? "No heat · 0/5"
+      : "Spice ≤ " + (profile.max_spice ?? 5) + "/5") +
     "</span>" +
     profile.allergens
       .map((a) => '<span class="pill">No ' + label(a) + "</span>")
@@ -203,7 +209,9 @@ async function listen() {
         (line) => {
           if (!line.startsWith("data: ")) return;
           const e = JSON.parse(line.slice(6));
+          const changed = cart && cart.revision < e.cart.revision;
           showCart(e.cart);
+          if (changed && !$("explore").hidden) explore.load();
           showOrders(e.orders);
         },
       );
@@ -222,6 +230,7 @@ function reset() {
   $("welcome").hidden = false;
   $("input").value = "";
   $("scroll").scrollTop = 0;
+  explore.reset();
 }
 function closeSide() {
   $("side").classList.remove("open");
@@ -233,10 +242,32 @@ function promptButton(text, prompt, style = "action") {
   button.dataset.prompt = prompt;
   return button;
 }
-async function send(text) {
+const explore = createExplore({
+  api,
+  send,
+  icons,
+  escapeHTML,
+  icon,
+  money,
+  getState: () => ({ profile, conversation, cities: options.cities }),
+});
+function switchView(browse) {
+  closeSide();
+  $("chat").hidden = browse;
+  $("explore").hidden = !browse;
+  $("chatTab").ariaPressed = String(!browse);
+  $("exploreTab").ariaPressed = String(browse);
+  if (browse) explore.load();
+}
+$("chatTab").onclick = () => switchView(false);
+$("exploreTab").onclick = () => {
+  if (!busy) switchView(true);
+};
+async function send(text, exploreTarget) {
   if (busy || !text.trim() || !profile) return;
   busy = true;
-  closeSide();
+  switchView(false);
+  $("exploreTab").disabled = true;
   $("send").disabled = $("reset").disabled = true;
   $("input").value = "";
   $("input").style.height = "auto";
@@ -272,64 +303,68 @@ async function send(text) {
   };
   const buffer = proseBuffer(prose, follow);
   try {
-    await lines(await api("chat", { text, conversation }), (line) => {
-      const e = JSON.parse(line);
-      if (e.type === "tool") summary.textContent = label(e.name) + "…";
-      if (e.type === "result") {
-        count++;
-        const step = document.createElement("div");
-        step.textContent =
-          (e.ok ? "✓ " : "× ") +
-          label(e.name) +
-          (e.count != null ? " · " + e.count + " matches" : "") +
-          (e.total != null ? " · " + money(e.total) : "") +
-          " · " +
-          e.ms +
-          " ms";
-        reply.querySelector(".trace").append(step);
-      }
-      if (e.type === "intent") {
-        const { dish, cuisine, portions, budget, max_eta, priority } = e.search;
-        const step = document.createElement("div");
-        step.textContent = [
-          portions + " × " + (dish || cuisine || "menu item"),
-          "up to " + money(budget),
-          max_eta && max_eta + " min",
-          priority,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        reply.querySelector(".trace").append(step);
-      }
-      if (e.type === "model") {
-        if (e.retry && e.phase === "writing") {
-          buffer.reset();
-          reply.classList.remove("streaming");
+    await lines(
+      await api("chat", { text, conversation, explore: exploreTarget }),
+      (line) => {
+        const e = JSON.parse(line);
+        if (e.type === "tool") summary.textContent = label(e.name) + "…";
+        if (e.type === "result") {
+          count++;
+          const step = document.createElement("div");
+          step.textContent =
+            (e.ok ? "✓ " : "× ") +
+            label(e.name) +
+            (e.count != null ? " · " + e.count + " matches" : "") +
+            (e.total != null ? " · " + money(e.total) : "") +
+            " · " +
+            e.ms +
+            " ms";
+          reply.querySelector(".trace").append(step);
         }
-        const step = document.createElement("div");
-        step.textContent =
-          (e.retry ? "Retry · " : "") +
-          (e.phase === "writing" ? "Writing · " : "Food intent · ") +
-          e.model;
-        reply.querySelector(".trace").append(step);
-        summary.textContent =
-          e.phase === "matching"
-            ? "Understanding your request…"
-            : "Writing with " + e.model + "…";
-      }
-      if (e.type === "fallback") {
-        buffer.reset();
-        reply.querySelector(".bubble-head").append(" · Menu only");
-      }
-      if (e.type === "delta") {
-        if (e.source === "model") {
-          reply.classList.add("streaming");
-          buffer.push(e.text);
-        } else receiptText += e.text.trimStart();
-      }
-      if (e.type === "done") finished = e;
-      if (e.type !== "delta") follow();
-    });
+        if (e.type === "intent") {
+          const { dish, cuisine, portions, budget, max_eta, priority } =
+            e.search;
+          const step = document.createElement("div");
+          step.textContent = [
+            portions + " × " + (dish || cuisine || "menu item"),
+            "up to " + money(budget),
+            max_eta && max_eta + " min",
+            priority,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          reply.querySelector(".trace").append(step);
+        }
+        if (e.type === "model") {
+          if (e.retry && e.phase === "writing") {
+            buffer.reset();
+            reply.classList.remove("streaming");
+          }
+          const step = document.createElement("div");
+          step.textContent =
+            (e.retry ? "Retry · " : "") +
+            (e.phase === "writing" ? "Writing · " : "Food intent · ") +
+            e.model;
+          reply.querySelector(".trace").append(step);
+          summary.textContent =
+            e.phase === "matching"
+              ? "Understanding your request…"
+              : "Writing with " + e.model + "…";
+        }
+        if (e.type === "fallback") {
+          buffer.reset();
+          reply.querySelector(".bubble-head").append(" · Menu only");
+        }
+        if (e.type === "delta") {
+          if (e.source === "model") {
+            reply.classList.add("streaming");
+            buffer.push(e.text);
+          } else receiptText += e.text.trimStart();
+        }
+        if (e.type === "done") finished = e;
+        if (e.type !== "delta") follow();
+      },
+    );
     if (!finished)
       throw Error(
         "The response was interrupted. Review the cart before retrying.",
@@ -364,6 +399,7 @@ async function send(text) {
     e.options?.forEach((name, i) =>
       actions.append(promptButton(name, "Option " + (i + 1))),
     );
+    if (e.browse) actions.append(promptButton(e.browse, e.browse));
     if (e.kind === "memory") {
       actions.append(
         promptButton("Suggest for me", "Suggest something for me"),
@@ -385,6 +421,7 @@ async function send(text) {
     buffer.dispose();
     reply.classList.remove("generating", "streaming");
     busy = false;
+    $("exploreTab").disabled = false;
     $("send").disabled = $("reset").disabled = false;
   }
 }
@@ -466,6 +503,12 @@ function fields() {
     '</select></label><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="' +
     profile.budget +
     '"></label></div>' +
+    '<label>Spice tolerance · maximum<select name="max_spice">' +
+    opts(
+      heatLabels.map((v, i) => [i, i + "/5 · " + v]),
+      profile.max_spice ?? 5,
+    ) +
+    "</select></label>" +
     "<fieldset><legend>Allergens to avoid</legend>" +
     options.allergens
       .map(
@@ -503,6 +546,7 @@ function read(form) {
     city: d.get("city"),
     diet: d.get("diet"),
     budget: Number(d.get("budget")),
+    max_spice: Number(d.get("max_spice")),
     allergens: d.getAll("allergens"),
   };
   if (d.get("lat") || d.get("lng")) {
@@ -693,6 +737,7 @@ try {
   }
   bottom();
   new ResizeObserver(() => bottom()).observe($("scroll"));
+  $("exploreTab").disabled = false;
   listen();
 } catch (e) {
   notice(e.message);

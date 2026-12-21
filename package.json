@@ -15,6 +15,7 @@
     "seed": "node scripts/seed.js",
     "test:groq": "node --env-file-if-exists=.env scripts/test-routes.js",
     "test:qwen": "node --env-file-if-exists=.env scripts/test-routes.js --local",
+    "browser:explore": "node scripts/browser-explore.js",
     "browser:stream": "node scripts/browser-stream.js",
     "browser": "node scripts/browser.js",
     "browser:live": "node scripts/browser-live.js",

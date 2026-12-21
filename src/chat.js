@@ -9,6 +9,17 @@ import { invoke } from "./commerce.js";
 
 const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
+  explore: z
+    .strictObject({
+      restaurant_id: z.string().regex(/^R\d{3}$/),
+      dish_id: z
+        .string()
+        .regex(/^D\d{4}$/)
+        .optional(),
+      action: z.enum(["ask", "add"]),
+    })
+    .refine((x) => x.action !== "add" || !!x.dish_id)
+    .optional(),
   conversation: z.string().max(80).default("main"),
 });
 export function mount(app, db, recommend) {
@@ -20,7 +31,7 @@ export function mount(app, db, recommend) {
   });
   const active = new Set();
   app.post("/api/chat", async (req, res) => {
-    const { text, conversation } = input.parse(req.body);
+    const { text, conversation, explore } = input.parse(req.body);
     const uid = req.uid;
     ensure(!active.has(uid), "BUSY", "Please wait for the last response.", 409);
     active.add(uid);
@@ -67,6 +78,7 @@ export function mount(app, db, recommend) {
       }
       const result = await respond(text, {
         state,
+        explore,
         call,
         profile,
         memory: memoryFor(db, uid),
@@ -121,6 +133,7 @@ export function mount(app, db, recommend) {
         type: "done",
         kind: result.kind,
         options: result.options,
+        browse: result.browse,
         text: fullText,
         model: introduction ? writer : undefined,
         order: result.order,

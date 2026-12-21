@@ -1,10 +1,22 @@
 # Twiggy Genie
 
-Order from 120 simulated restaurants across six Indian cities. Try “Something spicy under ₹300 in 30 minutes, no peanuts” in Genie or connect an MCP client directly. Both use the same eight tools and the same checkout rules.
+Browse all 3,000 dishes from 120 simulated restaurants across six Indian cities. Try “Something spicy under ₹300 in 30 minutes, no peanuts” in Genie or connect an MCP client directly. Both use the same eight tools and the same checkout rules.
 
 ![Genie on desktop with the chat composer, food suggestions and empty cart](docs/genie.png)
 
 [Architecture](ARCHITECTURE.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
+
+## Explore
+
+![Explore in Bengaluru with eligible recommendations, menu prices and delivery estimates](docs/explore.png)
+
+Pick a city in **Explore** to browse its 20 restaurants and 500 dishes. Changing the browsing city keeps your delivery profile, chat and cart intact. Other cities use city-centre ETAs and are browse-only. The cuisine images illustrate categories. They are generated artwork and do not depict the actual restaurants.
+
+Search by dish, cuisine or restaurant. Filter by restaurant rating, price per dish, ETA, diet, exact spice level, open status or **Can add to cart**. Sort by rating, speed or price. Open a restaurant to see prep times, ratings, Jain and allergen labels, and the reason a dish is unavailable. **Ask Genie** shows details or menu recommendations. **Add** takes the exact listing to a cart preview. Checkout always requires a separate approval.
+
+**Spice tolerance** in Food preferences sets the maximum from 0 (no heat) to 5 (fiery). Existing profiles default to 5. Try “show me food with no spice”, “spice level 3”, “max spice 2” or “what’s my spice tolerance?”. Saved tastes rank compatible options. They cannot raise your maximum.
+
+The dataset guide says 1–5, but the original JSON has 430 dishes at level 0. The app keeps those values intact. All 430 are visible, including 29 at closed restaurants. The [catalogue tests](test/explore.test.js) compare all 3,000 source records with Explore and the commerce menu tool across six unrestricted test profiles.
 
 ## Run locally
 
@@ -116,7 +128,7 @@ npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header 
 | track_order        | `{"order_id":"FROM_PLACE"}`                         |
 | cancel_order       | `{"order_id":"FROM_PLACE"}` before preparation      |
 
-Search also accepts `query`, `cuisine`, `min_rating`, `open_only`, `min_price`, `diet`, `exclude_allergens` and `max_spice`. All dish filters apply to the same dish. Cart edits support `mode: "set"` for absolute quantities, zero for removal, `mode: "clear"` and `replace_dish_id` for atomic swaps. An optional `expected_revision` prevents stale writes.
+Profiles accept an optional `max_spice` integer from 0 to 5. Both MCP spice filters are inclusive. Search also accepts `query`, `cuisine`, `min_rating`, `open_only`, `min_price`, `diet`, `exclude_allergens` and `max_spice`. All dish filters apply to the same dish. Cart edits support `mode: "set"` for absolute quantities, zero for removal, `mode: "clear"` and `replace_dish_id` for atomic swaps. An optional `expected_revision` prevents stale writes.
 
 Show the preview and ask before calling place_order. The latest preview expires after five minutes. A cart or profile edit invalidates it. Above ₹2,000 the first placement attempt returns `CONFIRM_AGAIN`. Ask again, then retry with the same ID and `confirm_high_value: true`. The first attempt cannot skip this challenge. The profile budget always applies.
 
@@ -130,6 +142,7 @@ Show the preview and ask before calling place_order. The latest preview expires 
 | POST /api/logout               | Revoke the current bearer token                                              |
 | GET or PUT /api/profile        | Fetch or replace a profile. Saving clears the cart.                          |
 | POST /api/commerce/{tool_name} | Same argument object and result as each MCP tool                             |
+| GET /api/explore?city=Pune&conversation=main | Authenticated, read-only city catalogue, availability reasons and eligible picks |
 | GET /api/cart, GET /api/orders | Current cart and last 20 orders                                              |
 | POST /api/chat                 | JSON with text and optional conversation ID. Streams newline-delimited JSON. |
 | GET /api/events                | Bearer-authenticated SSE for cart and recent order changes                   |
@@ -144,17 +157,17 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | ----------------------------------------- | ----------------------: |
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
-| Mean MCP calls per task                   |                    3.95 |
-| Mean elapsed time per task                |                101.13 ms |
+| Mean MCP calls per task                   |                    3.98 |
+| Mean elapsed time per task                |                24.25 ms |
 | Model cost per task                       |                      $0 |
 
-The table reports the model-disabled baseline. The [Qwen-enabled run](eval-local.json) scored **35/40** with **zero measured violations**, 3.95 calls per task, 709.08 ms mean elapsed time across all 40 tasks and $0 external model spend. The first request took 2.47 seconds. All 17 previews streamed model text with zero fallbacks. The other 23 tasks were handled by application logic. These assertions check the transaction outcome and catalogue constraints. They do not certify every adjective generated by the model.
+The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 3.98 calls per task and 803.60 ms mean elapsed time. The first request took 12.66 seconds. All 17 previews streamed model text. External model spend was $0.
 
-The [hybrid run](eval-hybrid.json) scored **35/40** with **zero measured violations**, 3.95 MCP calls per task and a mean of 910.02 ms across 40 tasks. Gemini supplied all 17 streamed introductions. The estimated cost of reported usage was $0.0017081. The remaining cases used application logic. The separate live Groq test triggers failover by simulating a primary outage.
+The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violations, 3.98 calls per task and 1,048.63 ms mean elapsed time. Gemini streamed 16 previews and Groq streamed one after failover. The other 23 cases used application logic. Reported usage cost about $0.00172. One task had incomplete usage, so the total cost is unknown. An earlier run fell back to catalogue-only text on 15 of the 17 previews and had the same task score. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 95 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 105 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
 | `npm run test:scenarios` | 40 scenario checks with separate positive controls for unavailable items |
 | `npm run test:adversarial` | 17 checks for malicious output, cross-account isolation, budget drift, preference poisoning and persistence |
 | `npm run test:live`    | Eight-turn live model scenario including comparisons, a blocked edit and a description without a dish name |
@@ -162,6 +175,7 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with **zero measured violati
 | `npm run test:groq` | Simulates a Google outage and verifies matching and streaming using a live Groq key |
 | `npm run test:qwen` | Checks the local-only route against a running Ollama instance |
 | `npm run eval:hybrid` | Runs all 40 cases with configured cloud providers, logs usage and may incur API charges |
+| `npm run browser:explore` | Desktop and phone tests for all six cities, filters, profile reset and exact listing selection |
 | `npm run browser:stream` | Tests a partial reply, a single-burst retry, history and reduced motion in headless Chrome |
 | `npm run browser`      | Desktop and phone smoke tests with mocked Google sign-in                                                   |
 | `npm run browser:live` | Real partial replies, refresh recovery and visible composer on a running local demo                        |

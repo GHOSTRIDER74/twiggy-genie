@@ -1,3 +1,5 @@
+import { exploreCity } from "./explore.js";
+import { memoryFor } from "./memory.js";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -122,6 +124,24 @@ export function appFor(
       db.run("DELETE FROM conversations WHERE uid=?", req.uid);
     });
     res.json(p);
+  });
+  app.get("/api/explore", (req, res) => {
+    const p = db.user(req.uid).profile;
+    const city = z.enum(cities).parse(req.query.city ?? p.city);
+    const conversation = z
+      .string()
+      .max(80)
+      .parse(req.query.conversation ?? "main");
+    const { filters } = db.conversation(req.uid, conversation);
+    res.json(
+      exploreCity(
+        city,
+        p,
+        invoke(db, req.uid, "view_cart", {}),
+        filters,
+        memoryFor(db, req.uid).preferences(),
+      ),
+    );
   });
   app.get("/api/orders", (req, res) => res.json(db.history(req.uid)));
   app.get("/api/cart", (req, res) =>

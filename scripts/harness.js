@@ -26,11 +26,11 @@ export async function harness(model) {
     };
     const get = async (path) =>
       (await fetch(base + "/api/" + path, { headers })).json();
-    const send = async (text, conversation) => {
+    const send = async (text, conversation, explore) => {
       const res = await fetch(base + "/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ text, conversation }),
+        body: JSON.stringify({ text, conversation, explore }),
       });
       const events = (await res.text())
         .trim()
@@ -60,6 +60,7 @@ export async function harness(model) {
     return { get, send };
   }
   return {
+    base,
     session,
     close() {
       server.close(() => db.close());

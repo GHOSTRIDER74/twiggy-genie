@@ -5,6 +5,9 @@ One Node process serves three interfaces. The browser talks to Genie, Genie acts
 ```mermaid
 flowchart LR
   B[Browser] -->|POST chat| G[Genie]
+  B -->|GET explore| T[Read-only city catalogue]
+  T --> D
+  T --> S
   G -->|Read-only suggestions and text| AI[Model router]
   AI -->|Hybrid| P[Gemini]
   AI -->|Hybrid retry| F[Groq]
@@ -51,11 +54,21 @@ The authenticated request supplies the owner. A tool cannot supply a user ID. Da
 
 The source ZIP is checked against a pinned digest. Restaurant objects cross an explicit field allowlist. Descriptions are omitted entirely, including all eight injection strings. They never enter tool results, instructions, the optional model or the browser. Dish names are data. The UI escapes catalogue and user strings.
 
-All searches stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
+MCP search and ordering stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
 
 Travel time is the ceiling of great-circle distance in kilometres multiplied by 60/25. The default origin is the arithmetic mean of restaurant coordinates in the selected city. A pair of profile coordinates overrides it. Text addresses are delivery labels. A single dish ETA is prep plus travel. Parallel kitchen preparation makes a cart ETA the longest prep plus one trip. No extra fees are simulated.
 
 The parser operates on the dataset's vocabulary. Unusual phrasing can be misunderstood. This simulator relies on dataset allergen labels and has no cross-contact or kitchen verification.
+
+## Catalogue coverage and unavailable requests
+
+[Explore](src/explore.js) serves a read-only city snapshot. One request includes 20 venues with 25 structured dishes each. The browser applies search and filters to those rows. Switching the browsing city has no write path. For remote venues, the estimate uses the destination city centre. Each eligible recommendation fits the current restaurant, remaining order budget, user profile and active chat limits. The same preference ranker powers Genie and Explore.
+
+The source JSON contains 430 records at spice level zero despite the documented 1–5 range. The schema, comparator, profile maximum and tool output all use inclusive 0–5. An omitted maximum means 5. An explicit zero stays zero throughout extraction and commerce. The profile limit is checked again for each cart line.
+
+For a menu action the browser posts an optional `explore` object with `restaurant_id`, optional `dish_id`, and an `ask` or `add` action. The server checks the ID pair, re-reads the cart and obtains the current local MCP menu. Ask is read-only. Add requires a specific eligible listing, the observed cart revision and a fresh preview. The browser cannot supply a price or confirmation through this object.
+
+When the search has no result, [availability.js](src/availability.js) checks the structured catalogue to explain which condition eliminated the last candidate. This can distinguish a missing dish from a closed venue, a diet conflict, a per-portion budget shortfall or an ETA miss. Only MCP results can become selectable alternatives. A refusal clears the pending chat approval. A follow-up search for other dishes preserves the active restrictions.
 
 ## When Genie asks
 

@@ -79,8 +79,16 @@ export function parse(text, prior = {}) {
       /\b(one|two|three|four|five|six|seven|eight|nine|ten|ek)\b/g,
       (k) => words[k],
     );
+  const noHeat =
+    /\b(?:(?:no|without|zero|avoid) (?:any )?(?:spice|heat|chill?i|mirch)|not (?:at all )?spicy|non[- ]?spicy|spice[- ]free|mirch nahi)\b/;
+  const spice = s
+    .replace(noHeat, "")
+    .match(
+      /\b(?:(max(?:imum)?|up to) )?(?:spice|heat)(?: level| tolerance)?\s*(?:of |is |at |: ?)?(under |up to |max )?(-?\d+(?:\.\d+)?)\b(?:\/5)?|\b(\d+)\/5 (?:spice|heat)\b/,
+    );
+  const pricing = spice ? s.replace(spice[0], "") : s;
   const limit =
-    s.match(
+    pricing.match(
       /(?:under|below|within|budget(?: of)?|up to|max(?:imum)?|less than|around|upto|at most|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*(?:min|mins|minutes)\b)/,
     )?.[1] ??
     s
@@ -147,7 +155,24 @@ export function parse(text, prior = {}) {
     filters.max_price = Math.min(Number(limit), prior.max_price ?? Infinity);
   if (minutes)
     filters.max_eta = Math.min(Number(minutes), prior.max_eta ?? Infinity);
-  if (/mild|less spicy|not spicy|low spice|no spice|light|halka/.test(s)) {
+  const level = spice && Number(spice[3] ?? spice[4]);
+  const invalidSpice =
+    spice && (!Number.isInteger(level) || level < 0 || level > 5);
+  const heatRequested =
+    noHeat.test(s) ||
+    !!spice ||
+    /medium (?:spice|heat)|mild|spicy|low spice|light|halka|hot food/.test(s);
+  if (noHeat.test(s)) {
+    filters.max_spice = 0;
+    delete filters.min_spice;
+  } else if (spice && !invalidSpice) {
+    filters.max_spice = level;
+    if (spice[1] || spice[2] || spice[0].includes("tolerance"))
+      delete filters.min_spice;
+    else filters.min_spice = level;
+  } else if (/medium (?:spice|heat)|moderately spicy/.test(s)) {
+    filters.min_spice = filters.max_spice = 3;
+  } else if (/mild|less spicy|low spice|light|halka/.test(s)) {
     filters.max_spice = 2;
     delete filters.min_spice;
   } else if (/spicy|hot food/.test(s)) {
@@ -173,11 +198,11 @@ export function parse(text, prior = {}) {
       /\b(?:chicken biryani|masala dosa|fried rice|chicken|paneer|dosa|noodles|rice|prawn|mutton|fish|dal|salad|idli|vada|biryani|brownie|chaat|paratha|chole|thali|khichdi|upma|manchurian|roll|chikki|bhaji|pizza|burger|sushi|pasta|samosa|taco|sandwich|ice cream|soup|momos|poha)\b/,
     )?.[0];
   const unknownAllergy =
-    /allerg|without|avoid|\bno\b|[- ]free\b/.test(s) &&
+    /allerg|without|avoid|\bno\b|[- ]free\b/.test(s.replace(noHeat, "")) &&
     !Object.values(allergyWords).some((pattern) =>
       new RegExp("\\b(?:" + pattern + ")\\b").test(s),
     ) &&
-    !/nuts?|no spice/.test(s);
+    !/nuts?/.test(s);
   return {
     s,
     filters,
@@ -188,5 +213,7 @@ export function parse(text, prior = {}) {
     rating: rating ? Number(rating) : undefined,
     restaurant: rest?.name ?? named,
     unknownAllergy,
+    invalidSpice,
+    heatRequested,
   };
 }

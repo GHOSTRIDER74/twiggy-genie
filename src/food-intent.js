@@ -5,7 +5,7 @@ export const families = [...new Set(dishes.map((d) => d.name.split(" (")[0]))];
 export const cuisines = [...new Set(restaurants.map((r) => r.cuisine))];
 const diets = ["nonveg", "eggetarian", "veg", "jain"];
 export const priorities = ["fastest", "cheapest", "highest rated"];
-export const heat = ["mild", "medium", "spicy"];
+export const heat = ["no heat", "mild", "medium", "spicy"];
 
 // There is deliberately no free text, tool name, memory write or approval field.
 export const foodIntent = z.strictObject({
@@ -38,10 +38,11 @@ export function constrain(filters, plan, text) {
     ...new Set([...filters.exclude_allergens, ...plan.avoid]),
   ];
   if (
-    !filters.min_spice &&
-    !filters.max_spice &&
+    filters.min_spice == null &&
+    filters.max_spice == null &&
     /heat|fiery|mild|medium|spic|mirch|burn|chill[iy]|hot|gentle/.test(text)
   ) {
+    if (plan.spice === "no heat") filters.max_spice = 0;
     if (plan.spice === "mild") filters.max_spice = 2;
     if (plan.spice === "medium") filters.min_spice = filters.max_spice = 3;
     if (plan.spice === "spicy") filters.min_spice = 4;

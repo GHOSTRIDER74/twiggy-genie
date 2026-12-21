@@ -48,6 +48,15 @@ test("Streamable HTTP discovery and checkout via official MCP client", async (t)
     assert.ok(!result.isError, result.content[0].text);
     return result.structuredContent;
   };
+  const cold = await read("get_menu", {
+    restaurant_id: "R001",
+    min_spice: 0,
+    max_spice: 0,
+  });
+  assert.ok(cold.dishes.some((d) => d.id === "D0013" && d.spice_level === 0));
+  assert.ok(
+    (await call("get_menu", { restaurant_id: "R001", max_spice: -1 })).isError,
+  );
   const filters = {
     max_eta: 30,
     min_spice: 4,

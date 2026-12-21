@@ -36,7 +36,7 @@ export const cities = [...new Set(restaurants.map((r) => r.city))];
 export const dishes = load("dishes");
 export const byDish = new Map(dishes.map((d) => [d.id, d]));
 export const byRestaurant = new Map(restaurants.map((r) => [r.id, r]));
-const menus = new Map(
+export const menus = new Map(
   restaurants.map((r) => [
     r.id,
     dishes.filter((d) => d.restaurant_id === r.id),
@@ -101,10 +101,12 @@ export const allergyList = z
     ),
   ]);
 export const diet = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
+export const spice = z.number().int().min(0).max(5);
 export const profile = z
   .strictObject({
     city: z.enum(cities),
     diet,
+    max_spice: spice.optional(),
     allergens: allergyList.default([]),
     budget: z.number().int().min(1).max(100000).default(500),
     address: z.string().trim().min(1).max(240).default("City centre"),
@@ -115,14 +117,21 @@ export const profile = z
     (p) => (p.lat == null) === (p.lng == null),
     "Supply both coordinates",
   );
+export function conflict(d, p) {
+  const allergens = d.allergens.filter((a) => p.allergens.includes(a));
+  if (allergens.length)
+    return "Listed allergen · " + allergens.join(", ").replaceAll("_", " ");
+  if (p.diet === "jain" && (!d.jain_friendly || d.veg_type !== "veg"))
+    return "Outside your Jain diet";
+  if (p.diet === "veg" && d.veg_type !== "veg")
+    return "Outside your vegetarian diet";
+  if (p.diet === "eggetarian" && d.veg_type === "nonveg")
+    return "Outside your eggetarian diet";
+  if (d.spice_level > (p.max_spice ?? 5))
+    return "Above your spice limit of " + p.max_spice + "/5";
+}
 export function compatible(d, p) {
-  return (
-    (p.diet === "nonveg" ||
-      (p.diet === "eggetarian"
-        ? d.veg_type !== "nonveg"
-        : d.veg_type === "veg" && (p.diet !== "jain" || d.jain_friendly))) &&
-    !d.allergens.some((a) => p.allergens.includes(a))
-  );
+  return !conflict(d, p);
 }
 function travel(r, p) {
   const a = p.lat == null ? centers[p.city] : p;
@@ -156,7 +165,7 @@ export function matches(r, p, f = {}) {
         (!f.veg || d.veg_type === "veg") &&
         d.price <= Math.min(p.budget, f.max_price ?? Infinity) &&
         d.price >= (f.min_price ?? 0) &&
-        d.spice_level >= (f.min_spice ?? 1) &&
+        d.spice_level >= (f.min_spice ?? 0) &&
         d.spice_level <= (f.max_spice ?? 5) &&
         d.prep_minutes + travel_minutes <= (f.max_eta ?? Infinity) &&
         [d.name, r.name, r.cuisine].some((x) => x.toLowerCase().includes(q)),

@@ -92,7 +92,9 @@ export function memoryFor(db, uid) {
     const values = {};
     const parts = request.split(/, | and | aur /);
     for (let part of parts) {
-      const prefix = part.match(/^(mild|medium|spicy|teekha|halka) (.+)$/);
+      const prefix = part.match(
+        /^(no heat|mild|medium|spicy|teekha|halka) (.+)$/,
+      );
       if (prefix) {
         values.spice = aliases.get(prefix[1]) ?? prefix[1];
         part = prefix[2];
@@ -123,11 +125,13 @@ export function rankSuggestions(rows, prefs, priority) {
     Number(d.name.split(" (")[0] === prefs.dish) * 8 +
     Number(d.cuisine === prefs.cuisine) * 4 +
     Number(
-      (d.spice_level <= 2
-        ? "mild"
-        : d.spice_level === 3
-          ? "medium"
-          : "spicy") === prefs.spice,
+      (prefs.spice === "no heat" && d.spice_level === 0
+        ? "no heat"
+        : d.spice_level <= 2
+          ? "mild"
+          : d.spice_level === 3
+            ? "medium"
+            : "spicy") === prefs.spice,
     ) *
       2;
   function by(d, key) {

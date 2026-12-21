@@ -9,11 +9,12 @@ import {
   ensure,
   diet,
   allergyList,
+  spice,
   cities,
 } from "./catalog.js";
 import { id } from "./store.js";
 const price = z.number().int().nonnegative();
-const spice = z.number().int().min(1).max(5);
+
 const filters = {
   query: z.string().trim().max(100).optional(),
   veg: z.boolean().optional(),
@@ -104,7 +105,11 @@ function summarize(u) {
       "MIXED",
       "Use one restaurant per cart. Clear the cart to switch.",
     );
-    ensure(compatible(d, p), "UNSAFE", "Dish conflicts with diet or allergens");
+    ensure(
+      compatible(d, p),
+      "UNSAFE",
+      "Dish conflicts with diet, allergens or spice tolerance",
+    );
     ensure(
       quantity >= 1 && quantity <= 99,
       "QUANTITY",

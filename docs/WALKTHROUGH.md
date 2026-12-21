@@ -10,6 +10,10 @@ Try “make it two”. The limit prevents the update. Say “yes” to demonstra
 
 ## 4–8 minutes · Ask versus act
 
+Start a new chat and open **Explore**. Switch the browsing city and point out that the header still shows the original delivery city. Return to Bengaluru, choose spice level 0 and open Chaat Hub 1. Use **Ask Genie** on Idli Sambar (Regular), then say “add it”. The trace should resolve D0013 even though D0022 has the same name. Show the preview, then clear the cart.
+
+The dataset guide says spice starts at 1. The JSON contains 430 zeroes. Explain how the old filter and MCP schema excluded every one of them. The catalogue test now checks every source ID and compares both menu paths. A profile maximum of zero still permits the zero-heat entries.
+
 Set a ₹5,000 budget. Start with “something nice”. Count the clarifying questions. Ask “show me paneer options”, select the first one, then say “make it two” and “swap the paneer for something less spicy”. Show how a swap is applied in one mutation and how a new preview replaces the previous one.
 
 Clear the cart. Ask “order 12 kadai paneer”. In this catalogue the chosen combination costs ₹2,208. The first “yes” triggers another question. The second “yes” places the order. Open [commerce.js](../src/commerce.js) at place_order and explain the challenge state.

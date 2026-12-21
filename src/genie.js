@@ -1,3 +1,5 @@
+import { exploreTurn, chatConflict } from "./explore.js";
+import { diagnose } from "./availability.js";
 import { constrain } from "./food-intent.js";
 import { rankSuggestions } from "./memory.js";
 import { followUp } from "./choices.js";
@@ -36,7 +38,28 @@ export async function respond(text, ctx) {
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, "");
-  const memoryReply = ctx.memory?.command(raw);
+  if (
+    !ctx.explore &&
+    /^(?:what(?:'s| is) my spice (?:tolerance|limit)|how (?:hot|spicy) can i eat)$/.test(
+      raw,
+    )
+  ) {
+    delete state.preview;
+    delete state.choices;
+    const limit = profile.max_spice ?? 5;
+    const active = Math.min(limit, state.filters?.max_spice ?? 5);
+    return answer(
+      "details",
+      (limit === 0
+        ? "Your profile is set to 0/5 (no heat)."
+        : "Your maximum spice level is " + limit + "/5.") +
+        (active < limit
+          ? " This chat has a lower maximum of " + active + "/5."
+          : "") +
+        " You can change your maximum in Food preferences.",
+    );
+  }
+  const memoryReply = !ctx.explore && ctx.memory?.command(raw);
   if (memoryReply) {
     delete state.preview;
     delete state.choices;
@@ -46,6 +69,17 @@ export async function respond(text, ctx) {
   delete state.choices;
   const previous = state.preview;
   delete state.preview;
+  if (ctx.explore) {
+    const cart = await call("view_cart");
+    return exploreTurn(ctx, cart, async (dish_id) =>
+      preview(
+        await call("add_to_cart", {
+          dish_id,
+          expected_revision: cart.revision,
+        }),
+      ),
+    );
+  }
   if (
     /^(?:yes|yes please|yes,? place (?:it|the order)|haan|ha|hanji|haan ji)$/.test(
       raw,
@@ -109,14 +143,7 @@ export async function respond(text, ctx) {
     const filters = state.filters ?? {};
     if (
       c.total > (filters.max_price ?? Infinity) ||
-      c.eta_minutes > (filters.max_eta ?? Infinity) ||
-      c.items.some(
-        (d) =>
-          !compatible(d, {
-            diet: filters.diet ?? "nonveg",
-            allergens: filters.exclude_allergens ?? [],
-          }),
-      )
+      c.items.some((d) => chatConflict(d, filters))
     )
       return refuse(
         "Your cart no longer fits this chat’s limits. Remove the conflicting items or clear the cart.",
@@ -152,10 +179,8 @@ export async function respond(text, ctx) {
       );
     const [d] = last.items;
     if (
-      !compatible(d, {
-        diet: state.filters?.diet ?? profile.diet,
-        allergens: state.filters?.exclude_allergens ?? [],
-      }) ||
+      chatConflict(d, state.filters) ||
+      !compatible(d, profile) ||
       d.price * d.quantity > (state.filters?.max_price ?? Infinity)
     )
       return refuse("Your usual conflicts with this chat’s preferences.");
@@ -222,8 +247,15 @@ export async function respond(text, ctx) {
     cuisine,
     rating,
     restaurant,
+    invalidSpice,
+    heatRequested,
     unknownAllergy,
   } = parse(raw, state.filters);
+  if (invalidSpice)
+    return ask(
+      "Which spice level would you like, from 0 (no heat) to 5 (fiery)?",
+    );
+  const priorFilters = state.filters;
   state.filters = filters;
   if (
     unknownAllergy ||
@@ -240,6 +272,35 @@ export async function respond(text, ctx) {
     return refuse("I can only order after you review the cart and approve it.");
   if (quantity < 1 || quantity > 99)
     return ask("How many portions would you like, from 1 to 99?");
+  if ((filters.min_spice ?? 0) > (profile.max_spice ?? 5)) {
+    // A contradictory heat request should not leave every menu disabled.
+    delete filters.min_spice;
+    delete filters.max_spice;
+    if (priorFilters?.min_spice != null)
+      filters.min_spice = priorFilters.min_spice;
+    if (priorFilters?.max_spice != null)
+      filters.max_spice = priorFilters.max_spice;
+    return answer(
+      "refuse",
+      "That exceeds your profile spice limit of " +
+        profile.max_spice +
+        "/5. Your cart is unchanged.",
+      { browse: "Show other dishes" },
+    );
+  }
+  if (
+    heatRequested &&
+    !literalQuery &&
+    !restaurant &&
+    !cuisine &&
+    /^(?:my )?(?:spice tolerance|maximum spice|max spice)\b/.test(s)
+  )
+    return answer(
+      "details",
+      "I’ll keep this chat at or below " +
+        Math.min(profile.max_spice ?? 5, filters.max_spice ?? 5) +
+        "/5. To save a permanent maximum, edit Food preferences.",
+    );
   let cap = Math.min(profile.budget, filters.max_price ?? Infinity);
   if (
     /^(?:how much|what (?:would|will)|would it|can i afford|what if)/.test(s) &&
@@ -290,15 +351,7 @@ export async function respond(text, ctx) {
       return ask("Which dish should I look up first?");
     if (group.some((part) => part.quantity < 1 || part.quantity > 99))
       return ask("How many portions of each dish would you like?");
-    if (
-      cart.items.some(
-        (d) =>
-          !compatible(d, {
-            diet: filters.diet,
-            allergens: filters.exclude_allergens,
-          }),
-      )
-    )
+    if (cart.items.some((d) => chatConflict(d, filters)))
       return refuse(
         "An item in your cart conflicts with your new preferences. Clear the cart first.",
       );
@@ -384,6 +437,7 @@ export async function respond(text, ctx) {
     cart.items.length === 0 &&
     !refining &&
     !personal &&
+    (semantic || !heatRequested) &&
     (semantic ||
       !/something nice|make it|^hi$|hello|surprise me|spicy|\b(?:show|menu|options|under|lunch|dinner|food|breakfast|meal|khana|kuch|mild|light|jain)\b/.test(
         s,
@@ -463,15 +517,7 @@ export async function respond(text, ctx) {
   const remaining = cart.items.filter(
     (d) => !((changing || removing) && d.id === current?.id),
   );
-  if (
-    remaining.some(
-      (d) =>
-        !compatible(d, {
-          diet: filters.diet,
-          allergens: filters.exclude_allergens,
-        }),
-    )
-  )
+  if (remaining.some((d) => chatConflict(d, filters)))
     return refuse(
       "An existing item conflicts with that restriction. Please clear your cart first.",
     );
@@ -509,7 +555,8 @@ export async function respond(text, ctx) {
     !restaurant &&
     !changing &&
     !browsing &&
-    !/lunch|dinner|breakfast|snack|spicy|meal|food|dessert|surprise|recommend|something (?:mild|light)|kuch|khana|hungry for/.test(
+    !heatRequested &&
+    !/lunch|dinner|breakfast|snack|spicy|spice|no heat|meal|food|dessert|surprise|recommend|something (?:mild|light)|kuch|khana|hungry for/.test(
       s,
     )
   )
@@ -522,11 +569,18 @@ export async function respond(text, ctx) {
       current.eta_minutes - 1,
     );
   if (changing && /less spicy|milder/.test(s)) {
-    if (current.spice_level === 1)
+    if (current.spice_level === 0) {
+      filters.max_spice = 0;
+      delete filters.min_spice;
       return refuse("That dish is already at the mildest spice level.");
+    }
     filters.max_spice = current.spice_level - 1;
     delete filters.min_spice;
   }
+  if (changing && remaining.some((d) => chatConflict(d, filters)))
+    return refuse(
+      "The rest of the cart conflicts with that change. Your cart is unchanged.",
+    );
   const options = {
     ...filters,
     max_price: Math.max(
@@ -643,25 +697,20 @@ export async function respond(text, ctx) {
       { options: suggestions.map((d) => d.name) },
     );
   }
-  const reason = restaurant
-    ? "I couldn’t find a matching open menu at " + restaurant
-    : local
-      ? "No matching item at " + cart.restaurant.name
-      : "I couldn’t find a matching dish in " + profile.city;
-  const explanation =
-    reason +
-    " for " +
-    count +
-    " within ₹" +
-    cap +
-    " and your restrictions." +
-    (count > 1
-      ? " That leaves ₹" +
-        Math.max(0, Math.floor(available / count)) +
-        " per portion."
-      : "");
+  const explanation = diagnose({
+    profile,
+    query,
+    cuisine: targetCuisine,
+    restaurant: targetRestaurant,
+    local,
+    rating: targetRating,
+    filters: options,
+    count,
+    available,
+    cap,
+  });
   // Alternatives may relax the requested dish or cuisine only. Never silently substitute.
-  if (!changing && !targetRestaurant && (query || targetCuisine)) {
+  if (!changing && (query || targetCuisine || targetRestaurant)) {
     const alternative = (
       await call("search_restaurants", {
         ...options,
@@ -673,15 +722,15 @@ export async function respond(text, ctx) {
       .filter(
         (r) =>
           (r.cuisine === "Desserts") ===
-          (cuisine === "desserts" ||
+          (targetCuisine === "desserts" ||
             /jamun|custard|rasmalai|brownie|chikki|ice cream/.test(
               query ?? "",
             )),
       )
       .sort(
         (a, b) =>
-          Number(b.cuisine.toLowerCase() === cuisine) -
-            Number(a.cuisine.toLowerCase() === cuisine) ||
+          Number(b.cuisine.toLowerCase() === targetCuisine) -
+            Number(a.cuisine.toLowerCase() === targetCuisine) ||
           b.best_match.rating - a.best_match.rating,
       )[0];
     if (alternative) {
@@ -710,11 +759,23 @@ export async function respond(text, ctx) {
       };
     }
   }
+  const browse =
+    count > 1 ? "Show options for " + count + " people" : "Show other dishes";
+  if (!changing && (query || targetCuisine || targetRestaurant)) {
+    return answer(
+      "refuse",
+      explanation +
+        " Your cart is unchanged. Say “" +
+        browse +
+        "” to search within ₹" +
+        cap +
+        ".",
+      { browse },
+    );
+  }
   return refuse(
     explanation +
-      (count > 1
-        ? " Would you like fewer portions or a different dish?"
-        : " Would you like to try another dish?"),
+      " Your cart is unchanged. Which constraint would you like to revisit?",
   );
 }
 

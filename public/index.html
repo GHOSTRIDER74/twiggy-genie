@@ -9,6 +9,7 @@
     <title>Twiggy · Genie</title>
     <link rel="icon" href="/genie.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/explore.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -30,10 +31,22 @@
       </button>
     </header>
     <main>
-      <section class="chat">
+      <div class="workspace">
         <div class="tools">
           <button id="reset"><i data-icon="square-pen"></i>New chat</button>
-          <div class="spacer"></div>
+          <nav aria-label="Workspace">
+            <button id="chatTab" aria-pressed="true" aria-controls="chat">
+              <i data-icon="sparkles"></i>Genie
+            </button>
+            <button
+              id="exploreTab"
+              aria-pressed="false"
+              aria-controls="explore"
+              disabled
+            >
+              <i data-icon="compass"></i>Explore
+            </button>
+          </nav>
           <button
             id="speech"
             title="Read replies aloud"
@@ -43,71 +56,74 @@
             <i data-icon="volume-x"></i>
           </button>
         </div>
-        <div id="scroll">
-          <section id="welcome">
-            <img class="mascot" alt="" src="/genie.svg" />
-            <h1>What are you <em>craving?</em></h1>
-            <p>I’m Genie, your food assistant. Tell me what sounds good.</p>
-            <div class="cards">
-              <button data-prompt="Find me spicy paneer">
-                <span class="photo"></span>Spicy paneer
-              </button>
-              <button data-prompt="Order a masala dosa">
-                <span class="photo dosa"></span>Masala dosa
-              </button>
-              <button data-prompt="I’d like veg noodles">
-                <span class="photo noodles"></span>Veg noodles
-              </button>
-              <button data-prompt="Find me gulab jamun">
-                <span class="photo sweet"></span>Gulab jamun
+        <section class="chat" id="chat">
+          <div id="scroll">
+            <section id="welcome">
+              <img class="mascot" alt="" src="/genie.svg" />
+              <h1>What are you <em>craving?</em></h1>
+              <p>I’m Genie, your food assistant. Tell me what sounds good.</p>
+              <div class="cards">
+                <button data-prompt="Find me spicy paneer">
+                  <span class="photo"></span>Spicy paneer
+                </button>
+                <button data-prompt="Order a masala dosa">
+                  <span class="photo dosa"></span>Masala dosa
+                </button>
+                <button data-prompt="I’d like veg noodles">
+                  <span class="photo noodles"></span>Veg noodles
+                </button>
+                <button data-prompt="Find me gulab jamun">
+                  <span class="photo sweet"></span>Gulab jamun
+                </button>
+              </div>
+            </section>
+            <div id="messages" aria-live="polite"></div>
+          </div>
+          <div class="dock">
+            <div class="quick">
+              <button
+                data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
+              >
+                <i data-icon="flame"></i>Spicy under ₹300</button
+              ><button data-prompt="Find a meal within 25 minutes">
+                <i data-icon="timer"></i>In 25 min</button
+              ><button id="usual" data-prompt="Surprise me">
+                <i data-icon="sparkles"></i>Surprise me
               </button>
             </div>
-          </section>
-          <div id="messages" aria-live="polite"></div>
-        </div>
-        <div class="dock">
-          <div class="quick">
-            <button
-              data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
+            <form id="composer">
+              <textarea
+                id="input"
+                rows="1"
+                maxlength="600"
+                required
+                aria-label="Message Genie"
+                placeholder="Ask Genie for a meal…"
+              ></textarea
+              ><button
+                type="button"
+                id="mic"
+                title="Dictate"
+                aria-label="Dictate"
+              >
+                <i data-icon="mic"></i></button
+              ><button
+                class="round"
+                id="send"
+                title="Send"
+                aria-label="Send message"
+              >
+                <i data-icon="arrow-up"></i>
+              </button>
+            </form>
+            <small
+              ><i data-icon="shield-check"></i>You’ll review every order before
+              it’s placed.</small
             >
-              <i data-icon="flame"></i>Spicy under ₹300</button
-            ><button data-prompt="Find a meal within 25 minutes">
-              <i data-icon="timer"></i>In 25 min</button
-            ><button id="usual" data-prompt="Surprise me">
-              <i data-icon="sparkles"></i>Surprise me
-            </button>
           </div>
-          <form id="composer">
-            <textarea
-              id="input"
-              rows="1"
-              maxlength="600"
-              required
-              aria-label="Message Genie"
-              placeholder="Ask Genie for a meal…"
-            ></textarea
-            ><button
-              type="button"
-              id="mic"
-              title="Dictate"
-              aria-label="Dictate"
-            >
-              <i data-icon="mic"></i></button
-            ><button
-              class="round"
-              id="send"
-              title="Send"
-              aria-label="Send message"
-            >
-              <i data-icon="arrow-up"></i>
-            </button>
-          </form>
-          <small
-            ><i data-icon="shield-check"></i>You’ll review every order before
-            it’s placed.</small
-          >
-        </div>
-      </section>
+        </section>
+        <section id="explore" aria-label="Explore restaurants" hidden></section>
+      </div>
       <aside id="side">
         <div class="row sideHead">
           <i data-icon="shopping-bag"></i>
@@ -130,7 +146,9 @@
           </div>
           <div id="tags"></div>
           <div id="budget"></div>
-          <button class="action" data-prompt="What do you remember about me?">Genie memory</button>
+          <button class="action" data-prompt="What do you remember about me?">
+            Genie memory
+          </button>
         </section>
       </aside>
     </main>
