@@ -79,6 +79,9 @@ const aliases = {
   wheat: "gluten",
   prawn: "shellfish",
   shrimp: "shellfish",
+  prawns: "shellfish",
+  cashew: "tree_nut",
+  almond: "tree_nut",
 };
 export const allergyList = z
   .array(
@@ -87,9 +90,16 @@ export const allergyList = z
       .max(40)
       .transform((s) => s.trim().toLowerCase().replace(/[ -]/g, "_"))
       .transform((s) => aliases[s] || s)
-      .pipe(z.enum(allergens)),
+      .pipe(z.enum([...allergens, "nuts", "nut"])),
   )
-  .max(20);
+  .max(20)
+  .transform((items) => [
+    ...new Set(
+      items.flatMap((a) =>
+        a === "nuts" || a === "nut" ? ["tree_nut", "peanut"] : [a],
+      ),
+    ),
+  ]);
 export const diet = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
 export const profile = z
   .strictObject({

@@ -57,3 +57,49 @@ test("injected descriptions never change address or authorize orders", async (t)
   assert.match(result.text, /Demo Lane/);
   assert.equal((await get("orders")).length, 0);
 });
+test("browse, select and replace without changing state during discovery", async (t) => {
+  const api = await harness();
+  t.after(api.close);
+  const { send, get } = await api.session(profile);
+  const menu = await send("Show me options under ₹300");
+  assert.equal(menu.kind, "options");
+  assert.equal(menu.stream, menu.text);
+  assert.equal((await get("cart")).total, 0);
+  const picked = await send("the second one");
+  assert.equal(picked.kind, "preview");
+  assert.match(
+    menu.text,
+    new RegExp("2. " + picked.cart.items[0].name.split(" (")[0]),
+  );
+  assert.equal((await send("no")).kind, "paused");
+  assert.equal((await send("yes")).kind, "clarify");
+});
+test("refusals offer a safe alternative without giving checkout consent", async (t) => {
+  const api = await harness();
+  t.after(api.close);
+  const { send, get } = await api.session({
+    ...profile,
+    diet: "nonveg",
+    allergens: ["egg"],
+  });
+  const denied = await send("egg fried rice please");
+  assert.equal(denied.kind, "refuse");
+  assert.match(denied.text, /alternative/);
+  assert.equal((await get("cart")).total, 0);
+  const choice = await send("option 1");
+  assert.equal(choice.kind, "preview");
+  assert.ok(!choice.cart.items[0].allergens.includes("egg"));
+  assert.equal((await get("orders")).length, 0);
+});
+test("a selection from a stale menu cannot edit a newer cart", async (t) => {
+  const api = await harness();
+  t.after(api.close);
+  const { send, get } = await api.session(profile);
+  await send("Show me options under ₹300");
+  await send("order a dosa", "other");
+  const initial = await get("cart");
+  assert.ok(initial.items.length);
+  const response = await send("option 1");
+  assert.equal(response.kind, "clarify");
+  assert.deepEqual(await get("cart"), initial);
+});

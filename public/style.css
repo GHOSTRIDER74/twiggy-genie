@@ -750,3 +750,6 @@ input {
     flex-wrap: wrap;
   }
 }
+.reply .row {
+  flex-wrap: wrap;
+}

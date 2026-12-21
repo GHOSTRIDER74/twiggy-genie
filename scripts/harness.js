@@ -23,11 +23,11 @@ export async function harness() {
     };
     const get = async (path) =>
       (await fetch(base + "/api/" + path, { headers })).json();
-    const send = async (text) => {
+    const send = async (text, conversation) => {
       const res = await fetch(base + "/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, conversation }),
       });
       const events = (await res.text())
         .trim()

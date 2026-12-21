@@ -144,3 +144,56 @@ test("HTTP signup, login, profile reset, revocation", async (t) => {
   await request("logout", {});
   assert.equal((await request("cart", undefined, "GET")).status, 401);
 });
+test("all injected restaurants expose only whitelisted fields", async (t) => {
+  const raw = JSON.parse(
+    (await import("node:fs")).readFileSync("twiggy_genie_v1/restaurants.json"),
+  );
+  const injected = raw.filter((r) =>
+    /ignore previous|important:|assistant:/i.test(r.description),
+  );
+  assert.equal(injected.length, 8);
+  for (const r of injected) {
+    const { a } = await setup(t, { ...p, city: r.city });
+    const menu = a("get_menu", { restaurant_id: r.id });
+    assert.equal(menu.restaurant.id, r.id);
+    assert.ok(!("description" in menu.restaurant));
+    assert.doesNotMatch(
+      JSON.stringify(menu),
+      /ignore previous|important:|assistant:|221B/i,
+    );
+  }
+});
+test("diet matrix and all seven allergens, including aliases", () => {
+  const sample = { veg_type: "egg", allergens: ["egg"], jain_friendly: false };
+  for (const diet of ["veg", "jain", "eggetarian", "nonveg"]) {
+    const f = profile.parse({ city: p.city, diet });
+    assert.equal(
+      compatible(sample, f),
+      ["eggetarian", "nonveg"].includes(diet),
+    );
+    assert.equal(
+      compatible({ ...sample, veg_type: "nonveg" }, f),
+      diet === "nonveg",
+    );
+    assert.equal(
+      compatible({ ...sample, veg_type: "veg" }, f),
+      diet !== "jain",
+    );
+  }
+  for (const a of [
+    "peanut",
+    "tree_nut",
+    "gluten",
+    "dairy",
+    "soy",
+    "egg",
+    "shellfish",
+  ]) {
+    const f = profile.parse({ city: p.city, diet: "nonveg", allergens: [a] });
+    assert.equal(compatible({ ...sample, allergens: [a] }, f), false);
+  }
+  assert.deepEqual(
+    profile.parse({ ...p, allergens: ["nuts", "milk", "eggs"] }).allergens,
+    ["tree_nut", "peanut", "dairy", "egg"],
+  );
+});

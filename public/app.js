@@ -288,6 +288,9 @@ async function send(text) {
             ),
             promptButton("Not now", "no"),
           );
+        e.options?.forEach((name, i) =>
+          actions.append(promptButton(name, "Option " + (i + 1))),
+        );
         if (e.kind === "placed")
           actions.append(promptButton("Track order", "Track my order"));
         if (e.kind === "refuse" && cart.items.length)

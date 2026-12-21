@@ -10,7 +10,7 @@ const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
   conversation: z.string().max(80).default("main"),
 });
-export function mount(app, db) {
+export function mount(app, db, recommend) {
   mountMcp(app, db);
   const sessions = new Map();
   const active = new Set();
@@ -47,8 +47,9 @@ export function mount(app, db) {
         call,
         profile: db.user(uid).profile,
         history: () => db.history(uid),
+        recommend,
       });
-      for (const delta of result.text.match(/.{1,28}(?:\s|$)|\S+\s*/g) ?? [
+      for (const delta of result.text.match(/[\s\S]{1,28}(?:\s|$)|\S+\s*/g) ?? [
         result.text,
       ]) {
         emit({ type: "delta", text: delta });
@@ -57,6 +58,7 @@ export function mount(app, db) {
       emit({
         type: "done",
         kind: result.kind,
+        options: result.options,
         text: result.text,
         order: result.order,
         cart: invoke(db, uid, "view_cart", {}),

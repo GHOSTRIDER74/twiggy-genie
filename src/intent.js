@@ -34,7 +34,19 @@ export function parse(text, prior = {}) {
     .replace(/\bbiryanis\b/g, "biryani")
     .replace(/\b(meetha|sweet dish|sweets?)\b/g, "dessert")
     .replace(/teekha|tikha|teekhi/g, "spicy")
+    .replace(/\b(?:doodh|dudh)\b/g, "milk")
+    .replace(/\b(?:anda|ande)\b/g, "egg")
+    .replace(/\b(?:moongfali|mungfali)\b/g, "peanut")
+    .replace(/\bbina\s+/g, "without ")
+    .replace(/\b(?:jyaada|zyada) mirch\b/g, "spicy")
+    .replace(/\b(?:doses|dosas|idlis|burgers|samosas|pizzas|rolls)\b/g, (x) =>
+      x.slice(0, -1),
+    )
     .replace(/kam spicy/g, "less spicy")
+    .replace(/aadha ghanta|half an hour/g, "30 minutes")
+    .replace(/do kar do/g, "make it 2")
+    .replace(/do plate/g, "2 plates")
+    .replace(/(\d+) minute mein/g, "$1 minutes")
     .replace(/(\d+)\s*(?:ke )?(?:andar|se kam)/g, "under $1")
     .replace(
       /\b(one|two|three|four|five|six|seven|eight|nine|ten|ek)\b/g,
@@ -89,6 +101,7 @@ export function parse(text, prior = {}) {
         if (new RegExp("^(?:" + pattern + ")\\b").test(piece.trim()))
           excluded.add(key);
   }
+  if (/\b(?:eggless|no eggs?)\b/.test(s)) excluded.add("egg");
   const requested = /\bjain\b/.test(s)
     ? "jain"
     : /\bnon[- ]?veg/.test(s)
@@ -117,8 +130,10 @@ export function parse(text, prior = {}) {
     .at(-1)
     .split(/\b(?:with|for|to)\b(?!\s*\d)/)
     .at(-1);
-  const food = /swap|replace|change/.test(s) ? target : s;
-  const rest = restaurants.find((r) => s.includes(r.name.toLowerCase()));
+  const foodText = /swap|replace|change/.test(s) ? target : s;
+  const rest = restaurants.find((r) => foodText.includes(r.name.toLowerCase()));
+  const food = rest ? foodText.replace(rest.name.toLowerCase(), "") : foodText;
+
   const named = s.match(/\bfrom\s+([a-z][a-z ']*\d+)\b/)?.[1];
   const cuisine =
     cuisines.find((c) => food.includes(c)) ??
@@ -126,7 +141,7 @@ export function parse(text, prior = {}) {
   const query =
     names.find((n) => food.includes(n)) ??
     food.match(
-      /\b(?:chicken biryani|masala dosa|fried rice|chicken|paneer|dosa|noodles|rice|prawn|mutton|fish|dal|salad|idli|vada|biryani|brownie|chaat|paratha|chole|thali|khichdi|upma|manchurian|roll|chikki|bhaji)\b/,
+      /\b(?:chicken biryani|masala dosa|fried rice|chicken|paneer|dosa|noodles|rice|prawn|mutton|fish|dal|salad|idli|vada|biryani|brownie|chaat|paratha|chole|thali|khichdi|upma|manchurian|roll|chikki|bhaji|pizza|burger|sushi|pasta|samosa|taco|sandwich|ice cream|soup|momos|poha)\b/,
     )?.[0];
   const unknownAllergy =
     /allerg|without|avoid|\bno\b|[- ]free\b/.test(s) &&
