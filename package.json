@@ -5,10 +5,15 @@
   "scripts": {
     "model": "node scripts/model.js",
     "test": "node --test test/*.test.js",
+    "start:local": "node --env-file-if-exists=.env src/server.js --local",
     "start": "node --env-file-if-exists=.env src/server.js",
     "eval": "node scripts/eval.js",
+    "eval:hybrid": "node --env-file-if-exists=.env scripts/eval.js --hybrid",
     "eval:local": "node --env-file-if-exists=.env scripts/eval.js --local-model",
     "seed": "node scripts/seed.js",
+    "test:groq": "node --env-file-if-exists=.env scripts/test-routes.js",
+    "test:qwen": "node --env-file-if-exists=.env scripts/test-routes.js --local",
+    "browser:stream": "node scripts/browser-stream.js",
     "browser": "node scripts/browser.js",
     "browser:live": "node scripts/browser-live.js",
     "test:live": "node --env-file-if-exists=.env scripts/live-model.js"

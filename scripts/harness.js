@@ -37,12 +37,20 @@ export async function harness(model) {
         .split("\n")
         .map((line) => JSON.parse(line));
       const result = events.at(-1);
+      const visible = events.slice(
+        events.findLastIndex(
+          (e) =>
+            e.type === "fallback" ||
+            (e.type === "model" && e.phase === "writing" && e.retry),
+        ) + 1,
+      );
       return {
         ...result,
         calls: events.filter((e) => e.type === "tool").map((e) => e.name),
-        tokens: events.filter((e) => e.source === "model").length,
+        attempts: events.filter((e) => e.type === "model"),
+        tokens: visible.filter((e) => e.source === "model").length,
         fallback: events.some((e) => e.type === "fallback"),
-        stream: events
+        stream: visible
           .filter((e) => e.type === "delta")
           .map((e) => e.text)
           .join(""),

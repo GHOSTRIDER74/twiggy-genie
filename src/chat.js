@@ -49,6 +49,19 @@ export function mount(app, db, recommend) {
         signal.throwIfAborted();
         return callTool(client, name, args, emit);
       };
+      // The selected model belongs to this turn only, even for concurrent users.
+      let writer;
+      function attempts(phase) {
+        let current;
+        const announce = (model) => {
+          if (current === model) return;
+          if (phase === "writing") writer = model;
+          emit({ type: "model", phase, model, retry: Boolean(current) });
+          current = model;
+        };
+        announce(recommend.model);
+        return announce;
+      }
       const result = await respond(text, {
         state,
         call,
@@ -56,12 +69,11 @@ export function mount(app, db, recommend) {
         history: () => db.history(uid),
         recommend: recommend
           ? async (input) => {
-              emit({
-                type: "model",
-                phase: "matching",
-                model: recommend.model,
+              return recommend(input, {
+                history,
+                signal,
+                onAttempt: attempts("matching"),
               });
-              return recommend(input, { history, signal });
             }
           : undefined,
       });
@@ -70,9 +82,9 @@ export function mount(app, db, recommend) {
         recommend?.stream &&
         ["preview", "options", "compare"].includes(result.kind)
       ) {
-        emit({ type: "model", phase: "writing", model: recommend.model });
         try {
           introduction = await recommend.stream({
+            onAttempt: attempts("writing"),
             text,
             history,
             result,
@@ -105,7 +117,7 @@ export function mount(app, db, recommend) {
         kind: result.kind,
         options: result.options,
         text: fullText,
-        model: introduction ? recommend.model : undefined,
+        model: introduction ? writer : undefined,
         order: result.order,
         cart: invoke(db, uid, "view_cart", {}),
       });

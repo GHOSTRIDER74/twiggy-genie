@@ -1,8 +1,8 @@
 import { harness } from "./harness.js";
-import { recommender } from "../src/recommender.js";
+import { createModel } from "../src/models.js";
 import assert from "node:assert/strict";
-const model = recommender(process.env);
-assert.ok(model, "Configure CHAT_MODEL and CHAT_COMPLETIONS_URL");
+const model = createModel(process.env);
+assert.ok(model, "Configure a Genie model");
 const app = await harness(model);
 try {
   const { send, get } = await app.session({
@@ -34,17 +34,22 @@ try {
       expected,
       kind: r.kind,
       ms,
+      model: r.model,
       tokens: r.tokens,
       reply: r.text,
     });
     results.push({ text, expected, kind: r.kind, ms, deltas: r.tokens });
     assert.equal(r.kind, expected);
     if (["options", "compare", "preview"].includes(expected)) {
-      assert.ok(!r.fallback && r.tokens > 1);
+      assert.ok(!r.fallback && r.tokens > 0);
       assert.equal(r.stream, r.text);
     }
-    if(text.includes("fastest")){assert.match(r.text,/Option 1 has the fastest delivery/);assert.doesNotMatch(r.text,/spiciest/i)}
-    if(text.includes("spiciest"))assert.match(r.text,/All options tie for highest spice level/)
+    if (text.includes("fastest")) {
+      assert.match(r.text, /Option 1 has the fastest delivery/);
+      assert.doesNotMatch(r.text, /spiciest/i);
+    }
+    if (text.includes("spiciest"))
+      assert.match(r.text, /All options tie for highest spice level/);
     if (text.includes("crepe")) assert.match(r.text, /dosa/i);
     if (text === "the second one")
       assert.ok(

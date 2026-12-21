@@ -5,6 +5,10 @@ One Node process serves three interfaces. The browser talks to Genie, Genie acts
 ```mermaid
 flowchart LR
   B[Browser] -->|POST chat| G[Genie]
+  G -->|Read-only suggestions and text| AI[Model router]
+  AI -->|Hybrid| P[Gemini]
+  AI -->|Hybrid retry| F[Groq]
+  AI -->|Local mode| Q[Qwen via Ollama]
   G -->|SDK client over loopback HTTP| M[MCP server]
   X[External MCP client] -->|Bearer + POST /mcp| M
   M --> C[Commerce functions]
@@ -27,6 +31,9 @@ flowchart LR
 | [client.js](src/client.js)                              | Official MCP client used by Genie                                 |
 | [chat.js](src/chat.js)                                  | Conversation isolation, streamed messages and SSE                 |
 | [intent.js](src/intent.js) and [genie.js](src/genie.js) | Intent recognition, decisions, edits and approval                 |
+| [models.js](src/models.js) | Cloud failover, time limits and local-only selection |
+| [choices.js](src/choices.js) | Follow-up references, option comparisons and quotes |
+| [stream.js](public/stream.js) | Browser buffering, cancellation and reduced motion |
 | [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
 | [public/app.js](public/app.js)                          | UI, account controls, cart, voice and tracking                    |
 
@@ -57,6 +64,14 @@ The parser operates on the dataset's vocabulary. Unusual phrasing can be misunde
 5. Only a subsequent affirmative attempts placement. Above ₹2,000 the server requires a second exchange. A second affirmative sends the explicit flag.
 
 Almost all actions flow through the same MCP client. Genie uses the authenticated profile and recent order history as context for preferences and “my usual”. The final cart payload and SSE snapshots are direct owner-scoped reads. No bearer token or confirmation ID appears in the chat trace.
+
+## Model routing and streaming
+
+Each matching or writing phase starts with Gemini. A failed request, invalid tool response, disallowed prose or broken stream can trigger one Groq attempt. A valid abstention ends the search. Cancelling the browser request stops failover. The router only retries inference. All cart writes, preview IDs, high-value challenges and order placement stay in the commerce path. Local mode has its own loopback-only transport and uses no cloud credentials.
+
+The Gemini request has a 90-token ceiling. In tests GPT-OSS 120B twice failed to produce its required tool call under that configuration. Groq uses low reasoning effort and up to 512 tokens, including reasoning. Only visible text deltas are forwarded. The UI records provider attempts separately from MCP calls.
+
+A retry emits a model event with `retry: true`. On a writing retry the browser discards both queued and visible provisional prose. A final fallback leaves the commerce receipt intact. The animation uses grapheme boundaries, adapts to bursts and flushes for hidden tabs or reduced motion. Only the successful reply and authoritative receipt enter history.
 
 ## What the model does
 

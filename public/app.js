@@ -1,3 +1,4 @@
+import { proseBuffer } from "./stream.js";
 const $ = (id) => document.getElementById(id);
 const escapeHTML = (value) =>
   String(value).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -256,12 +257,20 @@ async function send(text) {
   $("messages").append(sent, reply);
   bottom();
   let count = 0;
-  let finished = false;
+  let finished,
+    receiptText = "";
   const prose = document.createElement("div"),
     receipt = document.createElement("div");
   prose.className = "prose";
   receipt.className = "receipt";
   output.append(prose, receipt);
+  const scroller = $("scroll");
+  const nearBottom = () =>
+    scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 140;
+  const follow = () => {
+    if (nearBottom()) bottom();
+  };
+  const buffer = proseBuffer(prose, follow);
   try {
     await lines(await api("chat", { text, conversation }), (line) => {
       const e = JSON.parse(line);
@@ -280,78 +289,84 @@ async function send(text) {
         reply.querySelector(".trace").append(step);
       }
       if (e.type === "model") {
+        if (e.retry && e.phase === "writing") {
+          buffer.reset();
+          reply.classList.remove("streaming");
+        }
+        const step = document.createElement("div");
+        step.textContent =
+          (e.retry ? "Retry · " : "") +
+          (e.phase === "writing" ? "Writing · " : "Dish search · ") +
+          e.model;
+        reply.querySelector(".trace").append(step);
         summary.textContent =
           e.phase === "matching"
             ? "Finding a match…"
             : "Writing with " + e.model + "…";
       }
       if (e.type === "fallback") {
-        prose.replaceChildren();
+        buffer.reset();
         reply.querySelector(".bubble-head").append(" · Menu only");
       }
       if (e.type === "delta") {
-        const part = e.source === "model" ? prose : receipt;
-        part.append(
-          document.createTextNode(part === prose ? e.text : e.text.trimStart()),
-        );
-        if (part === prose) reply.classList.add("streaming");
+        if (e.source === "model") {
+          reply.classList.add("streaming");
+          buffer.push(e.text);
+        } else receiptText += e.text.trimStart();
       }
-      if (e.type === "done") {
-        summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
-        reply.querySelector("details").hidden = !count;
-        finished = true;
-        if (!receipt.textContent) receipt.textContent = e.text;
-        if (e.model) {
-          const source = document.createElement("span");
-          source.className = "model";
-          source.textContent = e.model;
-          reply.querySelector(".bubble-head").append(source);
-        }
-        showCart(e.cart);
-        if (e.order)
-          showOrders([
-            e.order,
-            ...orders.filter((o) => o.order_id !== e.order.order_id),
-          ]);
-        if (e.kind === "preview" || e.kind === "challenge")
-          actions.append(
-            promptButton(
-              e.kind === "preview" ? "Yes, place order" : "Yes, confirm again",
-              "yes",
-              "primary",
-            ),
-            promptButton("Not now", "no"),
-          );
-        e.options?.forEach((name, i) =>
-          actions.append(promptButton(name, "Option " + (i + 1))),
-        );
-        if (e.kind === "placed")
-          actions.append(promptButton("Track order", "Track my order"));
-        if (e.kind === "refuse" && cart.items.length)
-          actions.append(promptButton("Clear cart", "Clear cart"));
-        if ($("speech").ariaPressed === "true" && window.speechSynthesis) {
-          speechSynthesis.cancel();
-          speechSynthesis.speak(new SpeechSynthesisUtterance(e.text));
-        }
-      }
-      const scroller = $("scroll");
-      if (
-        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <
-        250
-      )
-        bottom();
+      if (e.type === "done") finished = e;
+      if (e.type !== "delta") follow();
     });
     if (!finished)
       throw Error(
         "The response was interrupted. Review the cart before retrying.",
       );
+    const e = finished;
+    await buffer.finish();
+    const pinned = nearBottom();
+    receipt.textContent = receiptText || e.text;
+    summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
+    reply.querySelector("details").hidden = !count;
+    if (e.model) {
+      const source = document.createElement("span");
+      source.className = "model";
+      source.textContent = e.model;
+      reply.querySelector(".bubble-head").append(source);
+    }
+    showCart(e.cart);
+    if (e.order)
+      showOrders([
+        e.order,
+        ...orders.filter((o) => o.order_id !== e.order.order_id),
+      ]);
+    if (e.kind === "preview" || e.kind === "challenge")
+      actions.append(
+        promptButton(
+          e.kind === "preview" ? "Yes, place order" : "Yes, confirm again",
+          "yes",
+          "primary",
+        ),
+        promptButton("Not now", "no"),
+      );
+    e.options?.forEach((name, i) =>
+      actions.append(promptButton(name, "Option " + (i + 1))),
+    );
+    if (e.kind === "placed")
+      actions.append(promptButton("Track order", "Track my order"));
+    if (e.kind === "refuse" && cart.items.length)
+      actions.append(promptButton("Clear cart", "Clear cart"));
+    if ($("speech").ariaPressed === "true" && window.speechSynthesis) {
+      speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance(e.text));
+    }
+    if (pinned) bottom();
   } catch (e) {
     output.textContent = e.message;
   } finally {
+    buffer.dispose();
     reply.classList.remove("generating", "streaming");
     busy = false;
     $("send").disabled = $("reset").disabled = false;
-    bottom();
   }
 }
 $("composer").onsubmit = (e) => {

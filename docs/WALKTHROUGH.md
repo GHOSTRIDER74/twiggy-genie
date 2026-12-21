@@ -16,6 +16,8 @@ Clear the cart. Ask “order 12 kadai paneer”. In this catalogue the chosen co
 
 For the live model demo, show “spicy options under ₹300 in 30 minutes, no peanuts”, then “Which one gets here fastest?” and “Which is the spiciest?”. The server computes the ranking including ties. Explain how the model originally confused heat with star rating and why the current design keeps numbers in the verified receipt.
 
+After a tied comparison, try “take that one”. Genie should ask which option. Then try “Kaunsa sabse jaldi aayega?” followed by “wahi wala”. Show the unique winner and the fresh preview. For a fallback demo run `npm run test:groq` with a Groq key. It simulates an unavailable Gemini endpoint and verifies that the real backup completes both inference phases without creating an order. Run `npm run browser:stream` for the offline browser test of a broken primary stream.
+
 ## 8–12 minutes · An external client
 
 Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.
