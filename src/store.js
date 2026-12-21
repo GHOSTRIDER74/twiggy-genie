@@ -22,6 +22,8 @@ export function store(path, clock = Date.now, step = 30000) {
  CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY REFERENCES users(id),token TEXT UNIQUE,revision INTEGER,expires INTEGER,high INTEGER);
  CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),snapshot TEXT,placed INTEGER,cancelled INTEGER DEFAULT 0);
  CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);
+ CREATE TABLE IF NOT EXISTS google_identities(subject TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL REFERENCES users(id));
+ CREATE TABLE IF NOT EXISTS google_challenges(uid TEXT PRIMARY KEY REFERENCES users(id), nonce TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS conversations(
  uid TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,state TEXT NOT NULL CHECK(json_valid(state)),
  expires INTEGER NOT NULL, PRIMARY KEY(uid,name));
@@ -64,7 +66,7 @@ export function store(path, clock = Date.now, step = 30000) {
     const u = get("SELECT * FROM users WHERE email=?", email);
     const hash = await derive(password, u?.salt ?? id(), 64);
     ensure(
-      u && timingSafeEqual(hash, u.hash),
+      u?.hash && timingSafeEqual(hash, u.hash),
       "LOGIN",
       "Check your email and password",
       401,
@@ -121,6 +123,29 @@ export function store(path, clock = Date.now, step = 30000) {
     tx,
     register,
     login,
+    googleLogin(subject, email, prefs) {
+      const known = get(
+        "SELECT uid FROM google_identities WHERE subject=?",
+        subject,
+      );
+      if (known) return issue(known.uid);
+      // Email alone is never proof of control of an existing local account.
+      ensure(
+        !get("SELECT id FROM users WHERE email=?", email),
+        "EXISTS",
+        "An account already uses that email. Sign in with its original method.",
+        409,
+      );
+      const uid = id();
+      run(
+        "INSERT INTO users(id,email,profile) VALUES(?,?,?)",
+        uid,
+        email,
+        JSON.stringify(prefs),
+      );
+      run("INSERT INTO google_identities VALUES(?,?)", subject, uid);
+      return issue(uid);
+    },
     clock,
     user,
     save,

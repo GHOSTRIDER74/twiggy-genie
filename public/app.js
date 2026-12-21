@@ -19,7 +19,7 @@ function icons() {
     );
 }
 icons();
-let token = sessionStorage.token,
+let signed = false,
   conversation = sessionStorage.conversation ?? crypto.randomUUID(),
   busy = false,
   options,
@@ -47,12 +47,12 @@ async function api(path, body, method = body ? "POST" : "GET", signal) {
     body: body ? JSON.stringify(body) : undefined,
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + (token || ""),
+      "X-Twiggy-Web": "1",
     },
     signal,
   });
   if (!r.ok) {
-    if (r.status === 401 && token && !path.startsWith("auth/")) {
+    if (r.status === 401 && !path.startsWith("auth/")) {
       sessionStorage.clear();
       location.reload();
     }
@@ -80,7 +80,7 @@ async function lines(response, handle) {
 }
 function showProfile() {
   $("city").textContent = profile.city;
-  $("account").querySelector("span").textContent = sessionStorage.signed
+  $("account").querySelector("span").textContent = signed
     ? "Account"
     : "Sign in";
   $("account").ariaLabel = $("account").textContent;
@@ -508,6 +508,50 @@ function preferences() {
     showCart(await api("cart"));
   });
 }
+let googleScript;
+async function googleButton(node) {
+  try {
+    googleScript ??= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onload = resolve;
+      script.onerror = () => {
+        googleScript = undefined;
+        reject(Error("Google sign-in is unavailable."));
+      };
+      document.head.append(script);
+    });
+    const [, { nonce, clientId }] = await Promise.all([
+      googleScript,
+      api("auth/google/challenge", {}),
+    ]);
+    if (!node.isConnected) return;
+    google.accounts.id.initialize({
+      client_id: clientId,
+      nonce,
+      auto_select: false,
+      callback: async ({ credential }) => {
+        try {
+          if (!node.isConnected || !$("dialog").open) return;
+          await api("auth/google", { credential });
+          sessionStorage.clear();
+          location.reload();
+        } catch (e) {
+          $("error").textContent = e.message;
+        }
+      },
+    });
+    google.accounts.id.renderButton(node, {
+      type: "standard",
+      size: "large",
+      theme: "outline",
+      text: "continue_with",
+      shape: "pill",
+    });
+  } catch (e) {
+    node.textContent = e.message;
+  }
+}
 function auth(signup = false) {
   modal(
     signup ? "Create an account" : "Sign in",
@@ -521,22 +565,26 @@ function auth(signup = false) {
       (signup ? "Back to sign in" : "Create account") +
       "</button></form>",
   );
+  if (options.google) {
+    const googleSlot = document.createElement("div");
+    googleSlot.className = "google-slot";
+    $("content").prepend(googleSlot);
+    googleButton(googleSlot);
+  }
   $("switch").onclick = () => auth(!signup);
   submit(async (f) => {
     const credentials = Object.fromEntries(new FormData(f));
-    const result = await api("auth/" + (signup ? "signup" : "login"), {
+    await api("auth/" + (signup ? "signup" : "login"), {
       email: credentials.email,
       password: credentials.password,
       profile: signup ? read(f) : undefined,
     });
-    await api("logout", {});
-    sessionStorage.token = result.token;
-    sessionStorage.signed = "true";
+    sessionStorage.clear();
     location.reload();
   });
 }
 $("account").onclick = () => {
-  if (!sessionStorage.signed) return auth();
+  if (!signed) return auth();
   modal(
     "Account",
     "<p>Signed in · " +
@@ -579,8 +627,8 @@ $("mic").onclick = () => {
 };
 try {
   options = await api("options");
-  if (!token)
-    token = sessionStorage.token = (await api("eval/token", guest)).token;
+  sessionStorage.removeItem("token");
+  signed = (await api("auth/session", guest)).signed;
   profile = await api("profile");
   showProfile();
   showCart(await api("cart"));

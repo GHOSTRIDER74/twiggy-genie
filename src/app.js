@@ -4,22 +4,52 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { cities, allergens, profile, Problem, ensure } from "./catalog.js";
 import { invoke } from "./commerce.js";
+import {
+  googleProvider,
+  browserToken,
+  identityRoutes,
+  finishLogin,
+  clearCookie,
+} from "./identity.js";
 
 const credentials = z.strictObject({
   email: z.email().max(254).toLowerCase(),
   password: z.string().min(10).max(128),
 });
-export function appFor(db, mount = () => {}) {
+export function appFor(
+  db,
+  mount = () => {},
+  google = googleProvider(process.env.GOOGLE_CLIENT_ID),
+) {
   const app = express();
   app.disable("x-powered-by");
   app.use(
     helmet({
-      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+      contentSecurityPolicy: {
+        directives: {
+          upgradeInsecureRequests: null,
+          ...(google
+            ? {
+                scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
+                frameSrc: ["'self'", "https://accounts.google.com/gsi/"],
+                connectSrc: ["'self'", "https://accounts.google.com/gsi/"],
+                styleSrc: [
+                  "'self'",
+                  "'unsafe-inline'",
+                  "https://accounts.google.com/gsi/style",
+                ],
+              }
+            : {}),
+        },
+      },
+      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     }),
     express.json({ limit: "24kb" }),
   );
   app.get("/health", (_, res) => res.json({ ok: true }));
-  app.get("/api/options", (_, res) => res.json({ cities, allergens }));
+  app.get("/api/options", (_, res) =>
+    res.json({ cities, allergens, google: !!google }),
+  );
   const assets = express.static("public");
   app.use((req, res, next) =>
     req.path === "/mcp" || req.path.startsWith("/api/")
@@ -55,24 +85,33 @@ export function appFor(db, mount = () => {}) {
       legacyHeaders: false,
     }),
   );
+  identityRoutes(app, db, google);
   app.post("/api/eval/token", async (req, res) =>
     res.json(await db.register(profile.parse(req.body))),
   );
   app.post("/api/auth/signup", async (req, res) => {
     const a = credentials.extend({ profile }).parse(req.body);
-    res.status(201).json(await db.register(a.profile, a.email, a.password));
+    finishLogin(
+      db,
+      req,
+      res.status(201),
+      await db.register(a.profile, a.email, a.password),
+    );
   });
   app.post("/api/auth/login", async (req, res) => {
     const { email, password } = credentials.parse(req.body);
-    res.json(await db.login(email, password));
+    finishLogin(db, req, res, await db.login(email, password));
   });
   app.use((req, res, next) => {
-    req.token = /^Bearer ([\w-]+)$/i.exec(req.get("authorization"))?.[1] ?? "";
+    req.token =
+      /^Bearer ([\w-]+)$/i.exec(req.get("authorization"))?.[1] ??
+      browserToken(req);
     req.uid = db.authenticate(req.token);
     next();
   });
   app.post("/api/logout", (req, res) => {
     db.logout(req.token);
+    clearCookie(req, res);
     res.sendStatus(204);
   });
   app.get("/api/profile", (req, res) => res.json(db.user(req.uid).profile));

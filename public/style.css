@@ -874,3 +874,8 @@ input {
     animation: none !important;
   }
 }
+.google-slot {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0;
+}
