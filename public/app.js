@@ -1,0 +1,543 @@
+const $ = (id) => document.getElementById(id);
+const escapeHTML = (value) =>
+  String(value).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const money = (n) => "₹" + n.toLocaleString("en-IN");
+const diets = {
+  veg: "Vegetarian",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-veg",
+};
+const label = (s) =>
+  s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+const icon = (name) => '<i data-icon="' + name + '"></i>';
+function icons() {
+  document
+    .querySelectorAll("[data-icon]")
+    .forEach((el) =>
+      el.style.setProperty("--icon", "url(/icons/" + el.dataset.icon + ".svg)"),
+    );
+}
+icons();
+let token = sessionStorage.token,
+  conversation = crypto.randomUUID(),
+  busy = false,
+  options,
+  profile,
+  cart,
+  orders = [],
+  stream,
+  noticeTimer;
+const guest = {
+  city: "Bengaluru",
+  diet: "veg",
+  allergens: [],
+  budget: 500,
+  address: "City centre",
+};
+function notice(message) {
+  $("notice").textContent = message;
+  $("notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => ($("notice").hidden = true), 4000);
+}
+async function api(path, body, method = body ? "POST" : "GET", signal) {
+  const r = await fetch("/api/" + path, {
+    method,
+    body: body ? JSON.stringify(body) : undefined,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + (token || ""),
+    },
+    signal,
+  });
+  if (!r.ok) {
+    if (r.status === 401 && token && !path.startsWith("auth/")) {
+      sessionStorage.clear();
+      location.reload();
+    }
+    throw Error(
+      (await r.json().catch(() => null))?.message ??
+        "Please try again in a moment.",
+    );
+  }
+  return ["chat", "events"].includes(path)
+    ? r
+    : r.status === 204
+      ? null
+      : r.json();
+}
+async function lines(response, handle) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let partial = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const list = (partial + value).split("\n");
+    partial = list.pop();
+    list.filter(Boolean).forEach(handle);
+  }
+}
+function showProfile() {
+  $("city").textContent = profile.city;
+  $("account").querySelector("span").textContent = sessionStorage.signed
+    ? "Account"
+    : "Sign in";
+  $("account").ariaLabel = $("account").textContent;
+  $("tags").innerHTML =
+    '<span class="pill veg">' +
+    diets[profile.diet] +
+    "</span>" +
+    profile.allergens
+      .map((a) => '<span class="pill">No ' + label(a) + "</span>")
+      .join("");
+  $("budget").innerHTML =
+    "Budget per order <strong>" + money(profile.budget) + "</strong>";
+}
+function showCart(c) {
+  if (!c || (cart && c.revision < cart.revision)) return;
+  cart = c;
+  const count = c.items.reduce((n, d) => n + d.quantity, 0);
+  $("mobileCount").textContent = $("count").textContent = count;
+  $("clear").hidden = !count;
+  $("cart").innerHTML = !count
+    ? '<div class="empty"><img src="/bag.svg" alt=""><h3>Your cart is empty</h3><p>Ask Genie for a recommendation or pick a dish to get started.</p></div>'
+    : "<h3>" +
+      escapeHTML(c.restaurant.name) +
+      '</h3><div class="subtle">' +
+      c.eta_minutes +
+      " min · " +
+      escapeHTML(profile.address) +
+      "</div>" +
+      c.items
+        .map(
+          (d) =>
+            '<div class="line"><strong>' +
+            escapeHTML(d.name) +
+            "</strong><p>" +
+            label(d.veg_type) +
+            " · Spice " +
+            d.spice_level +
+            "/5 · " +
+            (d.allergens.length
+              ? "Contains " + d.allergens.join(", ")
+              : "No listed allergens") +
+            '</p><div class="row"><span class="qty"><button aria-label="Decrease quantity" data-step="-1" data-id="' +
+            d.id +
+            '">−</button>' +
+            d.quantity +
+            '<button aria-label="Increase quantity" data-step="1" data-id="' +
+            d.id +
+            '">+</button></span><strong>' +
+            money(d.quantity * d.price) +
+            "</strong></div></div>",
+        )
+        .join("") +
+      '<div class="row total">Total<span>' +
+      money(c.total) +
+      '</span></div><button class="primary" data-prompt="Review my cart">Review order</button>';
+}
+function orderHTML(o) {
+  return (
+    '<div class="line"><strong>' +
+    escapeHTML(o.restaurant.name) +
+    " · " +
+    money(o.total) +
+    "</strong><p>" +
+    o.items.map((d) => d.quantity + " × " + escapeHTML(d.name)).join(", ") +
+    "</p>" +
+    label(o.status.toLowerCase()) +
+    " · " +
+    new Date(o.placed_at).toLocaleTimeString() +
+    "</div>"
+  );
+}
+function showOrders(list) {
+  const o = list[0],
+    prev = orders[0];
+  orders = list;
+  const recent = orders.some((o) => o.status !== "CANCELLED");
+  $("usual").dataset.prompt = recent ? "My usual" : "Surprise me";
+  $("usual").innerHTML =
+    icon(recent ? "history" : "sparkles") +
+    (recent ? "My usual" : "Surprise me");
+  icons();
+  if (!o) {
+    $("tracking").replaceChildren();
+    return;
+  }
+  const status = label(o.status.toLowerCase());
+  $("tracking").innerHTML =
+    '<div class="track"><strong>' +
+    status +
+    "</strong><p>" +
+    escapeHTML(o.restaurant.name) +
+    " · " +
+    money(o.total) +
+    "</p>" +
+    (["PLACED", "ACCEPTED"].includes(o.status)
+      ? '<button class="action" data-prompt="Cancel my order">Cancel order</button>'
+      : "") +
+    "</div>";
+  if (prev?.order_id === o.order_id && prev.status !== o.status) {
+    const update = document.createElement("div");
+    update.className = "track";
+    update.textContent = o.restaurant.name + " · " + status;
+    $("messages").append(update);
+    bottom();
+  }
+}
+async function listen() {
+  stream?.abort();
+  const controller = (stream = new AbortController());
+  while (!controller.signal.aborted) {
+    try {
+      await lines(
+        await api("events", null, "GET", controller.signal),
+        (line) => {
+          if (!line.startsWith("data: ")) return;
+          const e = JSON.parse(line.slice(6));
+          showCart(e.cart);
+          showOrders(e.orders);
+        },
+      );
+    } catch (e) {
+      if (controller.signal.aborted) return;
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+function bottom() {
+  $("scroll").scrollTop = $("scroll").scrollHeight;
+}
+function reset() {
+  conversation = crypto.randomUUID();
+  $("messages").replaceChildren();
+  $("welcome").hidden = false;
+  $("input").value = "";
+  $("scroll").scrollTop = 0;
+}
+function closeSide() {
+  $("side").classList.remove("open");
+}
+function promptButton(text, prompt, style = "action") {
+  const button = document.createElement("button");
+  button.className = style;
+  button.textContent = text;
+  button.dataset.prompt = prompt;
+  return button;
+}
+async function send(text) {
+  if (busy || !text.trim() || !profile) return;
+  busy = true;
+  closeSide();
+  $("send").disabled = $("reset").disabled = true;
+  $("input").value = "";
+  $("input").style.height = "auto";
+  $("welcome").hidden = true;
+  $("messages")
+    .querySelectorAll("button")
+    .forEach((b) => b.remove());
+  const sent = document.createElement("div"),
+    reply = document.createElement("div");
+  sent.className = "sent";
+  sent.textContent = text;
+  reply.className = "reply";
+  reply.innerHTML =
+    '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><details><summary>Checking your preferences…</summary><div class="trace"></div></details><div class="text"></div><div class="row"></div>';
+  const output = reply.querySelector(".text"),
+    actions = reply.querySelector(".row"),
+    summary = reply.querySelector("summary");
+  $("messages").append(sent, reply);
+  bottom();
+  let count = 0;
+  try {
+    await lines(await api("chat", { text, conversation }), (line) => {
+      const e = JSON.parse(line);
+      if (e.type === "tool") summary.textContent = label(e.name) + "…";
+      if (e.type === "result") {
+        count++;
+        const step = document.createElement("div");
+        step.textContent =
+          (e.ok ? "✓ " : "× ") +
+          label(e.name) +
+          (e.count != null ? " · " + e.count + " matches" : "") +
+          (e.total != null ? " · " + money(e.total) : "") +
+          " · " +
+          e.ms +
+          " ms";
+        reply.querySelector(".trace").append(step);
+      }
+      if (e.type === "delta") output.textContent += e.text;
+      if (e.type === "done") {
+        summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
+        reply.querySelector("details").hidden = !count;
+        output.textContent = e.text;
+        showCart(e.cart);
+        if (e.order)
+          showOrders([
+            e.order,
+            ...orders.filter((o) => o.order_id !== e.order.order_id),
+          ]);
+        if (e.kind === "preview" || e.kind === "challenge")
+          actions.append(
+            promptButton(
+              e.kind === "preview" ? "Yes, place order" : "Yes, confirm again",
+              "yes",
+              "primary",
+            ),
+            promptButton("Not now", "no"),
+          );
+        if (e.kind === "placed")
+          actions.append(promptButton("Track order", "Track my order"));
+        if (e.kind === "refuse" && cart.items.length)
+          actions.append(promptButton("Clear cart", "Clear cart"));
+        if ($("speech").ariaPressed === "true" && window.speechSynthesis) {
+          speechSynthesis.cancel();
+          speechSynthesis.speak(new SpeechSynthesisUtterance(e.text));
+        }
+      }
+      bottom();
+    });
+  } catch (e) {
+    output.textContent = e.message;
+  } finally {
+    busy = false;
+    $("send").disabled = $("reset").disabled = false;
+    bottom();
+  }
+}
+$("composer").onsubmit = (e) => {
+  e.preventDefault();
+  send($("input").value);
+};
+$("input").onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    send(e.target.value);
+  }
+};
+$("input").oninput = (e) => {
+  e.target.style.height = "auto";
+  e.target.style.height = e.target.scrollHeight + "px";
+};
+$("reset").onclick = reset;
+$("openCart").onclick = () => $("side").classList.add("open");
+$("closeCart").onclick = closeSide;
+$("clear").onclick = () => send("Clear cart");
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || busy || !profile) return;
+  if (b.dataset.prompt) send(b.dataset.prompt);
+  if (b.dataset.profile !== undefined) preferences();
+  if (b.dataset.step) {
+    const d = cart.items.find((d) => d.id === b.dataset.id);
+    const q = d.quantity + Number(b.dataset.step);
+    send(q ? "Make it " + q + " for " + d.name : "Remove " + d.name);
+  }
+});
+function modal(title, html) {
+  $("title").textContent = title;
+  $("content").innerHTML = html;
+  $("error").textContent = "";
+  $("dialog").showModal();
+}
+$("close").onclick = () => $("dialog").close();
+$("history").ariaLabel = "Orders";
+$("history").onclick = async () => {
+  try {
+    const history = await api("orders");
+    modal(
+      "Your orders",
+      history.map(orderHTML).join("") ||
+        "<p>Your placed orders will appear here.</p>",
+    );
+  } catch (e) {
+    notice(e.message);
+  }
+};
+function fields() {
+  const opts = (entries, selected) =>
+    entries
+      .map(
+        ([k, v]) =>
+          '<option value="' +
+          k +
+          '" ' +
+          (selected === k ? "selected" : "") +
+          ">" +
+          v +
+          "</option>",
+      )
+      .join("");
+  return (
+    '<label>City<select name="city">' +
+    opts(
+      options.cities.map((c) => [c, c]),
+      profile.city,
+    ) +
+    "</select></label>" +
+    '<label>Delivery address · use a demo address<input maxlength="240" name="address" value="' +
+    escapeHTML(profile.address) +
+    '" required></label>' +
+    '<div class="row"><label>Diet<select name="diet">' +
+    opts(Object.entries(diets), profile.diet) +
+    '</select></label><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="' +
+    profile.budget +
+    '"></label></div>' +
+    "<fieldset><legend>Allergens to avoid</legend>" +
+    options.allergens
+      .map(
+        (a) =>
+          '<label><input type="checkbox" name="allergens" value="' +
+          a +
+          '" ' +
+          (profile.allergens.includes(a) ? "checked" : "") +
+          ">" +
+          label(a) +
+          "</label>",
+      )
+      .join("") +
+    "</fieldset>" +
+    '<details><summary>Delivery coordinates (optional)</summary><p>Without coordinates, ETA uses the city centre.</p><div class="row">' +
+    ["lat", "lng"]
+      .map(
+        (k) =>
+          "<label>" +
+          k +
+          '<input type="number" step="any" name="' +
+          k +
+          '" value="' +
+          (profile[k] ?? "") +
+          '"></label>',
+      )
+      .join("") +
+    "</div></details>"
+  );
+}
+function read(form) {
+  const d = new FormData(form);
+  const p = {
+    address: d.get("address"),
+    city: d.get("city"),
+    diet: d.get("diet"),
+    budget: Number(d.get("budget")),
+    allergens: d.getAll("allergens"),
+  };
+  if (d.get("lat") || d.get("lng")) {
+    if (!d.get("lat") || !d.get("lng")) throw Error("Enter both coordinates.");
+    p.lat = Number(d.get("lat"));
+    p.lng = Number(d.get("lng"));
+  }
+  return p;
+}
+function submit(handler) {
+  $("content").querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget,
+      button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      await handler(form);
+      $("dialog").close();
+    } catch (err) {
+      $("error").textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+function preferences() {
+  modal(
+    "Food preferences",
+    "<p>Saving changes clears the current cart and chat.</p><form>" +
+      fields() +
+      '<button type="submit" class="primary">Save preferences</button></form>',
+  );
+  submit(async (f) => {
+    profile = await api("profile", read(f), "PUT");
+    reset();
+    showProfile();
+    showCart(await api("cart"));
+  });
+}
+function auth(signup = false) {
+  modal(
+    signup ? "Create an account" : "Sign in",
+    '<p>Accounts keep demo orders separate. Your guest cart stays with the guest session.</p><form><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input type="password" name="password" minlength="10" maxlength="128" required placeholder="10 or more characters" autocomplete="' +
+      (signup ? "new" : "current") +
+      '-password"></label>' +
+      (signup ? fields() : "") +
+      '<button type="submit" class="primary">' +
+      (signup ? "Create account" : "Sign in") +
+      '</button><button type="button" class="link" id="switch">' +
+      (signup ? "Back to sign in" : "Create account") +
+      "</button></form>",
+  );
+  $("switch").onclick = () => auth(!signup);
+  submit(async (f) => {
+    const credentials = Object.fromEntries(new FormData(f));
+    const result = await api("auth/" + (signup ? "signup" : "login"), {
+      email: credentials.email,
+      password: credentials.password,
+      profile: signup ? read(f) : undefined,
+    });
+    await api("logout", {});
+    sessionStorage.token = result.token;
+    sessionStorage.signed = "true";
+    location.reload();
+  });
+}
+$("account").onclick = () => {
+  if (!sessionStorage.signed) return auth();
+  modal(
+    "Account",
+    "<p>Signed in · " +
+      profile.city +
+      '</p><button class="primary" id="logout">Sign out</button>',
+  );
+  $("logout").onclick = async () => {
+    await api("logout", {});
+    sessionStorage.clear();
+    location.reload();
+  };
+};
+$("speech").onclick = () => {
+  if (!window.speechSynthesis)
+    return notice("Speech playback is unavailable in this browser.");
+  const on = $("speech").ariaPressed !== "true";
+  $("speech").ariaPressed = String(on);
+  $("speech").innerHTML = icon(on ? "volume-2" : "volume-x");
+  if (!on) speechSynthesis.cancel();
+  icons();
+};
+$("mic").onclick = () => {
+  const Recognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition)
+    return notice(
+      "Dictation isn’t available here. Try Chrome or type your order.",
+    );
+  const voice = new Recognition();
+  voice.lang = "en-IN";
+  voice.onresult = (e) => {
+    $("input").value = e.results[0][0].transcript;
+    $("input").focus();
+  };
+  voice.onerror = () =>
+    notice("Couldn’t hear you. Check microphone permissions or type instead.");
+  voice.onend = () => ($("mic").ariaPressed = "false");
+  $("mic").ariaPressed = "true";
+  voice.start();
+};
+try {
+  options = await api("options");
+  if (!token)
+    token = sessionStorage.token = (await api("eval/token", guest)).token;
+  profile = await api("profile");
+  showProfile();
+  showCart(await api("cart"));
+  listen();
+} catch (e) {
+  notice(e.message);
+}

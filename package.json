@@ -6,22 +6,29 @@
     "test": "node --test",
     "start": "node src/server.js",
     "eval": "node scripts/eval.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "browser": "node scripts/browser.js"
   },
   "keywords": [],
   "author": "",
   "type": "module",
   "private": true,
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "fflate": "^0.8.4",
     "helmet": "^9.0.0",
+    "lucide-static": "^1.94.0",
     "prettier": "^3.10.3",
     "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=24"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }

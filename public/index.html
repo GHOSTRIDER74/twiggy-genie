@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Twiggy · Genie</title>
+    <link rel="icon" href="/genie.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">twiggy</span><span class="tag">GENIE</span>
+      </div>
+      <button id="location" data-profile>
+        <i data-icon="map-pin"></i><span id="city">Bengaluru</span
+        ><i data-icon="chevron-down"></i>
+      </button>
+      <div class="spacer"></div>
+      <button id="history"><i data-icon="receipt-text"></i>Orders</button>
+      <button id="openCart" class="mobile">
+        <i data-icon="shopping-bag"></i><span id="mobileCount">0</span>
+      </button>
+      <button class="account" id="account">
+        <i data-icon="circle-user-round"></i><span>Sign in</span>
+      </button>
+    </header>
+    <main>
+      <section class="chat">
+        <div class="tools">
+          <button id="reset"><i data-icon="square-pen"></i>New chat</button>
+          <div class="spacer"></div>
+          <button
+            id="speech"
+            title="Read replies aloud"
+            aria-label="Read replies aloud"
+            aria-pressed="false"
+          >
+            <i data-icon="volume-x"></i>
+          </button>
+        </div>
+        <div id="scroll">
+          <section id="welcome">
+            <img class="mascot" alt="" src="/genie.svg" />
+            <h1>What are you <em>craving?</em></h1>
+            <p>I’m Genie, your food assistant. Tell me what sounds good.</p>
+            <div class="cards">
+              <button data-prompt="Find me spicy paneer">
+                <span class="photo"></span>Spicy paneer
+              </button>
+              <button data-prompt="Order a masala dosa">
+                <span class="photo dosa"></span>Masala dosa
+              </button>
+              <button data-prompt="I’d like veg noodles">
+                <span class="photo noodles"></span>Veg noodles
+              </button>
+              <button data-prompt="Find me gulab jamun">
+                <span class="photo sweet"></span>Gulab jamun
+              </button>
+            </div>
+          </section>
+          <div id="messages" aria-live="polite"></div>
+        </div>
+        <div class="dock">
+          <div class="quick">
+            <button
+              data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
+            >
+              <i data-icon="flame"></i>Spicy under ₹300</button
+            ><button data-prompt="Find a meal within 25 minutes">
+              <i data-icon="timer"></i>In 25 min</button
+            ><button id="usual" data-prompt="Surprise me">
+              <i data-icon="sparkles"></i>Surprise me
+            </button>
+          </div>
+          <form id="composer">
+            <textarea
+              id="input"
+              rows="1"
+              maxlength="600"
+              required
+              aria-label="Message Genie"
+              placeholder="Ask Genie for a meal…"
+            ></textarea
+            ><button
+              type="button"
+              id="mic"
+              title="Dictate"
+              aria-label="Dictate"
+            >
+              <i data-icon="mic"></i></button
+            ><button
+              class="round"
+              id="send"
+              title="Send"
+              aria-label="Send message"
+            >
+              <i data-icon="arrow-up"></i>
+            </button>
+          </form>
+          <small
+            ><i data-icon="shield-check"></i>You’ll review every order before
+            it’s placed.</small
+          >
+        </div>
+      </section>
+      <aside id="side">
+        <div class="row sideHead">
+          <i data-icon="shopping-bag"></i>
+          <h2>Your cart</h2>
+          <span class="badge" id="count">0</span>
+          <div class="spacer"></div>
+          <button id="clear" hidden>Clear</button
+          ><button class="mobile" id="closeCart" aria-label="Close cart">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div id="cart"></div>
+        <div id="tracking"></div>
+        <section class="prefs">
+          <div class="row">
+            <i data-icon="sliders-horizontal"></i
+            ><strong>Food preferences</strong>
+            <div class="spacer"></div>
+            <button data-profile>Edit</button>
+          </div>
+          <div id="tags"></div>
+          <div id="budget"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="dialog">
+      <div class="row">
+        <h2 id="title"></h2>
+        <div class="spacer"></div>
+        <button id="close" aria-label="Close"><i data-icon="x"></i></button>
+      </div>
+      <div id="content"></div>
+      <p id="error" role="alert"></p>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

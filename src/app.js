@@ -21,6 +21,12 @@ export function appFor(db, mount = () => {}) {
   app.get("/health", (_, res) => res.json({ ok: true }));
   app.get("/api/options", (_, res) => res.json({ cities, allergens }));
   app.use(express.static("public"));
+  app.use("/icons", express.static("node_modules/lucide-static/icons"));
+  for (const name of ["fraunces", "plus-jakarta-sans"])
+    app.use(
+      "/fonts",
+      express.static("node_modules/@fontsource-variable/" + name + "/files"),
+    );
   app.use((req, res, next) => {
     const origin = req.get("origin");
     ensure(
