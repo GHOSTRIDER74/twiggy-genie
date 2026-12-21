@@ -753,3 +753,124 @@ input {
 .reply .row {
   flex-wrap: wrap;
 }
+
+/* Give new messages and model output distinct motion cues. */
+.prose:not(:empty) + .receipt:not(:empty) {
+  margin-top: 12px;
+  padding: 14px 17px;
+  border: 1px solid #e3d9f4;
+  border-left: 3px solid #9c68eb;
+  border-radius: 4px 16px 16px 4px;
+  background: #ffffffc9;
+  font-size: 14px;
+}
+.model {
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--primary);
+  padding: 2px 9px;
+  background: var(--pale);
+  border-radius: 20px;
+}
+.generating .prose::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  vertical-align: -0.1em;
+  background: var(--primary);
+  border-radius: 5px;
+  margin-left: 0.25em;
+}
+.generating:not(.streaming) .prose::after {
+  height: 7px;
+  box-shadow:
+    11px 0 #aa88eb,
+    22px 0 #cab3ee;
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hover-bowl {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0);
+    }
+    50% {
+      transform: translateY(-6px) rotate(3deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(8px);
+      opacity: 0.12;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @keyframes bump {
+    50% {
+      transform: scale(1.28);
+      background: var(--primary);
+      color: white;
+    }
+  }
+  .mascot {
+    animation: hover-bowl 4.8s ease-in-out infinite;
+  }
+  .generating .prose::after {
+    animation: blink 0.82s ease-in-out infinite;
+  }
+  .generating .bubble-head img {
+    animation: hover-bowl 1.6s ease infinite;
+  }
+  .cards button,
+  .sent,
+  .reply,
+  .track,
+  dialog[open],
+  .line,
+  .reply button {
+    animation: rise 0.26s ease-out backwards;
+  }
+  .cards button:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .cards button:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .cards button:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .photo,
+  #composer {
+    transition:
+      box-shadow 0.25s ease,
+      transform 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .cards button:hover .photo {
+    transform: scale(1.025);
+    box-shadow: 0 11px 24px #72482828;
+  }
+  #composer:focus-within {
+    box-shadow:
+      0 5px 32px #7633cb18,
+      0 0 0 3px #7f43eb11;
+  }
+  .pop {
+    animation: bump 0.4s ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

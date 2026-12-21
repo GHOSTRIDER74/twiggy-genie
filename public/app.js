@@ -20,7 +20,7 @@ function icons() {
 }
 icons();
 let token = sessionStorage.token,
-  conversation = crypto.randomUUID(),
+  conversation = sessionStorage.conversation ?? crypto.randomUUID(),
   busy = false,
   options,
   profile,
@@ -96,6 +96,11 @@ function showProfile() {
 }
 function showCart(c) {
   if (!c || (cart && c.revision < cart.revision)) return;
+  if (cart && cart.revision !== c.revision) {
+    $("count").classList.remove("pop");
+    void $("count").offsetWidth;
+    $("count").classList.add("pop");
+  }
   cart = c;
   const count = c.items.reduce((n, d) => n + d.quantity, 0);
   $("mobileCount").textContent = $("count").textContent = count;
@@ -211,7 +216,7 @@ function bottom() {
   $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 function reset() {
-  conversation = crypto.randomUUID();
+  conversation = sessionStorage.conversation = crypto.randomUUID();
   $("messages").replaceChildren();
   $("welcome").hidden = false;
   $("input").value = "";
@@ -242,7 +247,7 @@ async function send(text) {
     reply = document.createElement("div");
   sent.className = "sent";
   sent.textContent = text;
-  reply.className = "reply";
+  reply.className = "reply generating";
   reply.innerHTML =
     '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><details><summary>Checking your preferences…</summary><div class="trace"></div></details><div class="text"></div><div class="row"></div>';
   const output = reply.querySelector(".text"),
@@ -251,6 +256,12 @@ async function send(text) {
   $("messages").append(sent, reply);
   bottom();
   let count = 0;
+  let finished = false;
+  const prose = document.createElement("div"),
+    receipt = document.createElement("div");
+  prose.className = "prose";
+  receipt.className = "receipt";
+  output.append(prose, receipt);
   try {
     await lines(await api("chat", { text, conversation }), (line) => {
       const e = JSON.parse(line);
@@ -268,11 +279,34 @@ async function send(text) {
           " ms";
         reply.querySelector(".trace").append(step);
       }
-      if (e.type === "delta") output.textContent += e.text;
+      if (e.type === "model") {
+        summary.textContent =
+          e.phase === "matching"
+            ? "Finding a match…"
+            : "Writing with " + e.model + "…";
+      }
+      if (e.type === "fallback") {
+        prose.replaceChildren();
+        reply.querySelector(".bubble-head").append(" · Menu only");
+      }
+      if (e.type === "delta") {
+        const part = e.source === "model" ? prose : receipt;
+        part.append(
+          document.createTextNode(part === prose ? e.text : e.text.trimStart()),
+        );
+        if (part === prose) reply.classList.add("streaming");
+      }
       if (e.type === "done") {
         summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
         reply.querySelector("details").hidden = !count;
-        output.textContent = e.text;
+        finished = true;
+        if (!receipt.textContent) receipt.textContent = e.text;
+        if (e.model) {
+          const source = document.createElement("span");
+          source.className = "model";
+          source.textContent = e.model;
+          reply.querySelector(".bubble-head").append(source);
+        }
         showCart(e.cart);
         if (e.order)
           showOrders([
@@ -300,11 +334,21 @@ async function send(text) {
           speechSynthesis.speak(new SpeechSynthesisUtterance(e.text));
         }
       }
-      bottom();
+      const scroller = $("scroll");
+      if (
+        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <
+        250
+      )
+        bottom();
     });
+    if (!finished)
+      throw Error(
+        "The response was interrupted. Review the cart before retrying.",
+      );
   } catch (e) {
     output.textContent = e.message;
   } finally {
+    reply.classList.remove("generating", "streaming");
     busy = false;
     $("send").disabled = $("reset").disabled = false;
     bottom();
@@ -540,6 +584,23 @@ try {
   profile = await api("profile");
   showProfile();
   showCart(await api("cart"));
+  sessionStorage.conversation = conversation;
+  const { turns } = await api(
+    "chat/history?conversation=" + encodeURIComponent(conversation),
+  );
+  for (const turn of turns) {
+    $("welcome").hidden = true;
+    const sent = document.createElement("div"),
+      reply = document.createElement("div");
+    sent.className = "sent";
+    sent.textContent = turn.user;
+    reply.className = "reply";
+    reply.innerHTML =
+      '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><div class="text"></div>';
+    reply.querySelector(".text").textContent = turn.reply;
+    $("messages").append(sent, reply);
+  }
+  bottom();
   listen();
 } catch (e) {
   notice(e.message);

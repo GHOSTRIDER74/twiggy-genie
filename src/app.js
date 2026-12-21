@@ -20,7 +20,12 @@ export function appFor(db, mount = () => {}) {
   );
   app.get("/health", (_, res) => res.json({ ok: true }));
   app.get("/api/options", (_, res) => res.json({ cities, allergens }));
-  app.use(express.static("public"));
+  const assets = express.static("public");
+  app.use((req, res, next) =>
+    req.path === "/mcp" || req.path.startsWith("/api/")
+      ? next()
+      : assets(req, res, next),
+  );
   app.use("/icons", express.static("node_modules/lucide-static/icons"));
   for (const name of ["fraunces", "plus-jakarta-sans"])
     app.use(
@@ -73,7 +78,10 @@ export function appFor(db, mount = () => {}) {
   app.get("/api/profile", (req, res) => res.json(db.user(req.uid).profile));
   app.put("/api/profile", (req, res) => {
     const p = profile.parse(req.body);
-    db.tx(() => db.save(db.user(req.uid), [], p));
+    db.tx(() => {
+      db.save(db.user(req.uid), [], p);
+      db.run("DELETE FROM conversations WHERE uid=?", req.uid);
+    });
     res.json(p);
   });
   app.get("/api/orders", (req, res) => res.json(db.history(req.uid)));

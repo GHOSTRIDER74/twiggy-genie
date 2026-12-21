@@ -152,6 +152,46 @@ export async function respond(text, ctx) {
       return refuse("Your usual conflicts with this chat’s preferences.");
     return preview(await edit({ dish_id: d.id, quantity: d.quantity }));
   }
+  if (
+    choices &&
+    /^(?:which|what|compare|how do|tell me|is the|why)\b/.test(raw) &&
+    choices.revision === cart.revision &&
+    !/allerg|without|avoid|free\b|no |under|budget/.test(raw)
+  ) {
+    state.choices = choices;
+    const metric = /quick|fast|soon|time|arrive/.test(raw)
+      ? "eta_minutes"
+      : /spice|spicy|mild/.test(raw)
+        ? "spice_level"
+        : /rating|rated/.test(raw)
+          ? "rating"
+          : "price";
+    const high =
+      metric === "rating" || /spiciest|most spicy|most expensive/.test(raw);
+    const sorted = choices.items
+      .map((d, i) => ({ d, i }))
+      .sort((a, b) => (high ? -1 : 1) * (a.d[metric] - b.d[metric]));
+    const summary = sorted
+      .map(
+        ({ d, i }) =>
+          "Option " +
+          (i + 1) +
+          " · " +
+          d.name +
+          " · ₹" +
+          d.price * choices.quantity +
+          " · " +
+          d.eta_minutes +
+          " min · spice " +
+          d.spice_level +
+          "/5 · ★ " +
+          d.rating,
+      )
+      .join("\n");
+    return answer("compare", summary + "\nWhich one would you like?", {
+      options: choices.items.map((d) => d.name),
+    });
+  }
   const pick = raw.match(
     /^(?:(?:pick|choose|take|add|order|i’ll take|i'll take|the|option) )*(?:the )?(first|second|third|1|2|3)(?: one| option)?(?: please)?$/,
   );
@@ -199,7 +239,9 @@ export async function respond(text, ctx) {
     !restaurant &&
     ctx.recommend &&
     cart.items.length === 0 &&
-    !/something nice|make it|^hi$|hello|surprise me/.test(s)
+    !/something nice|make it|^hi$|hello|surprise me|spicy|\b(?:show|menu|options|under|lunch|dinner|food|breakfast|meal|khana|kuch|mild|light|jain)\b/.test(
+      s,
+    )
       ? await ctx.recommend(text)
       : undefined;
   const query = literalQuery ?? suggested;

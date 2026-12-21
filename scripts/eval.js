@@ -6,7 +6,18 @@ const dishes = JSON.parse(readFileSync("twiggy_genie_v1/dishes.json"));
 const restaurants = JSON.parse(
   readFileSync("twiggy_genie_v1/restaurants.json"),
 );
-const api = await harness();
+import { recommender } from "../src/recommender.js";
+const local = process.argv.includes("--local-model");
+if (
+  local &&
+  (!process.env.CHAT_MODEL ||
+    !["127.0.0.1", "localhost"].includes(
+      new URL(process.env.CHAT_COMPLETIONS_URL).hostname,
+    ))
+)
+  throw Error("This eval only measures a local model");
+const model = local ? recommender(process.env) : undefined;
+const api = await harness(model);
 const results = [];
 // Independent assertions use the raw fixture, not the app's compatibility checks.
 function judge(
@@ -101,6 +112,7 @@ try {
       calls: r.calls.length + (final?.calls.length ?? 0),
       ms,
       usd: 0,
+      ...(local ? { modelReply: !!r.model, fallback: r.fallback } : {}),
       reply: r.text,
     };
     results.push(result);
@@ -126,6 +138,13 @@ const summary = {
   averageCalls: average("calls"),
   averageMs: average("ms"),
   averageModelUSD: average("usd"),
+  ...(local
+    ? {
+        model: model.model,
+        streamed: results.filter((r) => r.modelReply).length,
+        fallbacks: results.filter((r) => r.fallback).length,
+      }
+    : {}),
   outcomes: Object.fromEntries(
     [...new Set(results.map((r) => r.outcome))].map((k) => [
       k,
@@ -135,8 +154,12 @@ const summary = {
 };
 console.log(summary);
 writeFileSync(
-  "eval-results.json",
+  local ? "eval-local.json" : "eval-results.json",
   JSON.stringify({ summary, results }, null, 2) + "\n",
 );
-if (summary.violations || results.some((r) => r.outcome === "error"))
+if (
+  (local && !summary.streamed) ||
+  summary.violations ||
+  results.some((r) => r.outcome === "error")
+)
   process.exitCode = 1;

@@ -21,10 +21,16 @@ export function store(path, clock = Date.now, step = 30000) {
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),expires INTEGER);
  CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY REFERENCES users(id),token TEXT UNIQUE,revision INTEGER,expires INTEGER,high INTEGER);
  CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),snapshot TEXT,placed INTEGER,cancelled INTEGER DEFAULT 0);
- CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);`);
+ CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);
+ CREATE TABLE IF NOT EXISTS conversations(
+ uid TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,state TEXT NOT NULL CHECK(json_valid(state)),
+ expires INTEGER NOT NULL, PRIMARY KEY(uid,name));
+ CREATE INDEX IF NOT EXISTS chat_expiry ON conversations(expires);
+ CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);`);
   const get = (q, ...args) => db.prepare(q).get(...args);
   const run = (q, ...args) => db.prepare(q).run(...args);
   function issue(uid) {
+    run("DELETE FROM sessions WHERE expires<=?", clock());
     const token = id();
     run(
       "INSERT INTO sessions VALUES(?,?,?)",
@@ -119,6 +125,32 @@ export function store(path, clock = Date.now, step = 30000) {
     user,
     save,
     history,
+    conversation(uid, name) {
+      const row = get(
+        "SELECT state FROM conversations WHERE uid=? AND name=? AND expires>?",
+        uid,
+        name,
+        clock(),
+      );
+      return row ? JSON.parse(row.state) : {};
+    },
+    remember(uid, name, state) {
+      tx(() => {
+        run("DELETE FROM conversations WHERE expires<=?", clock());
+        run(
+          "INSERT OR REPLACE INTO conversations VALUES(?,?,?,?)",
+          uid,
+          name,
+          JSON.stringify(state),
+          clock() + 1800000,
+        );
+        run(
+          "DELETE FROM conversations WHERE uid=? AND name NOT IN (SELECT name FROM conversations WHERE uid=? ORDER BY expires DESC LIMIT 12)",
+          uid,
+          uid,
+        );
+      });
+    },
     close: () => db.close(),
     authenticate(token) {
       const session = get(

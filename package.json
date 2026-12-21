@@ -4,10 +4,12 @@
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "start": "node src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
     "eval": "node scripts/eval.js",
+    "eval:local":"node --env-file-if-exists=.env scripts/eval.js --local-model",
     "seed": "node scripts/seed.js",
-    "browser": "node scripts/browser.js"
+    "browser": "node scripts/browser.js",
+    "test:live": "node --env-file-if-exists=.env scripts/live-model.js"
   },
   "keywords": [],
   "author": "",
@@ -17,9 +19,12 @@
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "cookie": "^1.1.1",
+    "eventsource-parser": "^4.1.3",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "fflate": "^0.8.4",
+    "google-auth-library": "^11.4.1",
     "helmet": "^9.0.0",
     "lucide-static": "^1.94.0",
     "prettier": "^3.10.3",

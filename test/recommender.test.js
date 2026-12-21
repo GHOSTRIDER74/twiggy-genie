@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { recommender } from "../src/recommender.js";
 import { respond } from "../src/genie.js";
-test("model tool advice is allowlisted and read-only until the user selects a dish", async (t) => {
+test("model advice is allowlisted and read-only until the user selects a dish", async (t) => {
   let args = { dish: "Masala Dosa" };
   const server = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
-    assert.equal(JSON.parse(body).tools.length, 1);
+    assert.equal(JSON.parse(body).response_format.type, "json_schema");
     assert.ok(!body.includes("City centre"));
     res.end(
       JSON.stringify({

@@ -1,0 +1,58 @@
+import { harness } from "./harness.js";
+import { recommender } from "../src/recommender.js";
+import assert from "node:assert/strict";
+const model = recommender(process.env);
+assert.ok(model, "Configure CHAT_MODEL and CHAT_COMPLETIONS_URL");
+const app = await harness(model);
+try {
+  const { send, get } = await app.session({
+    city: "Bengaluru",
+    diet: "veg",
+    budget: 800,
+    allergens: ["peanut"],
+  });
+  const prompts = [
+    ["Show me spicy options under ₹300 in 30 minutes, no peanuts", "options"],
+    ["Which one gets here fastest?", "compare"],
+    ["the second one", "preview"],
+    ["make it ten", "refuse"],
+    ["yes", "clarify"],
+    ["clear cart", "empty"],
+    [
+      "I fancy a crispy fermented South-style crepe stuffed with potato",
+      "options",
+    ],
+  ];
+  const results = [];
+  for (const [text, expected] of prompts) {
+    const start = performance.now();
+    const r = await send(text);
+    const ms = Math.round(performance.now() - start);
+    console.log({
+      text,
+      expected,
+      kind: r.kind,
+      ms,
+      tokens: r.tokens,
+      reply: r.text,
+    });
+    results.push({ text, expected, kind: r.kind, ms, deltas: r.tokens });
+    assert.equal(r.kind, expected);
+    if (["options", "compare", "preview"].includes(expected)) {
+      assert.ok(!r.fallback && r.tokens > 1);
+      assert.equal(r.stream, r.text);
+    }
+    if (text.includes("crepe")) assert.match(r.text, /dosa/i);
+    if (text === "the second one")
+      assert.ok(
+        r.cart.total <= 300 &&
+          r.cart.eta_minutes <= 30 &&
+          r.cart.items[0].spice_level >= 4 &&
+          !r.cart.items[0].allergens.includes("peanut"),
+      );
+  }
+  assert.equal((await get("orders")).length, 0);
+  console.log("Live model passed", model.model, results.length);
+} finally {
+  app.close();
+}

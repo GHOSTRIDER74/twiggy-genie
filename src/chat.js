@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { setTimeout as pause } from "node:timers/promises";
+
 import { connect } from "./client.js";
 import { Problem, ensure } from "./catalog.js";
 import { respond, callTool } from "./genie.js";
@@ -12,19 +12,23 @@ const input = z.strictObject({
 });
 export function mount(app, db, recommend) {
   mountMcp(app, db);
-  const sessions = new Map();
+  app.get("/api/chat/history", (req, res) => {
+    const name = z.string().max(80).parse(req.query.conversation);
+    const state = db.conversation(req.uid, name);
+    res.json({ turns: state.turns ?? [] });
+  });
   const active = new Set();
   app.post("/api/chat", async (req, res) => {
     const { text, conversation } = input.parse(req.body);
-    const uid = req.uid,
-      key = uid + "/" + conversation;
+    const uid = req.uid;
     ensure(!active.has(uid), "BUSY", "Please wait for the last response.", 409);
     active.add(uid);
-    for (const [k, v] of sessions)
-      if (v.time < Date.now() - 1800000) sessions.delete(k);
-    const state = sessions.get(key) ?? {};
-    state.time = Date.now();
-    sessions.set(key, state);
+    const state = db.conversation(uid, conversation);
+    const controller = new AbortController();
+    const { signal } = controller;
+    res.once("close", () => controller.abort());
+    const history = (state.turns ?? []).map((t) => t.user);
+    const profile = db.user(uid).profile;
     res
       .set({
         "Content-Type": "application/x-ndjson",
@@ -41,30 +45,73 @@ export function mount(app, db, recommend) {
         "http://127.0.0.1:" + req.socket.localPort + "/mcp",
         req.token,
       );
-      const call = (name, args) => callTool(client, name, args, emit);
+      const call = (name, args) => {
+        signal.throwIfAborted();
+        return callTool(client, name, args, emit);
+      };
       const result = await respond(text, {
         state,
         call,
-        profile: db.user(uid).profile,
+        profile,
         history: () => db.history(uid),
-        recommend,
+        recommend: recommend
+          ? async (input) => {
+              emit({
+                type: "model",
+                phase: "matching",
+                model: recommend.model,
+              });
+              return recommend(input, { history, signal });
+            }
+          : undefined,
       });
-      for (const delta of result.text.match(/[\s\S]{1,28}(?:\s|$)|\S+\s*/g) ?? [
-        result.text,
-      ]) {
-        emit({ type: "delta", text: delta });
-        await pause(12);
+      let introduction = "";
+      if (
+        recommend?.stream &&
+        ["preview", "options", "compare"].includes(result.kind)
+      ) {
+        emit({ type: "model", phase: "writing", model: recommend.model });
+        try {
+          introduction = await recommend.stream({
+            text,
+            history,
+            result,
+            state,
+            signal,
+            onToken: (token) =>
+              emit({ type: "delta", text: token, source: "model" }),
+          });
+        } catch {
+          emit({ type: "fallback" });
+        }
       }
+      signal.throwIfAborted();
+      // Display the authoritative receipt separately from the model's live commentary.
+      emit({
+        type: "delta",
+        source: "commerce",
+        text: (introduction ? "\n\n" : "") + result.text,
+      });
+      const fullText = introduction
+        ? introduction + "\n\n" + result.text
+        : result.text;
+      state.turns = [
+        ...(state.turns ?? []),
+        { user: text, reply: fullText, kind: result.kind },
+      ].slice(-12);
+      db.remember(uid, conversation, state);
       emit({
         type: "done",
         kind: result.kind,
         options: result.options,
-        text: result.text,
+        text: fullText,
+        model: introduction ? recommend.model : undefined,
         order: result.order,
         cart: invoke(db, uid, "view_cart", {}),
       });
     } catch (e) {
       delete state.preview;
+      db.remember(uid, conversation, state);
       if (!(e instanceof Problem)) console.error(e.message);
       emit({
         type: "done",
@@ -75,9 +122,9 @@ export function mount(app, db, recommend) {
             : "I couldn’t complete that request. Check your cart or order history before retrying.",
       });
     } finally {
+      await client?.close();
       active.delete(uid);
       res.end();
-      await client?.close();
     }
   });
   app.get("/api/events", (req, res) => {

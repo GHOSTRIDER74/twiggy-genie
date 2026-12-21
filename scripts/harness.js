@@ -1,9 +1,12 @@
 import { appFor } from "../src/app.js";
 import { store } from "../src/store.js";
 import { mount } from "../src/chat.js";
-export async function harness() {
+export async function harness(model) {
   const db = store(":memory:");
-  const server = appFor(db, mount).listen(0, "127.0.0.1");
+  const server = appFor(db, (app, db) => mount(app, db, model)).listen(
+    0,
+    "127.0.0.1",
+  );
   await new Promise((r) => server.once("listening", r));
   const base = "http://127.0.0.1:" + server.address().port;
   async function session(profile) {
@@ -37,6 +40,8 @@ export async function harness() {
       return {
         ...result,
         calls: events.filter((e) => e.type === "tool").map((e) => e.name),
+        tokens: events.filter((e) => e.source === "model").length,
+        fallback: events.some((e) => e.type === "fallback"),
         stream: events
           .filter((e) => e.type === "delta")
           .map((e) => e.text)
@@ -48,8 +53,7 @@ export async function harness() {
   return {
     session,
     close() {
-      server.close();
-      db.close();
+      server.close(() => db.close());
     },
   };
 }
