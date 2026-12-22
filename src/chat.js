@@ -96,6 +96,7 @@ export function mount(app, db, recommend) {
       });
       let introduction = "";
       if (
+        !result.grounded &&
         recommend?.stream &&
         ["preview", "options", "compare"].includes(result.kind)
       ) {

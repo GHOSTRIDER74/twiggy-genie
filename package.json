@@ -4,6 +4,7 @@
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
     "model": "node scripts/model.js",
+    "test:reasoning": "node --test test/reasoning.test.js",
     "test:adversarial": "node --test test/adversarial.test.js test/memory.test.js",
     "test:scenarios": "node --test scripts/scenarios.js",
     "test": "node --test test/*.test.js scripts/scenarios.js",
@@ -15,6 +16,7 @@
     "seed": "node scripts/seed.js",
     "test:groq": "node --env-file-if-exists=.env scripts/test-routes.js",
     "test:qwen": "node --env-file-if-exists=.env scripts/test-routes.js --local",
+    "browser:reasoning": "node scripts/browser-reasoning.js",
     "browser:explore": "node scripts/browser-explore.js",
     "browser:stream": "node scripts/browser-stream.js",
     "browser": "node scripts/browser.js",

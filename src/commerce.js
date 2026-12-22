@@ -153,6 +153,24 @@ export const tools = {
       cuisine: z.string().trim().max(60).optional(),
       min_rating: z.number().min(0).max(5).optional(),
       open_only: z.boolean().optional(),
+      include_dishes: z
+        .boolean()
+        .optional()
+        .describe(
+          "Include all matching dishes per venue for comparisons. Omit for compact results.",
+        ),
+      similar_to: z
+        .string()
+        .trim()
+        .max(100)
+        .optional()
+        .describe(
+          "Rank each eligible menu by similarity to this dish name when suggesting substitutes.",
+        ),
+      cheapest_first: z
+        .boolean()
+        .optional()
+        .describe("Prefer the lowest priced eligible dish at each restaurant."),
     },
     z.object({
       restaurants: z.array(
@@ -160,6 +178,7 @@ export const tools = {
           min_price: price,
           eta_minutes: price,
           best_match: item,
+          matching_dishes: z.array(item).optional(),
         }),
       ),
     }),

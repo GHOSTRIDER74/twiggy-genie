@@ -70,6 +70,12 @@ For a menu action the browser posts an optional `explore` object with `restauran
 
 When the search has no result, [availability.js](src/availability.js) checks the structured catalogue to explain which condition eliminated the last candidate. This can distinguish a missing dish from a closed venue, a diet conflict, a per-portion budget shortfall or an ETA miss. Only MCP results can become selectable alternatives. A refusal clears the pending chat approval. A follow-up search for other dishes preserves the active restrictions.
 
+## Recommendations across turns
+
+[goals.js](src/goals.js) detects food preferences from English and Hinglish and scores eligible dish names for clues about ingredients, texture, portion and occasion. The catalogue has no nutrition measurements. Genie explains which clues it used and declines comparisons by amount. A numeric nutrient target clears any pending approval and blocks edits through that chat, including selections from Explore. “Show unverified ideas” explicitly releases the target while preserving other filters. This state belongs to the conversation. It does not add nutritional data to the commerce API.
+
+[dialogue.js](src/dialogue.js) handles follow-up questions, refusals and plans for two diners. A pair must come from one venue, fit the remaining budget and respect the same diet and allergen filters. With split heat preferences, one dish must be at most 2/5 and the other at least 4/5, both within the profile maximum. “Add both” checks the cart revision and submits a single atomic edit with `additional_items`. A fresh preview follows. Questions, hypothetical edits and quoted approval cannot place the order.
+
 ## When Genie asks
 
 1. A standalone affirmative can use only the current conversation’s pending preview. An unrelated turn discards that pending approval.
@@ -90,7 +96,7 @@ A retry emits a model event with `retry: true`. On a writing retry the browser d
 
 ## What the model does
 
-Explicit selections, quantity changes and approvals run through local code. For unfamiliar cravings, Gemini or Groq can return one `extract_food_intent` call. Local Qwen receives the catalogue vocabulary and a JSON schema. Both paths use the same strict Zod validator. The only intents are discovery and clarification. The remaining fields are a dish family, cuisine, servings, total price cap, ETA limit, spice, diet, excluded allergens and ranking priority. Extra fields, unknown values, multiple calls and invalid quantities fail validation. A failed extraction or abstention asks a question without modifying the cart.
+Explicit selections, quantity changes and approvals run through local code. For unfamiliar cravings, Gemini or Groq can return one `extract_food_intent` call. Local Qwen receives the catalogue vocabulary and a JSON schema. Both paths use the same strict Zod validator. The only intents are discovery and clarification. The remaining fields are a dish family, cuisine, servings, total price cap, ETA limit, spice, diet, excluded allergens, ranking priority and optional goals and occasion. Goals and occasions come from fixed lists. Extra fields, unknown values, multiple calls and invalid quantities fail validation. A failed extraction or abstention asks a question without modifying the cart.
 
 The application intersects price and ETA caps, retains the stricter diet and unions exclusions. The profile remains a separate hard check in commerce. An extracted request can only return suggestions. Before any later selection the application checks cart revision and total. The trace contains the applied search parameters, never provider reasoning or account identifiers. Memory commands and refusal turns are filtered out of the model’s recent-message context.
 
@@ -104,7 +110,7 @@ The SQLite preferences table is keyed by authenticated user ID. It contains only
 
 Genie derives a recurring dish from up to 20 recent orders placed after the cutoff. Cancelled orders are ignored, each order contributes at most one vote per dish family and a family needs two votes. An explicit favorite takes precedence. Forgetting clears the saved values and advances the cutoff. It keeps the user's orders, profile and cart.
 
-When personalizing a search, Genie ranks the current MCP menu results by the current request's explicit sort, then preferred dish, cuisine, spice and saved sort. Ties use dish rating, ETA and price. Saved tastes cannot introduce unavailable dishes. These searches can require more menu calls than ordinary browsing, which stops after three distinct choices.
+When personalizing a search, Genie ranks the current MCP menu results by the current request's explicit sort, then preferred dish, cuisine, spice and saved sort. Ties use dish rating, ETA and price. Saved tastes cannot introduce unavailable dishes. Genie can request `include_dishes` on `search_restaurants` to compare structured matches across venues in a single MCP read. Commerce applies the eligibility filters before returning those rows and omits raw restaurant descriptions. The shortlist shows up to three choices.
 
 ## Why the preview lives in code
 

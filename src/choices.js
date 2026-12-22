@@ -49,11 +49,14 @@ export function followUp(raw, choices, cart, cap) {
   const clarify = (text) => ({ kind: "clarify", text, options });
   const selection = raw.match(pick);
   const aboutOne =
-    items.length === 1 &&
-    /^(?:is it spicy|how spicy is (?:it|that)|what allergens does it have|how much is (?:it|that)|tell me more|what(?:'s| is) in it)$/.test(
+    /^(?:is it spicy|how spicy is (?:it|that(?: one)?)|what allergens does it have|how much is (?:it|that)|tell me more|what(?:'s| is) in it)$/.test(
       raw,
     );
-  const detail = aboutOne ? [raw, "1"] : raw.match(details);
+  if (aboutOne && items.length > 1 && choices.focus?.length !== 1)
+    return clarify("Which option number should I check?");
+  const detail = aboutOne
+    ? [raw, String((choices.focus?.[0] ?? 0) + 1)]
+    : raw.match(details);
   const ranked = raw.match(relative);
   const refer =
     /^(?:(?:i'll take|i’ll take|take|pick|choose|add|order|get me|go with) )?(?:that one|that option|it|that|wahi|wahi wala)(?: please)?$/.test(

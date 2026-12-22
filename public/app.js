@@ -322,14 +322,24 @@ async function send(text, exploreTarget) {
           reply.querySelector(".trace").append(step);
         }
         if (e.type === "intent") {
-          const { dish, cuisine, portions, budget, max_eta, priority } =
-            e.search;
+          const {
+            dish,
+            cuisine,
+            portions,
+            budget,
+            max_eta,
+            priority,
+            goals,
+            occasion,
+          } = e.search;
           const step = document.createElement("div");
           step.textContent = [
             portions + " × " + (dish || cuisine || "menu item"),
             "up to " + money(budget),
             max_eta && max_eta + " min",
             priority,
+            goals?.join(", "),
+            occasion,
           ]
             .filter(Boolean)
             .join(" · ");

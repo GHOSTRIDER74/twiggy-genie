@@ -24,6 +24,10 @@ After a tied comparison, try “take that one”. Genie should ask which option.
 
 Open Genie memory. Save “Remember I prefer spicy South Indian food”, start a new chat and ask “Suggest something for me”. Show how the server ranks verified menu items. Clear preferences and ask again. For a structured search, try “I fancy a crispy potato crepe for two under ₹700” and expand the trace. Explain why a model response with an extra confirmation flag fails validation.
 
+### Demonstrate a missing measurement
+
+Start a fresh Bengaluru vegetarian chat with an empty cart and ₹500 budget. Ask “I want something high in protein”, then “no dairy please” and “which has the most protein?” Open the trace to show the search. Point out that Genie can explain the name clues but cannot compare grams. Type “I need at least 30g of protein” and then “yes”. The cart stays empty. Choose **Show unverified ideas** to resume discovery without the gram target. [See the first response](protein.png).
+
 ## 8–12 minutes · An external client
 
 Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.

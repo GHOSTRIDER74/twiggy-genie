@@ -1,3 +1,5 @@
+import { similarity } from "./goals.js";
+import { rankSuggestions } from "./memory.js";
 import { restaurants, menus, details, compatible } from "./catalog.js";
 
 // Explain the first empty intersection. This read-only scan can diagnose closed
@@ -131,4 +133,96 @@ export function diagnose({
   return (
     "I couldn’t find another matching dish" + where + " within ₹" + cap + "."
   );
+}
+
+// Only propose items returned by live tools. A smaller quantity needs a fresh selection.
+export async function proposeAlternative({
+  call,
+  state,
+  cart,
+  options,
+  targetRating,
+  local,
+  targetCuisine,
+  query,
+  available,
+  count,
+  priority,
+  preferences,
+  explanation,
+}) {
+  const similar_to = query ?? targetCuisine;
+  let eligible = (
+    await call("search_restaurants", {
+      ...options,
+      similar_to,
+      query: undefined,
+      min_rating: targetRating,
+    })
+  ).restaurants
+    .filter((r) => !local || local === r.id)
+    .filter(
+      (r) =>
+        (r.cuisine === "Desserts") ===
+        (targetCuisine === "desserts" ||
+          /jamun|custard|rasmalai|brownie|chikki|ice cream/.test(query ?? "")),
+    );
+  if (
+    !eligible.length &&
+    count > 1 &&
+    available > 0 &&
+    targetCuisine !== "desserts"
+  ) {
+    // Offer a smaller group only as a clearly labelled, read-only proposal.
+    options.max_price = available;
+    eligible = (
+      await call("search_restaurants", {
+        ...options,
+        similar_to,
+        cheapest_first: true,
+        query: undefined,
+        min_rating: targetRating,
+      })
+    ).restaurants.filter(
+      (r) => (!local || local === r.id) && r.cuisine !== "Desserts",
+    );
+  }
+  const alternatives = eligible.map((r) => ({
+    ...r.best_match,
+    cuisine: r.cuisine,
+    venue: r.name,
+  }));
+  const fits = (d) => Math.min(count, Math.floor(available / d.price));
+  const related = (d) => similarity(d, query, targetCuisine);
+  rankSuggestions(alternatives, preferences, priority);
+  alternatives.sort((a, b) => fits(b) - fits(a) || related(b) - related(a));
+  const dish = alternatives[0];
+  if (dish) {
+    const portions = fits(dish);
+    state.choices = {
+      revision: cart.revision,
+      items: [dish],
+      quantity: portions,
+      reason: "This alternative fits your budget and available local menu.",
+    };
+    return {
+      kind: "refuse",
+      text:
+        explanation +
+        (portions < count
+          ? " A smaller alternative would cover only "
+          : " One alternative is ") +
+        portions +
+        " × " +
+        dish.name +
+        " from " +
+        dish.venue +
+        " for ₹" +
+        dish.price * portions +
+        " (" +
+        dish.eta_minutes +
+        " min). Choose option 1 to preview it.",
+      options: [dish.name],
+    };
+  }
 }

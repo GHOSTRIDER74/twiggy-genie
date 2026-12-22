@@ -44,7 +44,14 @@ export function parse(text, prior = {}) {
     .replace(/\b(?:doses|dosas|idlis|burgers|samosas|pizzas|rolls)\b/g, (x) =>
       x.slice(0, -1),
     )
+    .replace(/(?:bahut |zyada |jyaada )?spicy (?:nahi|nahin)/g, "mild")
+    .replace(/\b(?:(?:isn.t|not) (?:too|very)|not that) spicy\b/g, "mild")
     .replace(/kam spicy/g, "less spicy")
+    .replace(
+      /(?:make sure |ensure )?(?:it )?(?:does not|doesn.t|shouldn.t|should not) (?:contain|include|have) /g,
+      "without ",
+    )
+    .replace(/\b(?:no|without|avoid) paneer\b/g, "without dairy")
     .replace(
       /(?:can't|cannot|can’t) (?:have|eat|tolerate)|allergic (?:to|towards)|leave out|hold the|strictly avoid/g,
       "avoid",
@@ -86,7 +93,10 @@ export function parse(text, prior = {}) {
     .match(
       /\b(?:(max(?:imum)?|up to) )?(?:spice|heat)(?: level| tolerance)?\s*(?:of |is |at |: ?)?(under |up to |max )?(-?\d+(?:\.\d+)?)\b(?:\/5)?|\b(\d+)\/5 (?:spice|heat)\b/,
     );
-  const pricing = spice ? s.replace(spice[0], "") : s;
+  const pricing = (spice ? s.replace(spice[0], "") : s).replace(
+    /\d+(?:\.\d+)?\s*(?:mg|g|gms?|grams?|k?cal(?:ories)?|carbs?|protein)\b/g,
+    "",
+  );
   const limit =
     pricing.match(
       /(?:under|below|within|budget(?: of)?|up to|max(?:imum)?|less than|around|upto|at most|<=?)\s*(?:₹|rs\.?|inr)?\s*(\d+)\b(?!\s*(?:min|mins|minutes)\b)/,
@@ -156,12 +166,17 @@ export function parse(text, prior = {}) {
   if (minutes)
     filters.max_eta = Math.min(Number(minutes), prior.max_eta ?? Infinity);
   const level = spice && Number(spice[3] ?? spice[4]);
+  const contradictoryHeat =
+    noHeat.test(s) &&
+    (/\bspicy\b/.test(s.replace(noHeat, "")) || (level ?? 0) > 0);
   const invalidSpice =
     spice && (!Number.isInteger(level) || level < 0 || level > 5);
   const heatRequested =
     noHeat.test(s) ||
     !!spice ||
-    /medium (?:spice|heat)|mild|spicy|low spice|light|halka|hot food/.test(s);
+    /medium (?:spice|heat)|mild|spicy|spiciest|low spice|light|halka|hot food/.test(
+      s,
+    );
   if (noHeat.test(s)) {
     filters.max_spice = 0;
     delete filters.min_spice;
@@ -175,7 +190,7 @@ export function parse(text, prior = {}) {
   } else if (/mild|less spicy|low spice|light|halka/.test(s)) {
     filters.max_spice = 2;
     delete filters.min_spice;
-  } else if (/spicy|hot food/.test(s)) {
+  } else if (/spicy|spiciest|hot food/.test(s)) {
     filters.min_spice = 4;
     delete filters.max_spice;
   }
@@ -214,6 +229,7 @@ export function parse(text, prior = {}) {
     restaurant: rest?.name ?? named,
     unknownAllergy,
     invalidSpice,
+    contradictoryHeat,
     heatRequested,
   };
 }

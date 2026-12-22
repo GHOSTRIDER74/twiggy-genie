@@ -18,6 +18,16 @@ Search by dish, cuisine or restaurant. Filter by restaurant rating, price per di
 
 The dataset guide says 1–5, but the original JSON has 430 dishes at level 0. The app keeps those values intact. All 430 are visible, including 29 at closed restaurants. The [catalogue tests](test/explore.test.js) compare all 3,000 source records with Explore and the commerce menu tool across six unrestricted test profiles.
 
+## Try a nutrition request
+
+With a Bengaluru vegetarian profile and a ₹500 budget, ask “I want something high in protein”. In the [desktop test](docs/protein.png), Genie suggested Chole Bhature, Dal Makhani and Kadai Paneer. It used the dish names as clues and left the cart empty. Try “no dairy please” and then “which has the most protein?” to see how the recommendations change and where the data runs out.
+
+The dataset has no nutrient values or serving weights. Genie can suggest ideas for protein, fibre or lower carbs, but it cannot verify amounts or rank dishes by grams. An exact condition like “at least 30g of protein” pauses ordering in that chat. Choose **Show unverified ideas** to drop the measurement requirement and browse with the other filters intact. A plain “yes” cannot do this.
+
+For a two-person meal, start a new chat with an empty cart. Try “I'm ordering lunch for myself and my friend”, “We have 500 rupees together”, “He likes spicy food but I don't” and “Find both”. Genie checks the combined cost, both diners’ exclusions and the profile spice limit at one restaurant. **Add both** produces a preview. Placing the order still requires confirmation.
+
+See [the conversation tests](test/reasoning.test.js) for more examples, including Hinglish, ambiguous choices, impossible requests and attempts to bypass approval.
+
 ## Run locally
 
 Use Node.js 24 and npm. No external database or AI key is required.
@@ -128,7 +138,7 @@ npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header 
 | track_order        | `{"order_id":"FROM_PLACE"}`                         |
 | cancel_order       | `{"order_id":"FROM_PLACE"}` before preparation      |
 
-Profiles accept an optional `max_spice` integer from 0 to 5. Both MCP spice filters are inclusive. Search also accepts `query`, `cuisine`, `min_rating`, `open_only`, `min_price`, `diet`, `exclude_allergens` and `max_spice`. All dish filters apply to the same dish. Cart edits support `mode: "set"` for absolute quantities, zero for removal, `mode: "clear"` and `replace_dish_id` for atomic swaps. An optional `expected_revision` prevents stale writes.
+Profiles accept an optional `max_spice` integer from 0 to 5. Both MCP spice filters are inclusive. Search also accepts `query`, `cuisine`, `min_rating`, `open_only`, `min_price`, `diet`, `exclude_allergens` and `max_spice`. All dish filters apply to the same dish. Set `include_dishes` to return the matching dishes at each venue. `similar_to` and `cheapest_first` rank eligible dishes within each menu. Use `additional_items` to add a pair atomically. Cart edits support `mode: "set"` for absolute quantities, zero for removal, `mode: "clear"` and `replace_dish_id` for atomic swaps. An optional `expected_revision` prevents stale writes.
 
 Show the preview and ask before calling place_order. The latest preview expires after five minutes. A cart or profile edit invalidates it. Above ₹2,000 the first placement attempt returns `CONFIRM_AGAIN`. Ask again, then retry with the same ID and `confirm_high_value: true`. The first attempt cannot skip this challenge. The profile budget always applies.
 
@@ -157,17 +167,19 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | ----------------------------------------- | ----------------------: |
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
-| Mean MCP calls per task                   |                    3.98 |
-| Mean elapsed time per task                |                24.25 ms |
+| Mean MCP calls per task                   |                    4.00 |
+| Mean elapsed time per task                |                30.73 ms |
 | Model cost per task                       |                      $0 |
 
-The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 3.98 calls per task and 803.60 ms mean elapsed time. The first request took 12.66 seconds. All 17 previews streamed model text. External model spend was $0.
+The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
 
-The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violations, 3.98 calls per task and 1,048.63 ms mean elapsed time. Gemini streamed 16 previews and Groq streamed one after failover. The other 23 cases used application logic. Reported usage cost about $0.00172. One task had incomplete usage, so the total cost is unknown. An earlier run fell back to catalogue-only text on 15 of the 17 previews and had the same task score. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
+The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violations, 4.00 calls per task and 1,058.70 ms mean elapsed time. Gemini streamed 16 previews and Groq streamed one after failover. The other 23 cases used application logic. Reported usage cost about $0.00176. One task had incomplete usage, so the total cost is unknown. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 105 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 125 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
+| `npm run browser:reasoning` | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview |
 | `npm run test:scenarios` | 40 scenario checks with separate positive controls for unavailable items |
 | `npm run test:adversarial` | 17 checks for malicious output, cross-account isolation, budget drift, preference poisoning and persistence |
 | `npm run test:live`    | Eight-turn live model scenario including comparisons, a blocked edit and a description without a dish name |

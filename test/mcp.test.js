@@ -48,6 +48,26 @@ test("Streamable HTTP discovery and checkout via official MCP client", async (t)
     assert.ok(!result.isError, result.content[0].text);
     return result.structuredContent;
   };
+  const full = await read("search_restaurants", {
+    include_dishes: true,
+    similar_to: "fried rice",
+    max_spice: 2,
+    max_price: 300,
+  });
+  assert.ok(full.restaurants.length);
+  for (const r of full.restaurants) {
+    assert.ok(r.matching_dishes.some((d) => d.id === r.best_match.id));
+    assert.ok(
+      r.matching_dishes.every(
+        (d) =>
+          d.restaurant_id === r.id &&
+          d.veg_type === "veg" &&
+          d.spice_level <= 2 &&
+          d.price <= 300 &&
+          !d.allergens.includes("peanut"),
+      ),
+    );
+  }
   const cold = await read("get_menu", {
     restaurant_id: "R001",
     min_spice: 0,

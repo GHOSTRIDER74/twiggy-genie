@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { similarity } from "./goals.js";
 import { z } from "zod";
 const load = (name) =>
   JSON.parse(
@@ -187,12 +188,21 @@ export function search(p, f) {
     .flatMap((r) => {
       const items = matches(r, p, f);
       if (!items.length) return [];
+      // Rank only rows that have passed every hard filter. Keep the default
+      // rating and price order on ties. A ranking hint never widens the search.
+      if (f.similar_to || f.cheapest_first)
+        items.sort(
+          (a, b) =>
+            (f.cheapest_first ? a.price - b.price : 0) ||
+            similarity(b, f.similar_to) - similarity(a, f.similar_to),
+        );
       return [
         {
           ...details(r, p),
           min_price: Math.min(...items.map((d) => d.price)),
           eta_minutes: Math.min(...items.map((d) => d.eta_minutes)),
           best_match: items[0],
+          ...(f.include_dishes ? { matching_dishes: items } : {}),
         },
       ];
     })
