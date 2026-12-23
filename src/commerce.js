@@ -226,19 +226,31 @@ export const tools = {
         409,
       );
       const next = new Map(u.cart.map((i) => [i.dish_id, i.quantity]));
-      if (a.mode === "clear") next.clear();
-      else {
+      if (a.mode === "clear") {
+        ensure(
+          !a.dish_id && !a.replace_dish_id && !a.additional_items?.length,
+          "INPUT",
+          "Clear the cart separately from item edits.",
+        );
+        next.clear();
+      } else {
         ensure(
           a.dish_id && byDish.has(a.dish_id),
           "DISH",
           "Select a valid dish",
         );
-        if (a.replace_dish_id)
+        if (a.replace_dish_id) {
+          ensure(
+            a.quantity > 0,
+            "INPUT",
+            "A swap requires a positive replacement quantity.",
+          );
           ensure(
             next.delete(a.replace_dish_id),
             "MISSING",
             "Item is no longer in the cart",
           );
+        }
         if (!a.quantity)
           ensure(
             next.delete(a.dish_id),

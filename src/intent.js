@@ -27,6 +27,23 @@ const allergyWords = {
   gluten: "gluten|wheat",
   shellfish: "shellfish|prawns?|shrimp|crab",
 };
+const allergyTerm = new RegExp(
+  "\\b(?:" + Object.values(allergyWords).join("|") + "|nuts?)\\b",
+  "g",
+);
+const series =
+  allergyTerm.source +
+  "(?:(?:\\s*[,/&+]\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+)" +
+  allergyTerm.source +
+  ")*";
+const allergyGroup = new RegExp(
+  "\\b(?:no|without|avoid|exclude|skip|free of)\\s+(?:(?:any|all|the)\\s+)?" +
+    series +
+    "|" +
+    series +
+    "(?:[ -]free| allerg(?:y|ies)| se allergy| ke bina)",
+  "g",
+);
 export function parse(text, prior = {}) {
   const s = text
     .normalize("NFKC")
@@ -34,7 +51,6 @@ export function parse(text, prior = {}) {
     .toLowerCase()
     .replace(/(\d),(\d{3})/g, "$1$2")
     .replace(/\bbiryanis\b/g, "biryani")
-    .replace(/\b(meetha|sweet dish|sweets?)\b/g, "dessert")
     .replace(/teekha|tikha|teekhi/g, "spicy")
     .replace(/\b(?:doodh|dudh)\b/g, "milk")
     .replace(/\b(?:anda|ande)\b/g, "egg")
@@ -57,7 +73,7 @@ export function parse(text, prior = {}) {
       "avoid",
     )
     .replace(
-      /(?:do not|don't|don’t) (?:include|add|use) (?:any )?/g,
+      /(?:do not|don't|don’t|never) (?:want (?:you )?to )?(?:include|add|use) (?:any )?/g,
       "without ",
     )
     .replace(
@@ -117,6 +133,17 @@ export function parse(text, prior = {}) {
     s.match(
       /^(?:(?:order|add|send|get|me|please|i want|bring|us)\s+)*(\d+)\s+(?!min|rs|rupee|ke\b|under)/,
     )?.[1];
+  // Never read the trailing digits of a signed or fractional portion as an order.
+  const portionText = s
+    .replace(/\d+\/5\s+(?:spice|heat|stars?)\b|\d+\.\d+\s+stars?\b/g, "")
+    .replace(
+      /(?:rating|rated?|spice|heat)\s+(?:above |at least |level )?\d+[./]\d+/g,
+      "",
+    );
+  const invalidQuantity =
+    /(?:^|[\s,])(?:[-−]\s*\d+|\d+[./]\d+)(?:\s*(?:portions?|servings?|plates?|people|x)\b|(?=\s+[a-z]|$))/.test(
+      portionText,
+    );
   const quantity = Number(
     qty ?? (/\bdo (?:plate|paneer|dosa|biryani)/.test(s) ? 2 : 1),
   );
@@ -138,13 +165,33 @@ export function parse(text, prior = {}) {
     excluded.add("tree_nut");
     excluded.add("peanut");
   }
-  for (const group of s.matchAll(
-    /(?:no|without|allergic to|avoid) ([a-z_ -]+(?:(?:, | and | or )[a-z_ -]+)*)/g,
+  // Keep the conservative list check for qualified ingredients such as
+  // "no peanut oil, milk or eggs", where a qualifier breaks a plain list.
+  for (const clause of s.matchAll(
+    /\b(?:no|without|avoid|exclude|skip|free of) ([a-z_, &/+-]+)/g,
   )) {
-    for (const piece of group[1].split(/, | and | or /))
+    for (const part of clause[1].split(/[,/&+]|\b(?:and|or)\b/)) {
+      const start = part
+        .trim()
+        .replace(/^(?:and |or )?(?:any |all |the )?/, "");
       for (const [key, pattern] of Object.entries(allergyWords))
-        if (new RegExp("^(?:" + pattern + ")\\b").test(piece.trim()))
+        if (new RegExp("^(?:" + pattern + ")\\b").test(start))
           excluded.add(key);
+    }
+  }
+  // Only expand coordinated allergen names next to an exclusion or allergy marker.
+  // This also handles "soy,egg & milk", Oxford commas and "milk and egg allergy".
+  for (const match of s.matchAll(allergyGroup)) {
+    for (const word of match[0].matchAll(allergyTerm)) {
+      if (/^nuts?$/.test(word[0])) {
+        excluded.add("peanut");
+        excluded.add("tree_nut");
+      } else {
+        for (const [key, pattern] of Object.entries(allergyWords))
+          if (new RegExp("^(?:" + pattern + ")$").test(word[0]))
+            excluded.add(key);
+      }
+    }
   }
   if (/\b(?:eggless|no eggs?)\b/.test(s)) excluded.add("egg");
   const requested = /\bjain\b/.test(s)
@@ -201,7 +248,10 @@ export function parse(text, prior = {}) {
     .at(-1);
   const foodText = /swap|replace|change/.test(s) ? target : s;
   const rest = restaurants.find((r) => foodText.includes(r.name.toLowerCase()));
-  const food = rest ? foodText.replace(rest.name.toLowerCase(), "") : foodText;
+  // Resolve venue names before treating "sweet" or "sweets" as dessert.
+  const food = (
+    rest ? foodText.replace(rest.name.toLowerCase(), "") : foodText
+  ).replace(/\b(meetha|sweet dish|sweets?)\b/g, "dessert");
 
   const named = s.match(/\bfrom\s+([a-z][a-z ']*\d+)\b/)?.[1];
   const cuisine =
@@ -223,6 +273,7 @@ export function parse(text, prior = {}) {
     filters,
     quantity,
     explicitQuantity: qty != null,
+    invalidQuantity,
     query,
     cuisine,
     rating: rating ? Number(rating) : undefined,

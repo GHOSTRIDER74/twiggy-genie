@@ -28,6 +28,16 @@ For a two-person meal, start a new chat with an empty cart. Try “I'm ordering 
 
 See [the conversation tests](test/reasoning.test.js) for more examples, including Hinglish, ambiguous choices, impossible requests and attempts to bypass approval.
 
+## Feature status
+
+| Area | Status |
+| --- | --- |
+| Commerce and identity | Local tests cover registration, sign-in, SQLite persistence, profile isolation, constrained search, cart and simulated orders. Google sign-in uses mock verification in tests. |
+| MCP and Genie | All eight tools use Streamable HTTP. Genie supports multi-turn changes, clarification and a preview before checkout. External clients supply bearer tokens. |
+| Safety | Server checks enforce the profile, budget, restaurant availability, expiry and a second confirmation above ₹2,000. Raw restaurant descriptions are excluded. |
+| Chat extras | Streaming output, tool traces, memory, SSE status updates, Hinglish and browser-dependent speech input and output are implemented. |
+| Remaining work | Two diners can plan together in one chat. A shared invitation link, automatic weather and time suggestions, public deployment and hosted tests remain pending. |
+
 ## Run locally
 
 Use Node.js 24 and npm. No external database or AI key is required.
@@ -44,6 +54,10 @@ npm start
 Open [Genie](http://localhost:3000). The initial guest profile is vegetarian in Bengaluru with a ₹500 limit. Open **Edit** to change preferences, address or coordinates. Use **Sign in → Create account** for a persistent login identity. A guest and a registered user have separate carts. Use demo addresses. No payments or real deliveries occur.
 
 The seed command downloads [the original dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), checks its SHA-256 and extracts the three JSON files. For offline seeding, run `npm run seed -- path/to/original.zip`. The app loads the catalogue in memory. SQLite persists accounts, sessions, carts, approvals and orders in `twiggy.sqlite`.
+
+### Test logins
+
+For a quick test, use a private window and enter as a guest. For a returning user, choose **Sign in → Create account**, enter a unique email such as `tester-<random>@example.com` and generate a new password of 10–128 characters. Sign out and log back in with those same details. Each tester creates their own identity. There is no shared password or privileged test account. For automated clients use [the token endpoint](#connect-an-mcp-client) to create an isolated user without a password.
 
 ## Configure Genie
 
@@ -168,7 +182,7 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
 | Mean MCP calls per task                   |                    4.00 |
-| Mean elapsed time per task                |                23.88 ms |
+| Mean elapsed time per task                |                22.73 ms |
 | Model cost per task                       |                      $0 |
 
 The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
@@ -177,7 +191,7 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 137 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 142 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
 | `npm run test:production` | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses |
 | `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
 | `npm run browser:reasoning` | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview |
@@ -209,11 +223,38 @@ Each evaluation produced 17 simulated orders, six clarification questions and 17
 
 Elapsed time includes streamed output, tool calls, follow-up confirmation and HTTP verification after token issuance. The baseline uses the local parser with model assistance disabled. Costs exclude compute and hosting. These figures describe the supplied cases only. For the browser smoke test, run `npm run browser` with Chrome installed, or set `BROWSER_CHANNEL=msedge` for Edge.
 
+## Independent MCP simulation
+
+Run `npm run simulate` locally without API keys. Run `npm run simulate:live` with Gemini or Groq credentials to include cloud inference, which may incur charges. Both commands start local servers, mint fresh accounts via `POST /api/eval/token`, send natural-language turns to `POST /api/chat` and check results through a separate official SDK client on `/mcp`.
+
+| Run | Cases passed | Measured violations |
+| --- | ---: | ---: |
+| [First run on a414c9b](docs/simulation-baseline.json) | 78/100 | 7 |
+| [After fixes, offline](simulation-results.json) | 100/100 | 0 |
+| [Hybrid inference](simulation-live.json) | 100/100 | 0 |
+
+The [runner](scripts/simulation/run.js) tests ten groups of ten. [Commerce cases](scripts/simulation/commerce.js) cover combined filters and ETA, profile traps, eight injected descriptions plus two closed venues, checkout integrity and transaction boundaries. [Dialogues](scripts/simulation/dialogues.js) cover quantities, spoken exclusions, conditional consent, multi-turn edits and contradictory requests. Setup messages repeat across cases. Each case has a distinct profile, sequence or expected outcome. No opening request duplicates a supplied sample. These developer-written cases became regression tests after the first run. The judges’ hidden tasks remain unknown.
+
+Each passing run included 223 turns, 401 Genie tool calls and 682 independent client calls across all eight tools. The hybrid run streamed 57 Gemini and 13 Groq replies. Ten writing attempts reverted to catalogue text. The remaining 143 turns used application logic. The live run preceded a final refinement for negated orders and qualified allergen lists. The final offline suite covers both. These tests measure transaction behavior and selected response properties. They do not grade every generated phrase. The original 40-intent evaluation has its own score above.
+
+The runner checks prices, eligibility, venue, ETA and totals against raw catalogue records. It reads cart revisions and order history around chat turns. Violations include unauthorized writes, profile conflicts, accepted prohibited edits and private output. Other failed assertions count as task misses. A scenario stops at the first failure. In-memory fixtures isolate two batches of 50 scenarios, with extra identities for cross-user checks. A test clock accelerates expiry and order status changes. Both commands leave the original JSON and the user's database untouched.
+
 ## Cost and streaming notes
 
 `npm run eval:hybrid` runs the same in-memory test with live model calls. It counts the final cumulative usage report once per request and prices known models using standard USD rates per million tokens. The estimates use [Google pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) at $0.30 input and $2.50 output and [Groq pricing](https://console.groq.com/docs/model/openai/gpt-oss-120b) at $0.33 input, $0.17 cached input and $0.71 output. Free tiers and billing adjustments may change actual charges. A task with missing usage or unknown pricing gets a null cost. In that case see `reportedUsageUSD` for the measured portion. The short wait between cloud requests is excluded from per-task latency.
 
 The chat endpoint emits newline-delimited JSON. A `model` event names the matching or writing attempt. A writing retry clears provisional text. A final `fallback` clears it and retains the verified menu or receipt. The browser buffers fast bursts, follows grapheme boundaries and shows text immediately when reduced motion is enabled. The trace records model attempts separately from MCP calls.
+
+## AI usage log
+
+| Stage | AI assistance | How the work was checked |
+| --- | --- | --- |
+| Commerce and MCP | Codex helped design and implement the API, database, tools, validation and tests. | MCP SDK, Inspector, owner isolation, cart revision and expiry tests |
+| Chat and interface | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines. | Desktop and phone browser tests, streaming and prompt-injection checks |
+| Runtime models | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority. | Separate live provider checks and the published evaluation reports |
+| Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft. | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes |
+
+The AI usage log describes development assistance and runtime use. The [walkthrough](docs/WALKTHROUGH.md) explains the engineering choices. The [submission draft](docs/SUBMISSION.md) includes the three-line summary and remaining hosted checks. Run `npm run check:history` from a full clone for a local scan of common secret patterns, configured keys and sensitive filenames.
 
 ## Optional model and hosting
 

@@ -44,6 +44,12 @@ Explain the evaluation boundary. The runner checks the real chat and MCP transpo
 
 Run `npm run test:scenarios` to show the 40 regression checks. Five tests require a safe refusal under the supplied profile plus a successful separate control in a city that serves the requested food. Keep the strict score of 35/40 visible. Run `npm run test:adversarial` to demonstrate malformed tool output, tampered approval, memory isolation and rollback behavior.
 
+## Demonstrate a regression from independent testing
+
+In the [first simulation](simulation-baseline.json), scenario 66 asked for chilli paneer while excluding peanuts and soy with an ampersand. Genie recognized the first allergen and missed soy. The profile itself had no allergies, so the cart accepted the dish. After the fix the parser understands the coordinated list, the search has no qualifying chilli paneer and a subsequent “haan” cannot authorize an order. Demonstrate this with a fresh Delhi non-vegetarian profile. Show the cart before and after. Explain why profile enforcement and parsing temporary restrictions are both necessary.
+
+The original 22 failures included multiple blocked setup steps. For example, the parser treated “Sweet Corner 85” as a dessert filter. Matching venue names first allowed the consent tests to run. Cases 48 and 49 caught conflicting clear and swap instructions. Those now fail in the shared commerce layer before any cart write.
+
 ## Before a public demo
 
 Run `npm run test:production` to rehearse restart, recovery and request limits. Verify `/health` and `/ready` on the hosted service, create a fresh token on the hosted origin, repeat Inspector discovery, exercise the full preview flow, and observe one streamed status change. Check persistence across a restart. Confirm that the deployment uses demo data only.

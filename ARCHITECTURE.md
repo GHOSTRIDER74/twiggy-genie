@@ -22,6 +22,53 @@ flowchart LR
   E -->|SSE| B
 ```
 
+## Data model
+
+```mermaid
+erDiagram
+  USERS ||--o{ SESSIONS : authenticates
+  USERS ||--o| PREVIEWS : reviews
+  USERS ||--o{ ORDERS : places
+  USERS ||--o{ CONVERSATIONS : owns
+  USERS ||--o| PREFERENCES : saves
+  USERS ||--o| GOOGLE_IDENTITIES : links
+  USERS ||--o| GOOGLE_CHALLENGES : starts
+  RESTAURANTS ||--|{ DISHES : lists
+  USERS {
+    text id PK
+    text email UK
+    text profile
+    text cart
+    integer revision
+  }
+  PREVIEWS {
+    text uid PK
+    text token UK
+    integer revision
+    integer expires
+    integer high
+  }
+  ORDERS {
+    text id PK
+    text uid FK
+    text snapshot
+    integer placed
+    integer cancelled
+  }
+```
+
+Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference dish IDs. At checkout, the service recalculates totals from the catalogue and records an order snapshot. SQLite stores profile and cart JSON on each user row. The revision binds checkout to a specific cart and profile. Conversations use the owner and conversation name as a composite key. Session rows store the token digest.
+
+## Trade-offs
+
+| Decision | Benefit | Cost or limitation |
+| --- | --- | --- |
+| Single SQLite instance with a durable volume | One transaction can validate a preview, place an order and clear the cart | The service needs a persistent filesystem. Scaling to multiple replicas would require shared coordination and rate limits. |
+| Shared Streamable HTTP MCP endpoint | An external client can independently inspect the same cart Genie just changed | Loopback HTTP adds calls. A third-party client must obtain human consent before using a preview. |
+| Rules for mutations and optional models for matching and prose | Checkout still works during an inference outage | Unfamiliar phrasing can require clarification. Model output is limited to allowed fields and commentary. |
+| Raw catalogue as the source of truth | Reproducible checks across all six cities | Missing listings stay unavailable. Nutrition quantities and cross-contact cannot be verified. |
+| Elapsed-time simulator with SSE | Restarts preserve order progress without a background queue | Status changes arrive on the next polling interval and there is no real dispatch. |
+
 ## Where to read the code
 
 | Module                                                  | Responsibility                                                    |

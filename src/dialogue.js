@@ -57,6 +57,12 @@ export function boundary(s, profile) {
       "Closed restaurants can’t take orders. Your cart is unchanged.",
       { browse: "Show local options" },
     );
+  if (
+    /\b(?:do not|don.t|never) (?:want (?:you )?to )?(?:add|order|place|buy|checkout|send)\b/.test(
+      s,
+    )
+  )
+    return reply("paused", "I’ve paused checkout. Your cart is unchanged.");
   const remote = cities.find(
     (city) => city !== profile.city && s.includes(city.toLowerCase()),
   );

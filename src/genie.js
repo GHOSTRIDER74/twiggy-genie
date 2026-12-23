@@ -135,6 +135,10 @@ export async function respond(text, ctx) {
         { order },
       );
     } catch (e) {
+      if (e.code === "PREVIEW")
+        return refuse(
+          "That preview expired or changed. Review the cart again before confirming.",
+        );
       if (e.code !== "CONFIRM_AGAIN") throw e;
       state.preview = { ...previous, second: true };
       return review(previous, true);
@@ -222,7 +226,15 @@ export async function respond(text, ctx) {
     .normalize("NFKC")
     .replace(/[\u200B-\u200D\uFEFF]/g, "");
   const stop = boundary(normalized, profile);
-  if (stop) return stop;
+  if (stop) {
+    // A negated order may also be a new restriction, e.g. "don't add nuts".
+    // Keep exclusions even when declining the edit. Discard any prior approval.
+    if (stop.kind === "paused") {
+      const { exclude_allergens } = parse(normalized, state.filters).filters;
+      state.filters = { ...state.filters, exclude_allergens };
+    }
+    return stop;
+  }
   if (/^(?:add|preview|take|choose) (?:both|the pair)(?: please)?$/.test(raw)) {
     if (!pair || pair.revision !== cart.revision)
       return ask("I need a current pair of dishes. Should I find two options?");
@@ -309,6 +321,7 @@ export async function respond(text, ctx) {
     filters,
     quantity,
     explicitQuantity,
+    invalidQuantity,
     query: literalQuery,
     cuisine,
     rating,
@@ -366,7 +379,7 @@ export async function respond(text, ctx) {
     return refuse(
       "A Jain order must be vegetarian and marked Jain-friendly. That request conflicts with the diet. Your cart is unchanged.",
     );
-  if (quantity < 1 || quantity > 99)
+  if (invalidQuantity || quantity < 1 || quantity > 99)
     return ask("How many portions would you like, from 1 to 99?");
   if ((filters.min_spice ?? 0) > (profile.max_spice ?? 5)) {
     // A contradictory heat request should not leave every menu disabled.
@@ -494,12 +507,17 @@ export async function respond(text, ctx) {
     }
   }
   const exploring =
-    /^(?:how spicy|how hot|what allergens|is that|is this|tell me|can you tell|would you|do you have|is there|what about|how about|what is|what's|are there|can you show|can you find|could you suggest|which|does |is (?:it|the) )/.test(
+    /^(?:could you tell|how spicy|how hot|what allergens|is that|is this|tell me|can you tell|would you|do you have|is there|what about|how about|what is|what's|are there|can you show|can you find|could you suggest|which|does |is (?:it|the) )/.test(
       s,
     ) ||
     /(?:do not|don't|don’t) (?:order|buy|add)|just looking|only browsing|how much|can you tell|what if|compare/.test(
       s,
     );
+  if (
+    /\bor\b/.test(s) &&
+    s.split(/\s+or\s+/).filter((part) => parse(part).query).length > 1
+  )
+    return ask("Which of those dishes should I look up first?");
   const group = s
     .split(/\s+(?:and|plus|aur|\+)\s+/)
     .filter((part) => !/^(?:no |avoid |without |exclude |skip )/.test(part))
