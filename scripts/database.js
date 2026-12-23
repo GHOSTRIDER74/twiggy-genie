@@ -64,8 +64,17 @@ async function main() {
       if (action === "restore") {
         // An older snapshot may contain revoked sessions or already-spent approvals.
         copy.exec(
-          "BEGIN IMMEDIATE; DELETE FROM sessions; DELETE FROM previews; DELETE FROM google_challenges; DELETE FROM conversations; COMMIT;",
+          "PRAGMA foreign_keys=ON; BEGIN IMMEDIATE; DELETE FROM sessions; DELETE FROM previews; DELETE FROM google_challenges; DELETE FROM conversations;",
         );
+        if (
+          copy
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='group_rooms'",
+            )
+            .get()
+        )
+          copy.exec("DELETE FROM group_rooms");
+        copy.exec("COMMIT");
       }
     } finally {
       copy.close();

@@ -1,3 +1,4 @@
+import { groupUI } from "./groups.js";
 import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,16 @@ let signed = false,
   orders = [],
   stream,
   noticeTimer;
+const groups = groupUI({
+  api,
+  icons,
+  icon,
+  money,
+  h: escapeHTML,
+  profile: () => profile,
+  diets,
+  preferences,
+});
 const guest = {
   city: "Bengaluru",
   diet: "veg",
@@ -65,6 +76,7 @@ async function api(path, body, method = body ? "POST" : "GET", signal) {
         ? message + " Reference " + data.requestId
         : message,
     );
+    problem.code = data?.code;
     problem.retryAfter = Number(r.headers.get("Retry-After")) || 0;
     throw problem;
   }
@@ -161,7 +173,15 @@ function orderHTML(o) {
     " · " +
     money(o.total) +
     "</strong><p>" +
-    o.items.map((d) => d.quantity + " × " + escapeHTML(d.name)).join(", ") +
+    o.items
+      .map(
+        (d) =>
+          (d.diner ? escapeHTML(d.diner) + " · " : "") +
+          d.quantity +
+          " × " +
+          escapeHTML(d.name),
+      )
+      .join(", ") +
     "</p>" +
     label(o.status.toLowerCase()) +
     " · " +
@@ -173,7 +193,7 @@ function showOrders(list) {
   const o = list[0],
     prev = orders[0];
   orders = list;
-  const recent = orders.some((o) => o.status !== "CANCELLED");
+  const recent = orders.some((o) => !o.group_id && o.status !== "CANCELLED");
   $("usual").dataset.prompt = recent ? "My usual" : "Surprise me";
   $("usual").innerHTML =
     icon(recent ? "history" : "sparkles") +
@@ -219,6 +239,7 @@ async function listen() {
           showCart(e.cart);
           if (changed && !$("explore").hidden) explore.load();
           showOrders(e.orders);
+          groups.update(e.group);
         },
       );
     } catch (e) {
@@ -654,7 +675,10 @@ async function googleButton(node) {
 function auth(signup = false) {
   modal(
     signup ? "Create an account" : "Sign in",
-    '<p>Accounts keep demo orders separate. Your guest cart stays with the guest session.</p><form><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input type="password" name="password" minlength="10" maxlength="128" required placeholder="10 or more characters" autocomplete="' +
+    ($("groupButton").classList.contains("joined")
+      ? "<p>Signing in ends your guest session. You will lose access to this group. Leave or end the group first to clear your items.</p>"
+      : "<p>Accounts keep demo orders separate. Your guest cart stays with the guest session.</p>") +
+      '<form><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input type="password" name="password" minlength="10" maxlength="128" required placeholder="10 or more characters" autocomplete="' +
       (signup ? "new" : "current") +
       '-password"></label>' +
       (signup ? fields() : "") +
@@ -731,6 +755,7 @@ try {
   profile = await api("profile");
   showProfile();
   showCart(await api("cart"));
+  groups.init();
   sessionStorage.conversation = conversation;
   const { turns } = await api(
     "chat/history?conversation=" + encodeURIComponent(conversation),

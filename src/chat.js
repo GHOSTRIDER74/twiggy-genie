@@ -1,3 +1,4 @@
+import { groupMarker } from "./groups.js";
 import { z } from "zod";
 import { failure, report } from "./errors.js";
 
@@ -191,6 +192,7 @@ export function mount(app, db, recommend) {
         const orders = db.history(req.uid).slice(0, 5);
         const message = JSON.stringify({
           orders,
+          group: groupMarker(db, req.uid),
           cart: invoke(db, req.uid, "view_cart", {}),
         });
         res.write(
@@ -203,7 +205,11 @@ export function mount(app, db, recommend) {
       }
     }
     const interval = setInterval(tick, 2500);
-    res.once("close", () => clearInterval(interval));
+    db.groupEvents.on(req.uid, tick);
+    res.once("close", () => {
+      clearInterval(interval);
+      db.groupEvents.off(req.uid, tick);
+    });
     tick();
   });
 }

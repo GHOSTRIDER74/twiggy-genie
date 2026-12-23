@@ -1,0 +1,133 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { harness } from "./harness.js";
+const server = await harness();
+const errors = [];
+let browser;
+try {
+  mkdirSync(".tmp", { recursive: true });
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL ?? "chrome",
+    headless: true,
+  });
+  const page = async (width) => {
+    const p = await browser.newPage({
+      viewport: { width, height: width > 800 ? 900 : 844 },
+    });
+    p.setDefaultTimeout(6500);
+    p.on("pageerror", (e) => errors.push(e.message));
+    return p;
+  };
+  const host = await page(1366),
+    friend = await page(390);
+  const press = async (p, action) => p.click('[data-g="' + action + '"]');
+  const shot = async (p, name) => {
+    await p.evaluate(() => document.fonts.ready);
+    assert.ok(
+      await p.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector("#groupDialog").scrollWidth <=
+            document.querySelector("#groupDialog").clientWidth + 1,
+      ),
+    );
+    await p.screenshot({
+      path: ".tmp/group-" + name + ".png",
+      animations: "disabled",
+    });
+  };
+  const fill = async (p, name) => {
+    await p.fill("#groupName", name);
+    await p.click("#groupSetup button[type=submit]");
+    await p.waitForSelector("#gListings");
+  };
+  const edit = async (p, dish, n) =>
+    p
+      .locator('#gListings [data-id="' + dish + '"][data-q="' + n + '"]')
+      .click();
+  const total = async (p, sum) =>
+    p.waitForFunction(
+      (sum) => document.querySelector(".g-total strong")?.textContent === sum,
+      sum,
+    );
+  await host.goto(server.base);
+  await host.click("#side [data-profile]");
+  await host.fill('[name="budget"]', "3000");
+  await host.fill('[name="address"]', "Private host address");
+  await host.click("#dialog button[type=submit]");
+  await host.waitForSelector("#dialog", { state: "hidden" });
+  await host.click("#groupButton");
+  await host.selectOption("#groupVenue", "R085");
+  await fill(host, "Akarsh");
+  const invite = await host.inputValue("#inviteLink");
+  assert.ok(invite.startsWith(server.base + "/#join="));
+  await friend.goto(invite);
+  await friend.waitForSelector("#groupName");
+  assert.equal(new URL(friend.url()).hash, "");
+  await press(friend, "profile");
+  await friend.check("#dialog input[value=peanut]");
+  await friend.selectOption("#dialog select[name=diet]", "jain");
+  await friend.click("#dialog button[type=submit]");
+  await fill(friend, "Ria");
+  await host.waitForSelector(".g-member:nth-child(2)");
+  assert.equal(await host.locator('[data-id="D2103"]').count(), 0);
+  assert.equal(await friend.locator('[data-id="D2101"]').count(), 0);
+  await edit(host, "D2101", 1);
+  await total(friend, "₹272");
+  await edit(friend, "D2102", 1);
+  await total(host, "₹681");
+  assert.equal(await friend.locator("[data-g=review]").count(), 0);
+  assert.ok(
+    !(await friend.textContent("#groupDialog")).includes(
+      "Private host address",
+    ),
+  );
+  await shot(friend, "mobile");
+  await shot(host, "desktop");
+  await press(host, "review");
+  await host.waitForSelector("[data-g=place]");
+  await edit(friend, "D2102", 0);
+  await total(host, "₹272");
+  await host.waitForSelector("[data-g=place]", { state: "detached" });
+  assert.match(await host.innerText("#groupMessage"), /changed/);
+  await edit(friend, "D2102", 1);
+  await total(host, "₹681");
+  await host.reload();
+  await host.waitForSelector("#groupButton.joined");
+  await host.click("#account");
+  await host.waitForSelector('#dialog:has-text("lose access to this group")');
+  await host.keyboard.press("Escape");
+  await host.click("#groupButton");
+  await total(host, "₹681");
+  await shot(host, "resumed");
+  for (let n = 2; n <= 6; n++) {
+    await edit(host, "D2101", n);
+    await total(host, "₹" + (n * 272 + 409).toLocaleString("en-IN"));
+  }
+  await total(friend, "₹2,041");
+  await press(host, "review");
+  await press(host, "place");
+  await host.waitForSelector('button:has-text("Confirm again")');
+  assert.equal(await friend.locator("[data-g=place]").count(), 0);
+  await press(host, "place");
+  await friend.waitForSelector('#gMenu:has-text("Order submitted")');
+  await host.waitForSelector('#gMenu:has-text("Order submitted")');
+  assert.equal(await host.textContent("#count"), "0");
+  await press(friend, "leave");
+  await friend.goto(invite);
+  await friend.waitForSelector('#groupMessage:has-text("no longer active")');
+  await host.click("#closeGroup");
+  await host.waitForSelector("#tracking .track");
+  await host.click("#history");
+  await host.waitForSelector("#content .line");
+  assert.match(await host.innerText("#content"), /Ria/);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Isolated desktop host and mobile guest passed including live edits, stale review, reload, high-value approval and invite expiry.",
+  );
+} finally {
+  if (errors.length) console.error(errors);
+  await browser?.close();
+  server.close();
+}

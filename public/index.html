@@ -10,6 +10,7 @@
     <link rel="icon" href="/genie.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/explore.css" />
+    <link rel="stylesheet" href="/groups.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -22,6 +23,14 @@
         ><i data-icon="chevron-down"></i>
       </button>
       <div class="spacer"></div>
+      <button
+        id="groupButton"
+        aria-label="Group order"
+        title="Group order"
+        disabled
+      >
+        <i data-icon="users-round"></i><span>Group order</span>
+      </button>
       <button id="history"><i data-icon="receipt-text"></i>Orders</button>
       <button id="openCart" class="mobile">
         <i data-icon="shopping-bag"></i><span id="mobileCount">0</span>
@@ -160,6 +169,18 @@
       </div>
       <div id="content"></div>
       <p id="error" role="alert"></p>
+    </dialog>
+    <dialog id="groupDialog" aria-labelledby="groupHeading">
+      <div class="row group-head">
+        <i data-icon="users-round"></i>
+        <h2 id="groupHeading">Group order</h2>
+        <span class="spacer"></span
+        ><button id="closeGroup" aria-label="Close group order">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="groupMessage" role="status" hidden></div>
+      <div id="groupBody"></div>
     </dialog>
     <div id="notice" role="status" hidden></div>
   </body>

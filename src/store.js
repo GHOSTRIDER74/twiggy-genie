@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -41,6 +42,17 @@ export function store(
  expires INTEGER NOT NULL, PRIMARY KEY(uid,name));
  CREATE INDEX IF NOT EXISTS chat_expiry ON conversations(expires);
  CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+ CREATE TABLE IF NOT EXISTS group_rooms(
+ id TEXT PRIMARY KEY, host TEXT NOT NULL REFERENCES users(id), restaurant TEXT NOT NULL,
+ invite_hash TEXT UNIQUE, expires INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
+ order_id TEXT UNIQUE REFERENCES orders(id));
+ CREATE INDEX IF NOT EXISTS group_expiry ON group_rooms(expires);
+ CREATE TABLE IF NOT EXISTS group_members(
+ uid TEXT PRIMARY KEY REFERENCES users(id), room TEXT NOT NULL REFERENCES group_rooms(id) ON DELETE CASCADE,
+ seat INTEGER NOT NULL,label TEXT NOT NULL,cart TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(cart)),
+ UNIQUE(room,seat));
+ CREATE TABLE IF NOT EXISTS group_approvals(
+ token TEXT PRIMARY KEY REFERENCES previews(token) ON DELETE CASCADE, room TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS preview_expiry ON previews(expires);
  CREATE INDEX IF NOT EXISTS challenge_expiry ON google_challenges(expires);
  COMMIT;`);
@@ -144,6 +156,8 @@ export function store(
       }));
   }
   return {
+    groupEvents: new EventEmitter().setMaxListeners(0),
+    all: (q, ...args) => db.prepare(q).all(...args),
     get,
     run,
     tx,
@@ -198,7 +212,7 @@ export function store(
         null,
         get("SELECT after_order FROM preferences WHERE uid=?", uid)
           ?.after_order ?? -1,
-      );
+      ).filter((o) => !o.group_id);
     },
     conversation(uid, name) {
       const row = get(
@@ -237,6 +251,7 @@ export function store(
     prune() {
       tx(() => {
         for (const table of [
+          "group_rooms",
           "sessions",
           "previews",
           "google_challenges",

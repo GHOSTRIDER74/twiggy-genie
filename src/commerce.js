@@ -13,6 +13,18 @@ import {
   cities,
 } from "./catalog.js";
 import { id } from "./store.js";
+import {
+  roomFor,
+  groupInput,
+  myLines,
+  saveLines,
+  finishGroup,
+} from "./groups.js";
+const groupKey = z
+  .string()
+  .regex(/^[a-zA-Z0-9_-]{32}$/)
+  .optional()
+  .describe("Optional shared cart ID. Omit for the personal cart.");
 const price = z.number().int().nonnegative();
 
 const filters = {
@@ -54,7 +66,14 @@ const restaurant = z.object({
   travel_minutes: price,
 });
 const cart = z.object({
-  items: z.array(item.extend({ quantity: price })),
+  group_id: groupKey,
+  items: z.array(
+    item.extend({
+      quantity: price,
+      seat: price.optional(),
+      diner: z.string().optional(),
+    }),
+  ),
   restaurant: restaurant.nullable(),
   total: price,
   budget: price,
@@ -95,7 +114,7 @@ function summarize(u) {
   let restaurant = null,
     total = 0,
     eta_minutes = 0;
-  const items = u.cart.map(({ dish_id, quantity }) => {
+  const items = u.cart.map(({ dish_id, quantity, seat, diner }) => {
     const d = byDish.get(dish_id);
     ensure(d, "DISH", "Unknown dish", 404);
     const r = local(byRestaurant.get(d.restaurant_id), p);
@@ -119,7 +138,12 @@ function summarize(u) {
     const eta = d.prep_minutes + restaurant.travel_minutes;
     eta_minutes = Math.max(eta_minutes, eta);
     total += d.price * quantity;
-    return { ...d, quantity, eta_minutes: eta };
+    return {
+      ...d,
+      quantity,
+      eta_minutes: eta,
+      ...(seat ? { seat, diner } : {}),
+    };
   });
   ensure(
     total <= p.budget,
@@ -135,6 +159,7 @@ function summarize(u) {
     restaurant,
     total,
     eta_minutes,
+    ...(u.group_id ? { group_id: u.group_id } : {}),
     budget: p.budget,
     revision: u.revision,
   };
@@ -197,8 +222,9 @@ export const tools = {
     },
   ),
   add_to_cart: spec(
-    "Add portions (default 1). mode set sets absolute quantity, 0 removes. replace_dish_id swaps atomically. mode clear empties cart. Optional expected_revision rejects stale edits.",
+    "Add portions (default 1). mode set sets absolute quantity, 0 removes. replace_dish_id swaps atomically. mode clear empties cart. For a group, pass group_id and expected_revision. Only your own lines can change.",
     {
+      group_id: groupKey,
       dish_id: key.optional(),
       quantity: z.number().int().min(0).max(99).default(1),
       mode: z.enum(["add", "set", "clear"]).default("add"),
@@ -219,13 +245,19 @@ export const tools = {
     },
     cart,
     (db, u, a) => {
+      const group = a.group_id ? roomFor(db, u.uid, a.group_id) : null;
+      const rowsBefore = group
+        ? myLines(db, group, u.uid, a.expected_revision)
+        : u.cart;
       ensure(
-        a.expected_revision == null || u.revision === a.expected_revision,
+        group ||
+          a.expected_revision == null ||
+          u.revision === a.expected_revision,
         "STALE",
         "Cart changed. Check your cart again.",
         409,
       );
-      const next = new Map(u.cart.map((i) => [i.dish_id, i.quantity]));
+      const next = new Map(rowsBefore.map((i) => [i.dish_id, i.quantity]));
       if (a.mode === "clear") {
         ensure(
           !a.dish_id && !a.replace_dish_id && !a.additional_items?.length,
@@ -280,20 +312,24 @@ export const tools = {
         dish_id,
         quantity,
       }));
+      if (group) return summarize(saveLines(db, group, u.uid, rows));
       const result = summarize({ ...u, cart: rows, revision: u.revision + 1 });
       db.save(u, rows);
       return result;
     },
   ),
   view_cart: spec(
-    "Read the authenticated user’s cart and revision.",
-    {},
+    "Read the personal cart or a joined group cart and revision.",
+    { group_id: groupKey },
     cart,
-    (_, u) => summarize(u),
+    (db, u, a) =>
+      summarize(
+        a.group_id ? groupInput(db, roomFor(db, u.uid, a.group_id)) : u,
+      ),
   ),
   preview_order: spec(
     "Show this summary to the user. Ask for explicit approval. Previews expire in 5 minutes. Above ₹2,000 ask again after the first approval.",
-    { expected_revision: price.optional() },
+    { group_id: groupKey, expected_revision: price.optional() },
     cart.extend({
       confirmation_id: key,
       expires_at: price,
@@ -301,6 +337,15 @@ export const tools = {
       address: z.string(),
     }),
     (db, u, a) => {
+      if (a.group_id) {
+        u = groupInput(db, roomFor(db, u.uid, a.group_id, true));
+        ensure(
+          a.expected_revision === u.revision,
+          "STALE",
+          "Review the latest group cart.",
+          409,
+        );
+      }
       ensure(u.cart.length, "EMPTY", "Your cart is empty");
       ensure(
         a.expected_revision == null || u.revision === a.expected_revision,
@@ -320,6 +365,12 @@ export const tools = {
         expires,
         Number(high),
       );
+      if (a.group_id)
+        db.run(
+          "INSERT INTO group_approvals(token,room) VALUES(?,?)",
+          token,
+          a.group_id,
+        );
       return {
         ...summary,
         confirmation_id: token,
@@ -331,18 +382,24 @@ export const tools = {
   ),
   place_order: spec(
     "Only after approval of preview_order. Above ₹2,000 the first attempt returns CONFIRM_AGAIN. Ask again then retry the same id with confirm_high_value true.",
-    { confirmation_id: key, confirm_high_value: z.boolean().optional() },
+    {
+      group_id: groupKey,
+      confirmation_id: key,
+      confirm_high_value: z.boolean().optional(),
+    },
     order,
     (db, u, a) => {
+      const group = a.group_id ? roomFor(db, u.uid, a.group_id, true) : null;
+      if (group) u = groupInput(db, group);
       const t = db.get(
-        "SELECT * FROM previews WHERE uid=? AND token=? AND revision=? AND expires>?",
+        "SELECT p.*,g.room FROM previews p LEFT JOIN group_approvals g ON g.token=p.token WHERE uid=? AND p.token=? AND revision=? AND expires>?",
         u.uid,
         a.confirmation_id,
         u.revision,
         db.clock(),
       );
       ensure(
-        t && u.cart.length,
+        t && (t.room ?? undefined) === a.group_id && u.cart.length,
         "PREVIEW",
         "Missing, expired or changed preview. Review again.",
         409,
@@ -368,7 +425,8 @@ export const tools = {
         JSON.stringify({ ...summary, address: u.profile.address }),
         db.clock(),
       );
-      db.save(u, []);
+      if (group) finishGroup(db, group, order_id);
+      else db.save(u, []);
       return track(db, u, { order_id });
     },
   ),

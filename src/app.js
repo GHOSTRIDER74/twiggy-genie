@@ -1,3 +1,4 @@
+import { groupRoutes, currentRoom } from "./groups.js";
 import { exploreCity } from "./explore.js";
 import { memoryFor } from "./memory.js";
 import express from "express";
@@ -127,6 +128,9 @@ export function appFor(
     next();
   });
   afterAuth(app, config.limits);
+  groupRoutes(app, db, (uid, group_id) =>
+    invoke(db, uid, "view_cart", { group_id }),
+  );
   app.post("/api/logout", (req, res) => {
     db.logout(req.token);
     clearCookie(req, res);
@@ -136,6 +140,13 @@ export function appFor(
   app.put("/api/profile", (req, res) => {
     const p = profile.parse(req.body);
     db.tx(() => {
+      const group = currentRoom(db, req.uid);
+      ensure(
+        !group || group.order_id,
+        "GROUP_ACTIVE",
+        "Leave or end your group order before changing your profile.",
+        409,
+      );
       db.save(db.user(req.uid), [], p);
       db.run("DELETE FROM conversations WHERE uid=?", req.uid);
     });
@@ -168,13 +179,11 @@ export function appFor(
   );
   mount(app, db);
   app.use((req, res) =>
-    res
-      .status(404)
-      .json({
-        code: "NOT_FOUND",
-        message: "Unknown route.",
-        requestId: req.requestId,
-      }),
+    res.status(404).json({
+      code: "NOT_FOUND",
+      message: "Unknown route.",
+      requestId: req.requestId,
+    }),
   );
   app.use(handleError);
   return app;

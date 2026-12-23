@@ -308,6 +308,11 @@ test(
     } finally {
       await client.close();
     }
+    const room = await initial.json(
+      "/api/groups/create",
+      { restaurant_id: "R085", label: "Sam" },
+      token,
+    );
     admin("backup", path, snapshot);
     admin("backup", path, snapshot, false);
     const events = await initial.call("/api/events", undefined, token);
@@ -315,6 +320,15 @@ test(
     await instance.stop();
     assert.match(await events.text(), /data: /);
     const restart = await open(path);
+    assert.equal(
+      (await restart.json("/api/groups/current", undefined, token)).group.id,
+      room.group_id,
+    );
+    assert.equal(
+      (await restart.json("/api/groups/invite", { invite: room.invite }, token))
+        .restaurant.id,
+      "R085",
+    );
     assert.equal(
       (await restart.json("/api/orders", undefined, token))[0].order_id,
       order.order_id,
@@ -342,6 +356,20 @@ test(
       401,
     );
     const fresh = (await recovered.json("/api/auth/login", creds)).token;
+    assert.equal(
+      (await recovered.json("/api/groups/current", undefined, fresh)).group,
+      null,
+    );
+    assert.equal(
+      (
+        await recovered.call(
+          "/api/groups/invite",
+          { invite: room.invite },
+          fresh,
+        )
+      ).status,
+      404,
+    );
     assert.equal(
       (await recovered.json("/api/orders", undefined, fresh)).length,
       1,

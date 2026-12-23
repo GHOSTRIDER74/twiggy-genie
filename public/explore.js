@@ -38,7 +38,7 @@ const initial = () => ({
   open: false,
   sort: "rating",
 });
-const art = (r) =>
+export const art = (r) =>
   `<span class="cuisine-art art-${cuisines.indexOf(r.cuisine)}" aria-hidden="true"></span>`;
 const star = (n) => `<span class="score">★ ${n.toFixed(1)}</span>`;
 

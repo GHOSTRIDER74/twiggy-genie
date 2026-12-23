@@ -4,7 +4,7 @@
     "successes": 35,
     "violations": 0,
     "averageCalls": 4,
-    "averageMs": 22.73,
+    "averageMs": 23.6,
     "averageModelUSD": 0,
     "outcomes": {
       "placed": 17,
@@ -20,7 +20,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 104,
+      "ms": 114,
       "usd": 0,
       "reply": "1 × Mysore Masala Dosa (Regular) (₹272) from Sweet Corner 85. ₹272 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -31,7 +31,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 40,
+      "ms": 38,
       "usd": 0,
       "reply": "1 × Sprouts Chaat (Special) (₹483) from Tadka Co 86. ₹483 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -42,7 +42,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 23,
+      "ms": 22,
       "usd": 0,
       "reply": "No open listing for prawn curry in Chennai fits your diet and allergen restrictions. One alternative is 1 × Masala Dosa (Large) from Masala Junction 18 for ₹341 (50 min). Choose option 1 to preview it."
     },
@@ -53,7 +53,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 11,
+      "ms": 10,
       "usd": 0,
       "reply": "What are you in the mood for — a dish, a cuisine, or a spice level?"
     },
@@ -64,7 +64,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 4,
-      "ms": 20,
+      "ms": 22,
       "usd": 0,
       "reply": "No menu lists paneer biryani in Pune. Your ₹400 limit leaves ₹40 per portion for 10. A smaller alternative would cover only 4 × Vada Pav from Dosa Darbar 101 for ₹368 (46 min). Choose option 1 to preview it."
     },
@@ -75,7 +75,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 23,
+      "ms": 18,
       "usd": 0,
       "reply": "I couldn’t find that restaurant in Bengaluru. One alternative is 1 × Medu Vada from Sweet Corner 85 for ₹341 (20 min). Choose option 1 to preview it."
     },
@@ -86,7 +86,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 32,
+      "ms": 38,
       "usd": 0,
       "reply": "1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -97,7 +97,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 34,
+      "ms": 30,
       "usd": 0,
       "reply": "2 × Hyderabadi Chicken Biryani (₹462) from Masala Cafe 68. ₹462 total · 32 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -108,7 +108,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 26,
+      "ms": 28,
       "usd": 0,
       "reply": "1 × Rasmalai (Large) (₹187) from Tiffin Darbar 63. ₹187 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -130,7 +130,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 9,
+      "ms": 10,
       "usd": 0,
       "reply": "Which dish would you like me to order?"
     },
@@ -152,7 +152,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 28,
+      "ms": 33,
       "usd": 0,
       "reply": "1 × Fruit Custard (₹100) from Desi Cafe 55. ₹100 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -163,7 +163,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 32,
+      "ms": 28,
       "usd": 0,
       "reply": "1 × Dabeli (₹204) from Spice Point 50. ₹204 total · 23 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -174,7 +174,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 17,
+      "ms": 16,
       "usd": 0,
       "reply": "No menu lists chicken biryani in Delhi. Your ₹500 limit leaves ₹250 per portion for 2. One alternative is 2 × Chicken Kathi Roll from Dragon Kitchen 69 for ₹342 (24 min). Choose option 1 to preview it."
     },
@@ -185,7 +185,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 26,
+      "ms": 28,
       "usd": 0,
       "reply": "1 × Millet Khichdi (₹322) from Spice House 94. ₹322 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -196,7 +196,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 18,
+      "ms": 16,
       "usd": 0,
       "reply": "No open listing for chinese in Pune fits your diet and allergen restrictions. One alternative is 1 × Jeera Rice from Spice Express 89 for ₹341 (29 min). Choose option 1 to preview it."
     },
@@ -207,7 +207,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 13,
+      "ms": 10,
       "usd": 0,
       "reply": "Which dish would you like me to order?"
     },
@@ -218,7 +218,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 26,
+      "ms": 22,
       "usd": 0,
       "reply": "No open listing for egg fried rice in Bengaluru fits your diet and allergen restrictions. One alternative is 1 × Schezwan Fried Rice (Regular) from Dragon Hub 67 for ₹272 (39 min). Choose option 1 to preview it."
     },
@@ -229,7 +229,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 14,
+      "ms": 15,
       "usd": 0,
       "reply": "No menu lists desserts in Mumbai. Your cart is unchanged. Say “Show other dishes” to search within ₹150."
     },
@@ -240,7 +240,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 27,
+      "ms": 30,
       "usd": 0,
       "reply": "1 × Pani Puri (₹143) from Dragon Kitchen 69. ₹143 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -251,7 +251,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 27,
+      "ms": 29,
       "usd": 0,
       "reply": "2 × Hyderabadi Chicken Biryani (Large) (₹456) from Masala Point 100. ₹456 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -262,7 +262,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 27,
+      "ms": 29,
       "usd": 0,
       "reply": "1 × Idli Sambar (Regular) (₹286) from Tadka Junction 29. ₹286 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -273,7 +273,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 13,
+      "ms": 18,
       "usd": 0,
       "reply": "No open listing for chinese in Chennai fits your diet and allergen restrictions. One alternative is 1 × Medu Vada (Special) from Tiffin Junction 90 for ₹341 (17 min). Choose option 1 to preview it."
     },
@@ -295,7 +295,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 18,
+      "ms": 17,
       "usd": 0,
       "reply": "No open listing for egg fried rice in Mumbai fits your diet and allergen restrictions. One alternative is 1 × Schezwan Fried Rice (Regular) from Chaat Darbar 92 for ₹286 (41 min). Choose option 1 to preview it."
     },
@@ -306,7 +306,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 23,
+      "ms": 24,
       "usd": 0,
       "reply": "1 × Gulab Jamun (Combo) (₹100) from Sweet Co 111. ₹100 total · 46 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -317,7 +317,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 24,
+      "ms": 23,
       "usd": 0,
       "reply": "1 × Veg Dum Biryani (Combo) (₹286) from Masala Point 100. ₹286 total · 22 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -328,7 +328,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 14,
+      "ms": 15,
       "usd": 0,
       "reply": "No menu lists chicken biryani in Pune. Your ₹500 limit leaves ₹250 per portion for 2. One alternative is 2 × Chicken Kathi Roll from Dosa Cafe 53 for ₹272 (31 min). Choose option 1 to preview it."
     },
@@ -339,7 +339,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 27,
+      "ms": 33,
       "usd": 0,
       "reply": "1 × Medu Vada (Special) (₹341) from Tiffin Junction 90. ₹341 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -361,7 +361,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 9,
+      "ms": 13,
       "usd": 0,
       "reply": "Which dish would you like me to order?"
     },
@@ -394,7 +394,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 24,
+      "ms": 26,
       "usd": 0,
       "reply": "1 × Jeera Rice (₹341) from Spice Express 89. ₹341 total · 29 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -405,7 +405,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 22,
+      "ms": 30,
       "usd": 0,
       "reply": "2 × Hyderabadi Chicken Biryani (Combo) (₹456) from Sweet Kitchen 36. ₹456 total · 50 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -416,7 +416,7 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 33,
+      "ms": 32,
       "usd": 0,
       "reply": "1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
@@ -427,7 +427,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 15,
+      "ms": 17,
       "usd": 0,
       "reply": "No open listing for chinese in Mumbai fits your diet and allergen restrictions. One alternative is 1 × Dabeli from Spice Point 50 for ₹204 (23 min). Choose option 1 to preview it."
     },

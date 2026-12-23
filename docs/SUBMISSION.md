@@ -7,9 +7,9 @@
 
 ## Three lines for the form
 
-Twiggy Genie turns food requests into a reviewable cart across 120 restaurants in six cities and tracks confirmed orders live.
+Twiggy Genie turns food requests into a reviewable solo or shared cart across 120 restaurants in six cities and tracks confirmed orders live.
 I built a Node.js commerce API, eight authenticated MCP tools and a streaming web agent with Gemini, Groq and local Qwen. Code enforces diet, allergies, budgets and confirmation.
-Next I’d add shared group carts and verify the service under heavier traffic.
+Next I’d test larger groups under load and add time-of-day suggestions.
 
 ## Before locking the links
 

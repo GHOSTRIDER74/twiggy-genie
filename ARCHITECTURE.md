@@ -29,6 +29,30 @@ erDiagram
   USERS ||--o{ SESSIONS : authenticates
   USERS ||--o| PREVIEWS : reviews
   USERS ||--o{ ORDERS : places
+  USERS ||--o{ GROUP_ROOMS : hosts
+  USERS ||--o| GROUP_MEMBERS : joins
+  GROUP_ROOMS ||--o{ GROUP_MEMBERS : contains
+  PREVIEWS ||--o| GROUP_APPROVALS : scopes
+  GROUP_ROOMS {
+    text id PK
+    text host FK
+    text restaurant
+    text invite_hash UK
+    integer expires
+    integer revision
+    text order_id FK
+  }
+  GROUP_MEMBERS {
+    text uid PK
+    text room FK
+    integer seat
+    text label
+    text cart
+  }
+  GROUP_APPROVALS {
+    text token PK
+    text room
+  }
   USERS ||--o{ CONVERSATIONS : owns
   USERS ||--o| PREFERENCES : saves
   USERS ||--o| GOOGLE_IDENTITIES : links
@@ -183,6 +207,16 @@ sequenceDiagram
 ```
 
 The first high-value request commits a challenge transition without creating an order. The order insert, cart clear and preview deletion share one transaction. Two simultaneous placement calls can produce only one order. The server enforces this sequence for every client. External clients are responsible for displaying the preview and obtaining human consent. The bearer protocol cannot attest to a human click in another application.
+
+## Shared orders
+
+[Group routes](src/groups.js) resolve each seat from the authenticated user. A random invite travels in the URL fragment. The app removes it from the address bar and sends it in an authenticated POST body. SQLite stores only its SHA-256 digest. A member can occupy one active room. Each room has one venue, ten seats at most and a two-hour lifetime. A nickname is display text only.
+
+The [commerce tools](src/commerce.js) read the caller's own group lines for edits. A single SQLite transaction checks the revision, updates the seat and reconstructs the cart from catalogue IDs and current profiles. It checks each diner's limits, the union of all declared allergens, the host's profile, the venue and the total. Failed checks roll back all writes. Locking profile changes until departure or checkout avoids changing eligibility under another diner's review. The host's restrictions can narrow a guest's choices even when that guest could order the same dish alone.
+
+One preview can be active per user. A group preview has a separate scope row linking its token to a room. Placement verifies host ownership, scope, revision, expiry and any high-value challenge. A personal preview with the same revision cannot authorize a group order. Edits, roster changes and invite rotation invalidate the group preview. Placement freezes the order under the host, revokes the invite and preserves personal cart lines. Group orders are excluded from personal reorder suggestions and taste memory.
+
+On a change, the server wakes each affected member's event stream. The group field carries only ID, revision and status. The client fetches a fresh authorized view, which limits profile data and hides the host address and confirmation tokens from guests. The regular 2.5-second stream tick catches missed changes and lifecycle transitions. Immediate notifications are process-local, consistent with this app's single SQLite service.
 
 ## Lifecycle and operating limits
 

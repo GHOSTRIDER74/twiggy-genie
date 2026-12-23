@@ -23,6 +23,8 @@
     "seed": "node scripts/seed.js",
     "test:groq": "node --env-file-if-exists=.env scripts/test-routes.js",
     "test:qwen": "node --env-file-if-exists=.env scripts/test-routes.js --local",
+    "browser:groups": "node scripts/browser-groups.js",
+    "test:groups": "node --test test/groups.test.js",
     "browser:reasoning": "node scripts/browser-reasoning.js",
     "browser:explore": "node scripts/browser-explore.js",
     "browser:stream": "node scripts/browser-stream.js",

@@ -204,7 +204,7 @@ export async function respond(text, ctx) {
       raw,
     )
   ) {
-    const last = history().find((o) => o.status !== "CANCELLED");
+    const last = history().find((o) => o.status !== "CANCELLED" && !o.group_id);
     if (!last)
       return ask(
         "There’s no previous order here yet. Which dish should we start with?",

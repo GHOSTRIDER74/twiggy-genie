@@ -50,6 +50,12 @@ In the [first simulation](simulation-baseline.json), scenario 66 asked for chill
 
 The original 22 failures included multiple blocked setup steps. For example, the parser treated “Sweet Corner 85” as a dessert filter. Matching venue names first allowed the consent tests to run. Cases 48 and 49 caught conflicting clear and swap instructions. Those now fail in the shared commerce layer before any cart write.
 
+## Show a shared order in two windows
+
+Set the Bengaluru host budget to ₹3,000 before starting a group at Sweet Corner 85. Open the link in an incognito window and use a Jain guest profile with a peanut exclusion. Compare the menus. Add a ₹272 Masala Dosa as host and a ₹409 Idli Sambar as guest. Both screens should show ₹681. Point out that the guest can only edit their own line.
+
+Start a host review and remove the guest's dish from the other window. The first approval should disappear. Restore it and set the host's quantity to six for a ₹2,041 total. The server requires a fresh preview and two approvals. Show that the guest sees status while only the host can cancel the order. Run `npm run browser:groups` to repeat this flow.
+
 ## Before a public demo
 
 Run `npm run test:production` to rehearse restart, recovery and request limits. Verify `/health` and `/ready` on the hosted service, create a fresh token on the hosted origin, repeat Inspector discovery, exercise the full preview flow, and observe one streamed status change. Check persistence across a restart. Confirm that the deployment uses demo data only.
