@@ -86,6 +86,23 @@ try {
     await page.waitForSelector(".reply");
     assert.doesNotMatch(await page.textContent(".reply"), /Discard this/);
     assert.ok((await page.textContent(".reply")).includes(finalText));
+    const remember = db.remember;
+    db.remember = () => {
+      throw Error("private storage diagnostics");
+    };
+    try {
+      await page.fill(
+        "#input",
+        "Show me spicy options under ₹300 in 30 minutes",
+      );
+      await page.press("#input", "Enter");
+      await page.waitForSelector(".reply:last-child:not(.generating) .receipt");
+      const latest = await page.locator(".reply").last().innerText();
+      assert.match(latest, /Reference [0-9a-f-]{36}/);
+      assert.doesNotMatch(latest, /private storage diagnostics|Try the spicy/);
+    } finally {
+      db.remember = remember;
+    }
     await page.close();
   }
 } finally {

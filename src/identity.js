@@ -12,8 +12,8 @@ const cookieOptions = (req) => ({
   sameSite: "lax",
   secure:
     req.secure ||
-    process.env.PUBLIC_ORIGIN?.startsWith("https://") ||
-    process.env.NODE_ENV === "production",
+    req.app.locals.config.origin?.startsWith("https://") ||
+    req.app.locals.config.production,
 });
 export function browserToken(req) {
   return isWeb(req) && req.path.startsWith("/api/")

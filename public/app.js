@@ -58,10 +58,15 @@ async function api(path, body, method = body ? "POST" : "GET", signal) {
       sessionStorage.clear();
       location.reload();
     }
-    throw Error(
-      (await r.json().catch(() => null))?.message ??
-        "Please try again in a moment.",
+    const data = await r.json().catch(() => null);
+    const message = data?.message ?? "Please try again in a moment.";
+    const problem = Error(
+      r.status >= 500 && data?.requestId
+        ? message + " Reference " + data.requestId
+        : message,
     );
+    problem.retryAfter = Number(r.headers.get("Retry-After")) || 0;
+    throw problem;
   }
   return ["chat", "events"].includes(path)
     ? r
@@ -203,6 +208,7 @@ async function listen() {
   stream?.abort();
   const controller = (stream = new AbortController());
   while (!controller.signal.aborted) {
+    let delay = 3;
     try {
       await lines(
         await api("events", null, "GET", controller.signal),
@@ -217,8 +223,9 @@ async function listen() {
       );
     } catch (e) {
       if (controller.signal.aborted) return;
+      delay = Math.max(delay, e.retryAfter || 0);
     }
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, delay * 1000));
   }
 }
 function bottom() {
@@ -380,6 +387,10 @@ async function send(text, exploreTarget) {
         "The response was interrupted. Review the cart before retrying.",
       );
     const e = finished;
+    if (e.kind === "error") {
+      buffer.reset();
+      receiptText = "";
+    }
     await buffer.finish();
     const pinned = nearBottom();
     receipt.textContent = receiptText || e.text;

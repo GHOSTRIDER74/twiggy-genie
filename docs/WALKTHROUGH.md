@@ -46,4 +46,4 @@ Run `npm run test:scenarios` to show the 40 regression checks. Five tests requir
 
 ## Before a public demo
 
-Verify the hosted health check, create a fresh token on the hosted origin, repeat Inspector discovery, exercise the full preview flow, and observe one streamed status change. Check persistence across a restart. Confirm that the deployment uses demo data only.
+Run `npm run test:production` to rehearse restart, recovery and request limits. Verify `/health` and `/ready` on the hosted service, create a fresh token on the hosted origin, repeat Inspector discovery, exercise the full preview flow, and observe one streamed status change. Check persistence across a restart. Confirm that the deployment uses demo data only.

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { Problem } from "./catalog.js";
+import { failure, report } from "./errors.js";
 import { tools, invoke } from "./commerce.js";
 
 export function mountMcp(app, db) {
@@ -32,10 +32,12 @@ export function mountMcp(app, db) {
               structuredContent: data,
             };
           } catch (e) {
-            const error =
-              e instanceof Problem
-                ? { code: e.code, message: e.message }
-                : { code: "INPUT", message: "Invalid tool request" };
+            const { code, message, status } = failure(e, req);
+            const error = {
+              code,
+              message,
+              ...(status >= 500 ? { requestId: req.requestId } : {}),
+            };
             return {
               isError: true,
               content: [{ type: "text", text: JSON.stringify(error) }],
@@ -48,7 +50,10 @@ export function mountMcp(app, db) {
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
-    res.once("close", () => void server.close());
+    res.once(
+      "close",
+      () => void server.close().catch(() => report(req, "MCP_CLOSE")),
+    );
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
   });

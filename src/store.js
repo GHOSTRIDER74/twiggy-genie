@@ -14,9 +14,20 @@ export const phases = [
   "DELIVERED",
 ];
 
-export function store(path, clock = Date.now, step = 30000) {
+export function store(
+  path,
+  clock = Date.now,
+  step = 30000,
+  { existing = false } = {},
+) {
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+  try {
+    if (existing) {
+      db.prepare("SELECT id,profile,cart,revision FROM users LIMIT 1").get();
+      db.prepare("SELECT id,uid,snapshot FROM orders LIMIT 1").get();
+    }
+    db.exec(`PRAGMA busy_timeout=1500; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;
+ BEGIN IMMEDIATE;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,profile TEXT NOT NULL,cart TEXT DEFAULT '[]',revision INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),expires INTEGER);
  CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY REFERENCES users(id),token TEXT UNIQUE,revision INTEGER,expires INTEGER,high INTEGER);
@@ -29,7 +40,19 @@ export function store(path, clock = Date.now, step = 30000) {
  uid TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,state TEXT NOT NULL CHECK(json_valid(state)),
  expires INTEGER NOT NULL, PRIMARY KEY(uid,name));
  CREATE INDEX IF NOT EXISTS chat_expiry ON conversations(expires);
- CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);`);
+ CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+ CREATE INDEX IF NOT EXISTS preview_expiry ON previews(expires);
+ CREATE INDEX IF NOT EXISTS challenge_expiry ON google_challenges(expires);
+ COMMIT;`);
+    if (
+      existing &&
+      db.prepare("PRAGMA quick_check(1)").get().quick_check !== "ok"
+    )
+      throw Error("Database check failed");
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   const get = (q, ...args) => db.prepare(q).get(...args);
   const run = (q, ...args) => db.prepare(q).run(...args);
   function issue(uid) {
@@ -47,21 +70,23 @@ export function store(path, clock = Date.now, step = 30000) {
     const uid = id(),
       salt = id();
     const hash = password ? await derive(password, salt, 64) : null;
-    ensure(
-      !email || !get("SELECT id FROM users WHERE email=?", email),
-      "EXISTS",
-      "Email already registered",
-      409,
-    );
-    run(
-      "INSERT INTO users(id,email,salt,hash,profile) VALUES(?,?,?,?,?)",
-      uid,
-      email,
-      salt,
-      hash,
-      JSON.stringify(profile),
-    );
-    return issue(uid);
+    return tx(() => {
+      ensure(
+        !email || !get("SELECT id FROM users WHERE email=?", email),
+        "EXISTS",
+        "Email already registered",
+        409,
+      );
+      run(
+        "INSERT INTO users(id,email,salt,hash,profile) VALUES(?,?,?,?,?)",
+        uid,
+        email,
+        salt,
+        hash,
+        JSON.stringify(profile),
+      );
+      return issue(uid);
+    });
   }
   async function login(email, password) {
     const u = get("SELECT * FROM users WHERE email=?", email);
@@ -99,7 +124,7 @@ export function store(path, clock = Date.now, step = 30000) {
       db.exec("COMMIT");
       return result;
     } catch (e) {
-      db.exec("ROLLBACK");
+      if (db.isTransaction) db.exec("ROLLBACK");
       throw e;
     }
   }
@@ -199,6 +224,25 @@ export function store(path, clock = Date.now, step = 30000) {
           uid,
           uid,
         );
+      });
+    },
+    ready() {
+      try {
+        tx(() => get("SELECT id FROM users LIMIT 1"));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    prune() {
+      tx(() => {
+        for (const table of [
+          "sessions",
+          "previews",
+          "google_challenges",
+          "conversations",
+        ])
+          run("DELETE FROM " + table + " WHERE expires<=?", clock());
       });
     },
     close: () => db.close(),

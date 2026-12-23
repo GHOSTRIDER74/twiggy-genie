@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { failure, report } from "./errors.js";
 
 import { memoryFor } from "./memory.js";
 import { connect } from "./client.js";
@@ -29,12 +30,17 @@ export function mount(app, db, recommend) {
     const state = db.conversation(req.uid, name);
     res.json({ turns: state.turns ?? [] });
   });
-  const active = new Set();
+  const active = (app.locals.turns = new Set());
   app.post("/api/chat", async (req, res) => {
     const { text, conversation, explore } = input.parse(req.body);
     const uid = req.uid;
     ensure(!active.has(uid), "BUSY", "Please wait for the last response.", 409);
-    active.add(uid);
+    ensure(
+      active.size < app.locals.config.limits.concurrentChats,
+      "CAPACITY",
+      "Genie is busy. Please try again shortly.",
+      503,
+    );
     const state = db.conversation(uid, conversation);
     const controller = new AbortController();
     const { signal } = controller;
@@ -53,6 +59,7 @@ export function mount(app, db, recommend) {
       if (!res.destroyed) res.write(JSON.stringify(event) + "\n");
     };
     let client;
+    active.add(uid);
     try {
       // Use the server's bound port, never a URL derived from untrusted Host headers.
       client = await connect(
@@ -116,12 +123,6 @@ export function mount(app, db, recommend) {
         }
       }
       signal.throwIfAborted();
-      // Display the authoritative receipt separately from the model's live commentary.
-      emit({
-        type: "delta",
-        source: "commerce",
-        text: (introduction ? "\n\n" : "") + result.text,
-      });
       const fullText = introduction
         ? introduction + "\n\n" + result.text
         : result.text;
@@ -129,7 +130,14 @@ export function mount(app, db, recommend) {
         ...(state.turns ?? []),
         { user: text, reply: fullText, kind: result.kind },
       ].slice(-12);
+      const cart = invoke(db, uid, "view_cart", {});
       db.remember(uid, conversation, state);
+      // Display the authoritative receipt separately from the model's live commentary.
+      emit({
+        type: "delta",
+        source: "commerce",
+        text: (introduction ? "\n\n" : "") + result.text,
+      });
       emit({
         type: "done",
         kind: result.kind,
@@ -138,22 +146,29 @@ export function mount(app, db, recommend) {
         text: fullText,
         model: introduction ? writer : undefined,
         order: result.order,
-        cart: invoke(db, uid, "view_cart", {}),
+        cart,
       });
     } catch (e) {
       delete state.preview;
-      db.remember(uid, conversation, state);
-      if (!(e instanceof Problem)) console.error(e.message);
-      emit({
-        type: "done",
-        kind: "error",
-        text:
-          e instanceof Problem
-            ? e.message
-            : "I couldn’t complete that request. Check your cart or order history before retrying.",
-      });
+      try {
+        db.remember(uid, conversation, state);
+      } catch {
+        report(req, "CHAT_SAVE");
+      }
+      if (!res.destroyed) {
+        const problem = failure(e, req);
+        emit({
+          type: "done",
+          kind: "error",
+          code: problem.code,
+          requestId: req.requestId,
+          text:
+            problem.message +
+            (problem.status >= 500 ? " Reference " + req.requestId : ""),
+        });
+      }
     } finally {
-      await client?.close();
+      await client?.close().catch(() => report(req, "CLIENT_CLOSE"));
       active.delete(uid);
       res.end();
     }
@@ -166,10 +181,13 @@ export function mount(app, db, recommend) {
         "Cache-Control": "no-cache",
       })
       .flushHeaders();
+    app.locals.streams.add(res);
+    res.once("close", () => app.locals.streams.delete(res));
     let last = "";
     function tick() {
       try {
         db.authenticate(req.token);
+        if (res.writableNeedDrain) return;
         const orders = db.history(req.uid).slice(0, 5);
         const message = JSON.stringify({
           orders,
@@ -179,7 +197,8 @@ export function mount(app, db, recommend) {
           message !== last ? "data: " + message + "\n\n" : ": tick\n\n",
         );
         last = message;
-      } catch {
+      } catch (err) {
+        if (!(err instanceof Problem)) report(req, "EVENT_STREAM");
         res.end();
       }
     }

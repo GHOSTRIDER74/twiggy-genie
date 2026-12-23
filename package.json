@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "description": "Twiggy commerce, remote MCP and Genie",
   "scripts": {
+    "db:init": "node --env-file-if-exists=.env scripts/database.js init",
+    "db:backup": "node --env-file-if-exists=.env scripts/database.js backup",
+    "db:restore": "node --env-file-if-exists=.env scripts/database.js restore",
+    "test:production": "node --test test/production.test.js",
     "model": "node scripts/model.js",
     "test:reasoning": "node --test test/reasoning.test.js",
     "test:adversarial": "node --test test/adversarial.test.js test/memory.test.js",

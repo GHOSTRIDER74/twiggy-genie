@@ -4,7 +4,7 @@ Browse all 3,000 dishes from 120 simulated restaurants across six Indian cities.
 
 ![Genie on desktop with the chat composer, food suggestions and empty cart](docs/genie.png)
 
-[Architecture](ARCHITECTURE.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
+[Architecture](ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
 
 ## Explore
 
@@ -146,7 +146,7 @@ Show the preview and ask before calling place_order. The latest preview expires 
 
 | Method and path                | Purpose                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| GET /health, GET /api/options  | Health and supported profile values                                          |
+| GET /health, GET /ready, GET /api/options | Liveness, database readiness and supported profile values                                          |
 | POST /api/auth/signup          | JSON with email, password of 10–128 characters and profile                   |
 | POST /api/auth/login           | Email and password, returns a token                                          |
 | POST /api/logout               | Revoke the current bearer token                                              |
@@ -168,7 +168,7 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
 | Mean MCP calls per task                   |                    4.00 |
-| Mean elapsed time per task                |                30.73 ms |
+| Mean elapsed time per task                |                23.88 ms |
 | Model cost per task                       |                      $0 |
 
 The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
@@ -177,7 +177,8 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 125 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 137 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm run test:production` | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses |
 | `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
 | `npm run browser:reasoning` | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview |
 | `npm run test:scenarios` | 40 scenario checks with separate positive controls for unavailable items |
@@ -218,4 +219,4 @@ The chat endpoint emits newline-delimited JSON. A `model` event names the matchi
 
 For a hosted model, set `CHAT_COMPLETIONS_URL` to an HTTPS OpenAI-compatible chat completions endpoint, `CHAT_MODEL` to a model with streaming and function calls, and `CHAT_API_KEY` in the server environment. The configured provider can receive the current request and up to two preceding user messages for semantic matching. Use demo information only. Set `GENIE_MODE=custom` when using this configuration alongside cloud keys.
 
-The Dockerfile prepares a single-instance service. Build with `docker build -t twiggy-genie .` and run with `docker run --rm -p 7860:7860 -v twiggy-data:/app/data twiggy-genie`. For a host, use HTTPS, set `PUBLIC_ORIGIN` to the external origin when behind a proxy, set `HOST=0.0.0.0` and `PORT`, and point `DB_PATH` to a writable persistent location. Preserve streaming responses. No public deployment has been made.
+Production runs one instance with a persistent SQLite volume. Set `PUBLIC_ORIGIN` to the exact HTTPS origin and `DB_PATH` to an absolute file path. Initialize a new volume once with `npm run db:init`. Production startup fails if the expected database is missing. Use `/ready` for traffic checks and `/health` for liveness. See the [operations guide](docs/OPERATIONS.md) for Docker commands, trusted proxy settings, request limits and verified backup and recovery. No public deployment has been made.

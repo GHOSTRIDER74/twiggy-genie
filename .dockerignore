@@ -5,5 +5,6 @@
 !public/**
 !scripts/
 !scripts/seed.js
+!scripts/database.js
 !src/
 !src/**

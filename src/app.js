@@ -2,7 +2,10 @@ import { exploreCity } from "./explore.js";
 import { memoryFor } from "./memory.js";
 import express from "express";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
+import { randomUUID } from "node:crypto";
+import { configuration } from "./config.js";
+import { beforeAuth, afterAuth } from "./limits.js";
+import { handleError } from "./errors.js";
 import { z } from "zod";
 import { cities, allergens, profile, Problem, ensure } from "./catalog.js";
 import { invoke } from "./commerce.js";
@@ -22,14 +25,23 @@ export function appFor(
   db,
   mount = () => {},
   google = googleProvider(process.env.GOOGLE_CLIENT_ID),
+  config = configuration(),
 ) {
   const app = express();
   app.disable("x-powered-by");
+  app.locals.config = config;
+  app.locals.streams = new Set();
+  app.set("trust proxy", config.proxies);
+  app.use((req, res, next) => {
+    req.requestId = randomUUID();
+    res.set("X-Request-Id", req.requestId);
+    next();
+  });
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
-          upgradeInsecureRequests: null,
+          upgradeInsecureRequests: config.production ? [] : null,
           ...(google
             ? {
                 scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
@@ -46,9 +58,13 @@ export function appFor(
       },
       crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     }),
-    express.json({ limit: "24kb" }),
   );
   app.get("/health", (_, res) => res.json({ ok: true }));
+  app.get("/ready", (_, res) => {
+    res.set("Cache-Control", "no-store");
+    const ok = !app.locals.draining && db.ready();
+    res.status(ok ? 200 : 503).json({ ok });
+  });
   app.get("/api/options", (_, res) =>
     res.json({ cities, allergens, google: !!google }),
   );
@@ -65,28 +81,27 @@ export function appFor(
       express.static("node_modules/@fontsource-variable/" + name + "/files"),
     );
   app.use((req, res, next) => {
-    const origin = req.get("origin");
-    ensure(
-      !origin ||
-        origin === "http://" + req.get("host") ||
-        origin === "https://" + req.get("host") ||
-        origin === process.env.PUBLIC_ORIGIN,
-      "ORIGIN",
-      "Invalid origin",
-      403,
-    );
     res.set("Cache-Control", "no-store");
+    const origin = req.get("origin");
+    const allowed = config.origin
+      ? origin === config.origin
+      : origin === "http://" + req.get("host") ||
+        origin === "https://" + req.get("host");
+    ensure(origin === undefined || allowed, "ORIGIN", "Invalid origin", 403);
+    // Let in-flight Genie turns finish their MCP calls during shutdown.
+    if (
+      app.locals.draining &&
+      !(req.path === "/mcp" && req.socket.remoteAddress === "127.0.0.1")
+    )
+      throw new Problem(
+        "DRAINING",
+        "Server restarting. Try again shortly.",
+        503,
+      );
     next();
   });
-  app.use(
-    ["/api/auth", "/api/eval"],
-    rateLimit({
-      windowMs: 60000,
-      limit: 80,
-      standardHeaders: true,
-      legacyHeaders: false,
-    }),
-  );
+  beforeAuth(app, config.limits);
+  app.use(express.json({ limit: "24kb", inflate: false }));
   identityRoutes(app, db, google);
   app.post("/api/eval/token", async (req, res) =>
     res.json(await db.register(profile.parse(req.body))),
@@ -111,6 +126,7 @@ export function appFor(
     req.uid = db.authenticate(req.token);
     next();
   });
+  afterAuth(app, config.limits);
   app.post("/api/logout", (req, res) => {
     db.logout(req.token);
     clearCookie(req, res);
@@ -151,27 +167,15 @@ export function appFor(
     res.json(invoke(db, req.uid, req.params.name, req.body ?? {})),
   );
   mount(app, db);
-  app.use((err, req, res, next) => {
-    if (res.headersSent) return next(err);
-    if (err instanceof z.ZodError)
-      return res.status(400).json({
-        code: "INPUT",
-        message: err.issues
-          .map((i) => i.path.join(".") + " " + i.message)
-          .join(", "),
-      });
-    if (err instanceof Problem) {
-      if (err.status === 401) res.set("WWW-Authenticate", "Bearer");
-      return res
-        .status(err.status)
-        .json({ code: err.code, message: err.message });
-    }
-    if (err.status === 400 || err.status === 413)
-      return res
-        .status(err.status)
-        .json({ code: "BODY", message: "Invalid or oversized JSON" });
-    console.error(err);
-    res.status(500).json({ code: "INTERNAL", message: "Something went wrong" });
-  });
+  app.use((req, res) =>
+    res
+      .status(404)
+      .json({
+        code: "NOT_FOUND",
+        message: "Unknown route.",
+        requestId: req.requestId,
+      }),
+  );
+  app.use(handleError);
   return app;
 }
