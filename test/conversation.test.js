@@ -73,3 +73,61 @@ test("questions about two dishes and conditional approvals have no side effects"
   assert.deepEqual(await get("cart"), preview.cart);
   assert.equal((await send("yes")).kind, "clarify");
 });
+test("foods no single restaurant sells start with the first and name the rest", async (t) => {
+  const api = await harness();
+  t.after(api.close);
+  const fresh = () => api.session({ ...profile, allergens: [], budget: 500 });
+  for (const text of [
+    "I would like to order some idli. And also recommend me some sweets.",
+    "I would like to order idly. And along with that, I would also like to order a sweet dish.",
+    "I would like to order idli and gulab jamun",
+    "order idli plus some sweets, under ₹400",
+  ]) {
+    const { send, get } = await fresh();
+    const r = await send(text);
+    assert.equal(r.kind, "preview", text + ": " + r.text);
+    assert.match(r.cart.items[0].name, /idli/i);
+    assert.match(
+      r.text,
+      /(?:sweets|gulab jamun) needs? a separate order because no restaurant sells them together/i,
+    );
+    assert.equal((await get("orders")).length, 0);
+    assert.equal((await send("yes")).kind, "placed");
+    assert.match((await send("some sweets please")).text, /₹/);
+  }
+});
+test("splitting a request keeps its limits, exclusions and same-restaurant dishes", async (t) => {
+  const api = await harness();
+  t.after(api.close);
+  const session = () => api.session({ ...profile, allergens: [], budget: 900 });
+  const limited = await (
+    await session()
+  ).send("order idli and some sweets under ₹300 without nuts");
+  assert.equal(limited.kind, "preview", limited.text);
+  assert.ok(limited.cart.total <= 300);
+  assert.ok(!limited.cart.items.some((d) => /nut/.test(d.allergens)));
+  const together = await (
+    await session()
+  ).send("I would like idli and medu vada");
+  assert.equal(together.kind, "preview", together.text);
+  assert.equal(together.cart.items.length, 2);
+  assert.doesNotMatch(together.text, /separate order/);
+  const either = await (await session()).send("order dosa or sweets");
+  assert.equal(either.kind, "clarify", either.text);
+  const three = await (
+    await session()
+  ).send("order idli and medu vada and some sweets");
+  assert.equal(three.cart.items.length, 2, three.text);
+  assert.match(three.text, /Sweets need a separate order/);
+  for (const text of [
+    "order idli and no sweets",
+    "masala dosa with no nuts and seafood",
+    "order idli from Chaat Hub 1 and make it quick",
+    "something light and healthy",
+  ])
+    assert.doesNotMatch(
+      (await (await session()).send(text)).text,
+      /separate order/,
+      text,
+    );
+});

@@ -1,4 +1,4 @@
-import { dishes, restaurants } from "./catalog.js";
+import { byRestaurant, dishes, restaurants } from "./catalog.js";
 
 const names = [
   ...new Set(dishes.map((d) => d.name.toLowerCase().split(" (")[0])),
@@ -284,5 +284,69 @@ export function parse(text, prior = {}) {
     invalidSpice,
     contradictoryHeat,
     heatRequested,
+  };
+}
+
+const exclusion = /\b(?:no|not|without|avoid|exclude|skip|allerg\w*|don.t)\b/;
+
+// One order comes from one restaurant, and each dish belongs to one cuisine.
+// Requests that cross cuisines can never share a cart, so separate the first
+// food and anything that can join it from the rest.
+export function separateOrders(text) {
+  const wants = text
+    .split(/[.!?;\n]+\s+/)
+    .flatMap((sentence) => {
+      // "No nuts and seafood" excludes both unless the second part asks for food.
+      let excluding = false;
+      return sentence.split(/,?\s+(?:and|plus|aur|\+)\s+/).filter((clause) => {
+        const listed = excluding;
+        excluding ||= exclusion.test(clause);
+        return (
+          !listed ||
+          /\b(?:some|also|order|add|get|want|like|recommend|suggest)\b/.test(
+            clause,
+          )
+        );
+      });
+    })
+    .map((clause) => {
+      // Ignore foods named after an exclusion, such as "no sweets".
+      const wanted = clause.split(exclusion)[0];
+      const { query, cuisine } = parse(wanted);
+      // "Healthy" also describes a dish from another kitchen.
+      if (!query && (!cuisine || cuisine === "healthy")) return;
+      return {
+        clause,
+        name:
+          query ??
+          (cuisine === "desserts"
+            ? "sweets"
+            : /food$/.test(cuisine)
+              ? cuisine
+              : cuisine + " food"),
+        kitchens: query
+          ? new Set(
+              dishes
+                .filter((d) => d.name.toLowerCase().includes(query))
+                .map((d) => byRestaurant.get(d.restaurant_id).cuisine),
+            )
+          : new Set(
+              restaurants
+                .map((r) => r.cuisine)
+                .filter((c) => c.toLowerCase() === cuisine),
+            ),
+      };
+    })
+    .filter(Boolean);
+  if (wants.length < 2) return;
+  const fits = (want) => !want.kitchens.isDisjointFrom(wants[0].kitchens);
+  const rest = wants.filter((want) => !fits(want));
+  if (!rest.length) return;
+  return {
+    first: wants
+      .filter(fits)
+      .map((want) => want.clause)
+      .join(" and "),
+    rest: [...new Set(rest.map((want) => want.name))],
   };
 }

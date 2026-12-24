@@ -19,7 +19,7 @@ import { constrain } from "./food-intent.js";
 import { mealRequest } from "./meals.js";
 import { rankSuggestions } from "./memory.js";
 import { followUp } from "./choices.js";
-import { parse } from "./intent.js";
+import { parse, separateOrders } from "./intent.js";
 import { compatible, Problem } from "./catalog.js";
 
 const answer = (kind, text, extra = {}) => ({ kind, text, ...extra });
@@ -514,6 +514,32 @@ export async function respond(text, ctx) {
     /(?:do not|don't|don’t) (?:order|buy|add)|just looking|only browsing|how much|can you tell|what if|compare/.test(
       s,
     );
+  const separate =
+    !restaurant &&
+    !/\b(?:vs|versus|compare|between|pair|swap|replace|remove|change|instead|make it|how much|cost|what if)\b/.test(
+      s,
+    ) &&
+    separateOrders(raw.replace(/\bor\b/g, "and"));
+  if (separate && /\bor\b/.test(s))
+    return ask("Which of those should I look up first?");
+  if (separate) {
+    // Limits from the whole message are already in state.filters.
+    const reply = await respond(separate.first, ctx);
+    const names = separate.rest.join(" and ");
+    const note =
+      names[0].toUpperCase() +
+      names.slice(1) +
+      (separate.rest.length > 1 || names === "sweets" ? " need" : " needs") +
+      " a separate order because no restaurant sells them together. Ask me for " +
+      names +
+      " after this one.";
+    return {
+      ...reply,
+      text: reply.text + "\n\n" + note,
+      // Dish cards show this line in place of the numbered text.
+      ...(reply.cardLead && { cardLead: reply.cardLead + "\n" + note }),
+    };
+  }
   if (
     /\bor\b/.test(s) &&
     s.split(/\s+or\s+/).filter((part) => parse(part).query).length > 1
@@ -532,7 +558,9 @@ export async function respond(text, ctx) {
     if (
       exploring ||
       group.length > 5 ||
-      /show|recommend|suggest|compare|options|would|cost|what if/.test(s)
+      /show|recommend|suggest|compare|options|would(?! (?:also )?(?:like|love))|cost|what if/.test(
+        s,
+      )
     )
       return ask("Which dish should I look up first?");
     if (group.some((part) => part.quantity < 1 || part.quantity > 99))
