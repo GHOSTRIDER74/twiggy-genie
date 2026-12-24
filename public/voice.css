@@ -1,0 +1,86 @@
+#composer [role="status"] {
+  margin-right: -7px;
+}
+#listening {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-right: 12px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+.pulse {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.pulse::before,
+.pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0.3;
+  transform: scale(1.7);
+}
+.pulse::after {
+  opacity: 0;
+}
+#composer.listening {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px #7f43eb24;
+}
+#composer.listening #mic {
+  background: var(--primary);
+  color: white;
+  border-radius: 50%;
+}
+@media (max-width: 600px) {
+  .listening-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ripple {
+    from {
+      transform: scale(1);
+      opacity: 0.5;
+    }
+    to {
+      transform: scale(3);
+      opacity: 0;
+    }
+  }
+  @keyframes glow {
+    50% {
+      box-shadow: 0 0 0 8px #7f43eb17;
+    }
+  }
+  .pulse::before,
+  .pulse::after {
+    animation: ripple 1.8s ease-out infinite;
+  }
+  .pulse::after {
+    animation-delay: 0.9s;
+  }
+  #composer.listening {
+    animation: glow 1.8s ease-in-out infinite;
+  }
+  /* Quicken while the browser hears a voice. */
+  .hearing .pulse::before,
+  .hearing .pulse::after {
+    animation-duration: 0.9s;
+  }
+  .hearing .pulse::after {
+    animation-delay: 0.45s;
+  }
+}

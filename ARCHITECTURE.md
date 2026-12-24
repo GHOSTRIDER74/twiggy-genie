@@ -111,7 +111,8 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 | [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions |
 | [memory.js](src/memory.js) | Saved tastes, recurring orders and ranking |
 | [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
-| [public/app.js](public/app.js)                          | UI, account controls, cart, voice and tracking                    |
+| [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                          |
+| [public/voice.js](public/voice.js)                      | Dictation, spoken replies and voice choice                       |
 
 ## Identity and isolation
 

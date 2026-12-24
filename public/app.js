@@ -2,6 +2,7 @@ import { renderCards, timeline } from "./presentation.js";
 import { groupUI } from "./groups.js";
 import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
+import { dictation, speaker } from "./voice.js";
 const $ = (id) => document.getElementById(id);
 const escapeHTML = (value) =>
   String(value).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -32,6 +33,16 @@ let signed = false,
   orders = [],
   stream,
   noticeTimer;
+const speech = speaker();
+const mic = dictation({
+  input: $("input"),
+  button: $("mic"),
+  composer: $("composer"),
+  status: $("listening"),
+  notice,
+  // Stop talking first, or the microphone hears Genie.
+  onStart: () => speech.stop(),
+});
 const groups = groupUI({
   api,
   icons,
@@ -362,6 +373,8 @@ $("openShared").onclick = groups.open;
 function reset() {
   showScope(null);
   conversation = sessionStorage.conversation = crypto.randomUUID();
+  mic.stop();
+  speech.stop();
   $("messages").replaceChildren();
   $("welcome").hidden = false;
   $("input").value = "";
@@ -389,6 +402,7 @@ const explore = createExplore({
 });
 function switchView(browse) {
   closeSide();
+  if (browse) mic.stop();
   $("chat").hidden = browse;
   $("explore").hidden = !browse;
   $("chatTab").ariaPressed = String(!browse);
@@ -407,6 +421,8 @@ async function send(text, exploreTarget, personal, pick) {
   const joining = invite && invite[1] === location.origin;
   if (joining) text = "Join group order";
   busy = true;
+  mic.stop();
+  speech.stop();
   switchView(false);
   $("exploreTab").disabled = true;
   $("send").disabled = $("reset").disabled = true;
@@ -535,6 +551,7 @@ async function send(text, exploreTarget, personal, pick) {
       buffer.reset();
       receiptText = "";
     }
+    if ($("speech").ariaPressed === "true") speech.say(e.text);
     await buffer.finish();
     const pinned = nearBottom();
     receipt.textContent = e.cards?.lead || receiptText || e.text;
@@ -604,10 +621,6 @@ async function send(text, exploreTarget, personal, pick) {
       actions.append(promptButton("Track order", "Track my order"));
     if (!e.shared && e.kind === "refuse" && cart.items.length)
       actions.append(promptButton("Clear cart", "Clear cart"));
-    if ($("speech").ariaPressed === "true" && window.speechSynthesis) {
-      speechSynthesis.cancel();
-      speechSynthesis.speak(new SpeechSynthesisUtterance(e.text));
-    }
     if (pinned) bottom();
   } catch (e) {
     output.textContent = e.message;
@@ -891,32 +904,56 @@ $("account").onclick = () => {
   };
 };
 $("speech").onclick = () => {
-  if (!window.speechSynthesis)
+  if (!speech.available)
     return notice("Speech playback is unavailable in this browser.");
   const on = $("speech").ariaPressed !== "true";
   $("speech").ariaPressed = String(on);
   $("speech").innerHTML = icon(on ? "volume-2" : "volume-x");
-  if (!on) speechSynthesis.cancel();
+  $("voiceSettings").hidden = !on;
+  // Speaking inside the click also unlocks later playback on iOS.
+  if (on) speech.say("Voice replies are on.");
+  else speech.stop();
   icons();
 };
-$("mic").onclick = () => {
-  const Recognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition)
-    return notice(
-      "Dictation isn’t available here. Try Chrome or type your order.",
-    );
-  const voice = new Recognition();
-  voice.lang = "en-IN";
-  voice.onresult = (e) => {
-    $("input").value = e.results[0][0].transcript;
-    $("input").focus();
+$("voiceSettings").onclick = () => {
+  const current = speech.voice()?.voiceURI;
+  const option = (value, text, selected) =>
+    '<option value="' +
+    escapeHTML(value) +
+    '" ' +
+    (selected ? "selected" : "") +
+    ">" +
+    escapeHTML(text) +
+    "</option>";
+  const list = speech.voices();
+  modal(
+    "Genie’s voice",
+    '<form id="voiceForm"><label>Voice<select name="voice">' +
+      (list.length
+        ? list.map((v) => option(v.voiceURI, v.name, v.voiceURI === current))
+        : [option("", "Browser default", true)]
+      ).join("") +
+      '</select></label><label>Speed<select name="rate">' +
+      [
+        [1, "Normal"],
+        [1.2, "Fast"],
+        [1.4, "Faster"],
+        [1.6, "Fastest"],
+      ]
+        .map(([v, text]) => option(v, text, v === speech.rate()))
+        .join("") +
+      '</select></label><p>Voices come from your browser. Edge usually has the most natural ones.</p><button class="primary">Play sample</button></form>',
+  );
+  const form = $("voiceForm");
+  const sample = () => {
+    speech.choose(form.voice.value, form.rate.value);
+    speech.say("One Masala Dosa for ₹272, arriving in 17 min.");
   };
-  voice.onerror = () =>
-    notice("Couldn’t hear you. Check microphone permissions or type instead.");
-  voice.onend = () => ($("mic").ariaPressed = "false");
-  $("mic").ariaPressed = "true";
-  voice.start();
+  form.onchange = sample;
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    sample();
+  };
 };
 try {
   options = await api("options");

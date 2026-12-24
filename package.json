@@ -28,6 +28,7 @@
     "test:groups": "node --test test/groups.test.js test/group-chat.test.js",
     "browser:reasoning": "node scripts/browser-reasoning.js",
     "browser:explore": "node scripts/browser-explore.js",
+    "browser:voice": "node scripts/browser-voice.js",
     "browser:stream": "node scripts/browser-stream.js",
     "browser": "node scripts/browser.js",
     "browser:live": "node scripts/browser-live.js",

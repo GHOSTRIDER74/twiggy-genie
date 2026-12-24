@@ -159,7 +159,7 @@ After browsing, try “Tell me about the second one”, “How much for two of t
 
 Ask “Show me spicy options under ₹300 in 30 minutes, no peanuts”, then “Which gets here fastest?” and “Take the fastest one”. Try “How much would three cost?” for a quote without changing the cart. For a combined order, set your profile budget to ₹1,000 and ask “Order two masala dosas and one idli sambar”. Both dishes must fit at one open restaurant. The cart updates in one transaction.
 
-Use **Clear** to empty a cart. **New chat** resets conversation context and keeps the cart. The chat streams replies and expandable tool traces. Order updates arrive over SSE. The microphone puts a transcript in the composer for review. The speaker reads replies aloud. Browser support and permissions vary. Some browsers send speech to a recognition service. Try “kuch teekha 300 ke andar” for basic Hinglish.
+Use **Clear** to empty a cart. **New chat** resets conversation context and keeps the cart. The chat streams replies and expandable tool traces. Order updates arrive over SSE. The microphone adds what you say to the text already in the composer, with a pulsing “Listening” marker while it is on. It stops after a pause, on a second click or when you send. Escape discards that take. The speaker reads replies aloud, and the button beside it sets the voice and speed. Voices come from the browser, so choices, support and permissions vary. Some browsers send speech to a recognition service. Try “kuch teekha 300 ke andar” for basic Hinglish.
 
 ## Google sign-in
 
@@ -268,6 +268,7 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 | `npm run test:qwen` | Checks the local-only route against a running Ollama instance |
 | `npm run eval:hybrid` | Runs all 40 cases with configured cloud providers, logs usage and may incur API charges |
 | `npm run browser:explore` | Desktop and phone tests for all six cities, filters, profile reset and exact listing selection |
+| `npm run browser:voice` | Tests repeated dictation, edits while listening, microphone errors and voice settings with simulated speech at desktop and mobile widths |
 | `npm run browser:stream` | Tests a partial reply, a single-burst retry, history and reduced motion in headless Chrome |
 | `npm run browser`      | Desktop and phone smoke tests with mocked Google sign-in                                                   |
 | `npm run browser:live` | Real partial replies, refresh recovery and visible composer on a running local demo                        |

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/explore.css" />
     <link rel="stylesheet" href="/groups.css" />
     <link rel="stylesheet" href="/presentation.css" />
+    <link rel="stylesheet" href="/voice.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -57,14 +58,24 @@
               <i data-icon="compass"></i>Explore
             </button>
           </nav>
-          <button
-            id="speech"
-            title="Read replies aloud"
-            aria-label="Read replies aloud"
-            aria-pressed="false"
-          >
-            <i data-icon="volume-x"></i>
-          </button>
+          <div class="voice-tools">
+            <button
+              id="voiceSettings"
+              title="Voice settings"
+              aria-label="Voice settings"
+              hidden
+            >
+              <i data-icon="settings-2"></i>
+            </button>
+            <button
+              id="speech"
+              title="Read replies aloud"
+              aria-label="Read replies aloud"
+              aria-pressed="false"
+            >
+              <i data-icon="volume-x"></i>
+            </button>
+          </div>
         </div>
         <section class="chat" id="chat">
           <div id="scroll">
@@ -107,6 +118,12 @@
               </button>
             </div>
             <form id="composer">
+              <div role="status">
+                <span id="listening" hidden
+                  ><span class="pulse" aria-hidden="true"></span
+                  ><span class="listening-label">Listening</span></span
+                >
+              </div>
               <textarea
                 id="input"
                 rows="1"
@@ -120,6 +137,7 @@
                 id="mic"
                 title="Dictate"
                 aria-label="Dictate"
+                aria-pressed="false"
               >
                 <i data-icon="mic"></i></button
               ><button

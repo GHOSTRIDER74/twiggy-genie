@@ -51,6 +51,8 @@ export function parse(text, prior = {}) {
     .toLowerCase()
     .replace(/(\d),(\d{3})/g, "$1$2")
     .replace(/\bbiryanis\b/g, "biryani")
+    // Browsers transcribe a spoken "idli" as the English word.
+    .replace(/\bidl(?:y|ys|ies)\b/g, "idli")
     .replace(/teekha|tikha|teekhi/g, "spicy")
     .replace(/\b(?:doodh|dudh)\b/g, "milk")
     .replace(/\b(?:anda|ande)\b/g, "egg")

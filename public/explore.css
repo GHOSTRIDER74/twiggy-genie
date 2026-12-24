@@ -16,7 +16,8 @@
 .tools #reset {
   justify-self: start;
 }
-.tools #speech {
+.tools .voice-tools {
+  display: flex;
   justify-self: end;
 }
 .tools nav {
