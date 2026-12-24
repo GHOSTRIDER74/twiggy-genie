@@ -89,7 +89,12 @@
             <div id="messages" aria-live="polite"></div>
           </div>
           <div class="dock">
-            <div class="quick">
+            <div id="chatGroup" class="quick" hidden>
+              <button id="openShared" type="button"><i data-icon="users"></i><span></span></button>
+              <button data-prompt="Show group cart" id="seeShared" type="button">Group cart</button>
+              <button data-prompt="Personal cart" type="button">Back to personal</button>
+            </div>
+            <div id="soloQuick" class="quick">
               <button
                 data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
               >
@@ -134,6 +139,7 @@
         <section id="explore" aria-label="Explore restaurants" hidden></section>
       </div>
       <aside id="side">
+        <section id="groupMini" hidden aria-live="polite"></section>
         <div class="row sideHead">
           <i data-icon="shopping-bag"></i>
           <h2>Your cart</h2>

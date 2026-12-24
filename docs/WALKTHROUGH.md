@@ -52,7 +52,7 @@ The original 22 failures included multiple blocked setup steps. For example, the
 
 ## Show a shared order in two windows
 
-Set the Bengaluru host budget to ₹3,000 before starting a group at Sweet Corner 85. Open the link in an incognito window and use a Jain guest profile with a peanut exclusion. Compare the menus. Add a ₹272 Masala Dosa as host and a ₹409 Idli Sambar as guest. Both screens should show ₹681. Point out that the guest can only edit their own line.
+Set the Bengaluru host budget to ₹3,000. Try “group order”, search for “Sweet Corner 85”, enter your display name and confirm creation. Show the live shared summary above the personal cart. Alternatively use the group picker and search “masala dosa” to find matching restaurants. Open the link in an incognito window and use a Jain guest profile with a peanut exclusion. Compare the menus. Select **Chat with Genie** in the guest panel. Say “add masala dosa” as host and “add idli sambar” as guest. The dishes cost ₹272 and ₹409. Both screens should show ₹681. Point out that the guest can only edit their own line.
 
 Start a host review and remove the guest's dish from the other window. The first approval should disappear. Restore it and set the host's quantity to six for a ₹2,041 total. The server requires a fresh preview and two approvals. Show that the guest sees status while only the host can cancel the order. Run `npm run browser:groups` to repeat this flow.
 

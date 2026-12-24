@@ -210,6 +210,12 @@ The first high-value request commits a challenge transition without creating an 
 
 ## Shared orders
 
+[Group chat](src/group-chat.js) runs before the personal agent. Each conversation holds either a setup draft or an active room ID. The browser sends its expected context with each turn. A mismatch after a timeout or a change of membership stops the action. The personal sidebar and Explore explicitly leave group mode. The shared sidebar reads a membership-scoped snapshot when an SSE marker changes.
+
+Group commands use deterministic parsing. The agent asks for a restaurant, display name and confirmation. The same validated management functions handle chat and HTTP requests. Catalogue search, group menu reads, cart edits, preview, placement and cancellation go through the authenticated MCP client. A numbered selection uses the displayed dish ID and revision. A removal uses a seat number confirmed against that revision. The host can approve only a current preview in the same conversation. A different turn consumes the previous approval prompt.
+
+Group replies skip cloud generation. Group turns are excluded from model history. The browser hands pasted same-origin invitation URLs to the join panel and sends a generic chat message. New invite secrets travel in a separate response field for copying and are excluded from conversation history. Returning to personal mode leaves the group membership intact.
+
 [Group routes](src/groups.js) resolve each seat from the authenticated user. A random invite travels in the URL fragment. The app removes it from the address bar and sends it in an authenticated POST body. SQLite stores only its SHA-256 digest. A member can occupy one active room. Each room has one venue, ten seats at most and a two-hour lifetime. A nickname is display text only.
 
 The [commerce tools](src/commerce.js) read the caller's own group lines for edits. A single SQLite transaction checks the revision, updates the seat and reconstructs the cart from catalogue IDs and current profiles. It checks each diner's limits, the union of all declared allergens, the host's profile, the venue and the total. Failed checks roll back all writes. Locking profile changes until departure or checkout avoids changing eligibility under another diner's review. The host's restrictions can narrow a guest's choices even when that guest could order the same dish alone.

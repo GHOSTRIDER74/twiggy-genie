@@ -8,16 +8,35 @@ Browse all 3,000 dishes from 120 simulated restaurants across six Indian cities.
 
 ## Group orders
 
+![Genie chat with a live group summary and separate personal cart](docs/group-chat.png)
+
+### Order together in Genie
+
+In Bengaluru, try **“Start a group order at Sweet Corner 85 as Akarsh”** or just **“group order”**. Genie asks you to choose an eligible restaurant, enter a display name and confirm creation. Set your budget and allergies in Food preferences first. Use **Copy invite link** to share privately. A friend can paste the link into Genie on the same site or open it directly. The join screen lets them review their profile before sharing their name.
+
+| In group chat, try | What happens |
+| --- | --- |
+| “Show group cart” or “Who’s in the group?” | Show the roster and totals. Open an existing group from the panel with **Chat with Genie**. |
+| “Search dosa”, “Option 1” | Search the group menu, then add the chosen option to your own items. |
+| “Add masala dosa”, “Make it two”, “Swap masala dosa for idli sambar” | Edit a named dish or resolve a single own line. Ambiguous matches prompt a choice. |
+| “Remove idli sambar” or “Clear my items” | Remove only your own contribution. |
+| “Invite friends”, “Replace invite link”, “Remove guest Ria” | Hosts can copy their current invite or confirm a replacement or removal. |
+| “Review group order”, “yes”, “Track group order” | Only the host can approve checkout. Cart changes invalidate a pending approval. |
+| “Leave group”, “End group”, “Cancel group order” | Confirm departure, host closure before checkout or host cancellation during the cancellation window. |
+| “Personal cart” | Return to solo ordering without leaving the room. Say “group order” to resume. |
+
+### Use the group panel
+
 ![A host and guest sharing a live cart at Sweet Corner 85](docs/group.png)
 
 1. Open **Group order** (the people icon on mobile). Check your delivery city, diet, allergens, spice limit and budget. The host's budget covers the whole order. For a two-person demo, try ₹1,000 in Bengaluru at Sweet Corner 85.
-2. Choose a name and an open restaurant, then **Copy link**. Open it in a private window with a separate guest session. A localhost link works on the same machine. Choose your account before starting or joining.
+2. Search by restaurant, cuisine or eligible dish. Select a result, type your name, then **Create & invite** and **Copy link**. Open it in a private window with a separate guest session. A localhost link works on the same machine. Choose your account before starting or joining.
 3. Check the second diner's preferences before joining. Everyone must be in the same city. Each person edits their own quantities. Both screens show who picked each dish, the total and changes as they happen.
 4. The host selects **Review group order**, checks the address and confirms. A guest edit cancels that review. Above ₹2,000 the host must approve twice. Guests can see status without seeing the address or receiving checkout credentials.
 
 A group lasts two hours and fits ten people including the host. Share the link privately. Anyone with it and a session can request to join. Replacing it revokes the old link. Removing a guest also removes their items and replaces the link. After refreshing, the host can generate a replacement. Leaving an open group removes your items. Ending it as host discards the shared cart.
 
-The server checks each diner's own diet, spice limit and subtotal. The host's diet and spice limits apply to every line. **Everyone's declared allergens apply to the whole cart**, including at join time. A conflicting join fails without changing the cart. The catalogue cannot verify kitchen cross-contact. Profiles lock during an open group. Personal carts and Genie chat stay separate. Use the group panel or the [group API and MCP tools](#group-api-and-mcp-tools) for shared edits.
+The server checks each diner's own diet, spice limit and subtotal. The host's diet and spice limits apply to every line. **Everyone's declared allergens apply to the whole cart**, including at join time. A conflicting join fails without changing the cart. The catalogue cannot verify kitchen cross-contact. Profiles lock during an open group. Genie marks group mode above the composer. The personal cart controls and Explore always target personal orders. Spoken exclusions narrow this chat. Set allergies in the profile before joining for enforcement across all diners, the panel and [MCP tools](#group-api-and-mcp-tools).
 
 ## Explore
 
@@ -199,7 +218,7 @@ Use separate authenticated sessions for each participant. All management routes 
 | GET current | Returns `group` or null. Read `group.id`, `group.revision`, the caller's filtered menu while open, and the shared cart. |
 | POST rotate, remove, leave | Send `group_id` and `expected_revision`. Host-only rotate and remove return a new invite. Remove also requires the guest's numeric `seat`. |
 
-The same eight MCP tool names work on `/mcp`. Omitting `group_id` selects the personal cart. For a group, call `view_cart` with `group_id`. Send that ID and the returned revision as `expected_revision` to `add_to_cart` or host-only `preview_order`. Use the latest revision for each step. After explicit host approval, pass both `group_id` and `confirmation_id` to `place_order`. Handle `CONFIRM_AGAIN` with a new approval and `confirm_high_value: true`. Refresh and review again after a stale response. See the [SDK integration tests](test/groups.test.js).
+The same eight MCP tool names work on `/mcp`. Omitting `group_id` selects the personal cart. For a group, call `get_menu` with `restaurant_id` and `group_id` for the member-specific menu. Call `view_cart` with `group_id`. Send that ID and the returned revision as `expected_revision` to `add_to_cart` or host-only `preview_order`. Use the latest revision for each step. After explicit host approval, pass both `group_id` and `confirmation_id` to `place_order`. Handle `CONFIRM_AGAIN` with a new approval and `confirm_high_value: true`. Refresh and review again after a stale response. See the [SDK integration tests](test/groups.test.js).
 
 ## Measured results
 
@@ -210,7 +229,7 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
 | Mean MCP calls per task                   |                    4.00 |
-| Mean elapsed time per task                |                23.60 ms |
+| Mean elapsed time per task                |                25.68 ms |
 | Model cost per task                       |                      $0 |
 
 The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
@@ -219,9 +238,9 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 154 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
-| `npm run test:groups` | 12 checks covering authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout |
-| `npm run browser:groups` | Desktop host and mobile guest in isolated Chrome contexts, live edits, reload and high-value confirmation |
+| `npm test`             | 164 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm run test:groups` | 22 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout |
+| `npm run browser:groups` | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation |
 | `npm run test:production` | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses |
 | `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
 | `npm run browser:reasoning` | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview |
@@ -281,7 +300,7 @@ The chat endpoint emits newline-delimited JSON. A `model` event names the matchi
 | --- | --- | --- |
 | Commerce and MCP | Codex helped design and implement the API, database, tools, validation and tests. | MCP SDK, Inspector, owner isolation, cart revision and expiry tests |
 | Chat and interface | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines. | Desktop and phone browser tests, streaming and prompt-injection checks |
-| Shared group orders | Codex implemented invitations, group membership, live updates, per-diner checks and host checkout. | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit |
+| Shared group orders | Codex implemented invitations, group membership, search, conversational controls, live updates, per-diner checks and host checkout. | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit |
 | Runtime models | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority. | Separate live provider checks and the published evaluation reports |
 | Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft. | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes |
 

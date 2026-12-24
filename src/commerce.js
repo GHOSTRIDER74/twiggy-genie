@@ -16,6 +16,7 @@ import { id } from "./store.js";
 import {
   roomFor,
   groupInput,
+  groupInfo,
   myLines,
   saveLines,
   finishGroup,
@@ -210,11 +211,25 @@ export const tools = {
     (_, u, a) => ({ restaurants: search(u.profile, a) }),
   ),
   get_menu: spec(
-    "Read compatible menu items for a restaurant, with dish IDs and ETA.",
-    { restaurant_id: key, ...filters },
+    "Read compatible menu items with dish IDs and ETA. Include group_id for the shared venue and group restrictions.",
+    { restaurant_id: key, group_id: groupKey, ...filters },
     z.object({ restaurant, dishes: z.array(item) }),
-    (_, u, a) => {
+    (db, u, a) => {
       const r = local(byRestaurant.get(a.restaurant_id), u.profile);
+      if (a.group_id) {
+        const g = roomFor(db, u.uid, a.group_id);
+        ensure(
+          g.restaurant === r.id && !g.order_id,
+          "GROUP",
+          "Choose the current open group restaurant.",
+        );
+        const p = db.user(g.host).profile;
+        const eligible = new Set(groupInfo(db, u.uid, g).menu.map((d) => d.id));
+        return {
+          restaurant: details(r, p),
+          dishes: matches(r, p, a).filter((d) => eligible.has(d.id)),
+        };
+      }
       return {
         restaurant: details(r, u.profile),
         dishes: matches(r, u.profile, a),

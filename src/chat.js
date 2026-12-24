@@ -1,3 +1,4 @@
+import { groupChat } from "./group-chat.js";
 import { groupMarker } from "./groups.js";
 import { z } from "zod";
 import { failure, report } from "./errors.js";
@@ -11,6 +12,8 @@ import { invoke } from "./commerce.js";
 
 const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
+  personal: z.boolean().optional(),
+  expectedGroup: z.string().max(32).optional(),
   explore: z
     .strictObject({
       restaurant_id: z.string().regex(/^R\d{3}$/),
@@ -24,16 +27,24 @@ const input = z.strictObject({
     .optional(),
   conversation: z.string().max(80).default("main"),
 });
+function scope(state) {
+  if (!state.shared) return null;
+  return { id: state.shared.id, name: state.shared.name ?? "Group setup" };
+}
 export function mount(app, db, recommend) {
   mountMcp(app, db);
   app.get("/api/chat/history", (req, res) => {
     const name = z.string().max(80).parse(req.query.conversation);
     const state = db.conversation(req.uid, name);
-    res.json({ turns: state.turns ?? [] });
+    res.json({
+      turns: state.turns ?? [],
+      ...(state.shared ? { group: scope(state) } : {}),
+    });
   });
   const active = (app.locals.turns = new Set());
   app.post("/api/chat", async (req, res) => {
-    const { text, conversation, explore } = input.parse(req.body);
+    const { text, conversation, explore, personal, expectedGroup } =
+      input.parse(req.body);
     const uid = req.uid;
     ensure(!active.has(uid), "BUSY", "Please wait for the last response.", 409);
     ensure(
@@ -47,7 +58,7 @@ export function mount(app, db, recommend) {
     const { signal } = controller;
     res.once("close", () => controller.abort());
     const history = (state.turns ?? [])
-      .filter((t) => t.kind !== "memory" && t.kind !== "refuse")
+      .filter((t) => !t.shared && t.kind !== "memory" && t.kind !== "refuse")
       .map((t) => t.user);
     const profile = db.user(uid).profile;
     res
@@ -84,26 +95,44 @@ export function mount(app, db, recommend) {
         announce(recommend.model);
         return announce;
       }
-      const result = await respond(text, {
+      const shared = await groupChat(text, {
         state,
-        explore,
-        call,
+        db,
+        uid,
         profile,
-        memory: memoryFor(db, uid),
-        explain: (search) => emit({ type: "intent", search }),
-        history: () => db.recentOrders(uid),
-        recommend: recommend
-          ? async (input) => {
-              return recommend(input, {
-                history,
-                signal,
-                onAttempt: attempts("matching"),
-              });
-            }
-          : undefined,
+        call,
+        explore,
+        personal,
+        expectedGroup,
+        manage: (action, args) => {
+          signal.throwIfAborted();
+          db.authenticate(req.token);
+          return app.locals.manageGroup(uid, action, args);
+        },
       });
+      const result =
+        shared ??
+        (await respond(text, {
+          state,
+          explore,
+          call,
+          profile,
+          memory: memoryFor(db, uid),
+          explain: (search) => emit({ type: "intent", search }),
+          history: () => db.recentOrders(uid),
+          recommend: recommend
+            ? async (input) => {
+                return recommend(input, {
+                  history,
+                  signal,
+                  onAttempt: attempts("matching"),
+                });
+              }
+            : undefined,
+        }));
       let introduction = "";
       if (
+        !shared &&
         !result.grounded &&
         recommend?.stream &&
         ["preview", "options", "compare"].includes(result.kind)
@@ -129,7 +158,12 @@ export function mount(app, db, recommend) {
         : result.text;
       state.turns = [
         ...(state.turns ?? []),
-        { user: text, reply: fullText, kind: result.kind },
+        {
+          user: /#join=/i.test(text) ? "Group invitation" : text,
+          reply: fullText,
+          kind: result.kind,
+          ...(shared ? { shared: true } : {}),
+        },
       ].slice(-12);
       const cart = invoke(db, uid, "view_cart", {});
       db.remember(uid, conversation, state);
@@ -143,6 +177,11 @@ export function mount(app, db, recommend) {
         type: "done",
         kind: result.kind,
         options: result.options,
+        group: scope(state),
+        groupInvite: result.groupInvite,
+        copyInvite: result.copyInvite,
+        prompts: result.prompts,
+        shared: !!shared,
         browse: result.browse,
         text: fullText,
         model: introduction ? writer : undefined,
@@ -151,6 +190,7 @@ export function mount(app, db, recommend) {
       });
     } catch (e) {
       delete state.preview;
+      if (state.shared) delete state.shared.pending;
       try {
         db.remember(uid, conversation, state);
       } catch {
@@ -161,6 +201,7 @@ export function mount(app, db, recommend) {
         emit({
           type: "done",
           kind: "error",
+          group: scope(state),
           code: problem.code,
           requestId: req.requestId,
           text:

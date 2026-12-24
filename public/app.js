@@ -40,6 +40,7 @@ const groups = groupUI({
   profile: () => profile,
   diets,
   preferences,
+  chat: () => send("Show group cart"),
 });
 const guest = {
   city: "Bengaluru",
@@ -240,6 +241,7 @@ async function listen() {
           if (changed && !$("explore").hidden) explore.load();
           showOrders(e.orders);
           groups.update(e.group);
+          syncGroup(e.group);
         },
       );
     } catch (e) {
@@ -252,7 +254,78 @@ async function listen() {
 function bottom() {
   $("scroll").scrollTop = $("scroll").scrollHeight;
 }
+let chatGroup,
+  groupVersion,
+  groupFetch = 0;
+async function syncGroup(marker) {
+  if (!chatGroup?.id) return;
+  const version = JSON.stringify(marker);
+  if (version && groupVersion === version) return;
+  groupVersion = version;
+  const request = ++groupFetch;
+  const box = $("groupMini");
+  try {
+    const { group: g } = await api("groups/current");
+    if (request !== groupFetch) return;
+    if (!g || g.id !== chatGroup?.id) {
+      box.textContent = "Group unavailable. Switch back to your personal cart.";
+      return;
+    }
+    box.innerHTML =
+      '<div class="row"><strong>Group cart</strong><span class="spacer"></span><span class="g-role">' +
+      (g.host ? "Host" : "Guest") +
+      "</span></div>" +
+      "<p>" +
+      escapeHTML(g.restaurant.name) +
+      " · " +
+      g.members.length +
+      " joined</p>" +
+      g.cart.items
+        .map(
+          (d) =>
+            '<div class="row"><span>' +
+            escapeHTML(d.diner) +
+            " · " +
+            d.quantity +
+            " × " +
+            escapeHTML(d.name) +
+            '</span><span class="spacer"></span><b>' +
+            money(d.price * d.quantity) +
+            "</b></div>",
+        )
+        .join("") +
+      '<button class="action">Open group · ' +
+      money(g.cart.total) +
+      "</button>";
+    box.querySelector("button").onclick = groups.open;
+  } catch {
+    if (request === groupFetch)
+      box.textContent = "Open My group to refresh your shared cart.";
+  }
+}
+function showScope(group) {
+  const changed = group?.id !== chatGroup?.id;
+  chatGroup = group;
+  $("groupMini").hidden = !group?.id;
+  document.querySelector(".sideHead h2").textContent = group?.id
+    ? "Personal cart"
+    : "Your cart";
+  if (changed) {
+    groupFetch++;
+    $("groupMini").replaceChildren();
+    if (group?.id) syncGroup();
+  }
+  $("chatGroup").hidden = !group;
+  $("soloQuick").hidden = !!group;
+  $("seeShared").hidden = !group?.id;
+  $("openShared").querySelector("span").textContent = group?.name ?? "";
+  $("input").placeholder = group
+    ? "Ask Genie about your group…"
+    : "Ask Genie for a meal…";
+}
+$("openShared").onclick = groups.open;
 function reset() {
+  showScope(null);
   conversation = sessionStorage.conversation = crypto.randomUUID();
   $("messages").replaceChildren();
   $("welcome").hidden = false;
@@ -291,8 +364,13 @@ $("chatTab").onclick = () => switchView(false);
 $("exploreTab").onclick = () => {
   if (!busy) switchView(true);
 };
-async function send(text, exploreTarget) {
+async function send(text, exploreTarget, personal) {
   if (busy || !text.trim() || !profile) return;
+  const invite = text
+    .trim()
+    .match(/^(?:join\s+)?(https?:\/\/[^\s#]+)\/#join=([\w-]{32})$/i);
+  const joining = invite && invite[1] === location.origin;
+  if (joining) text = "Join group order";
   busy = true;
   switchView(false);
   $("exploreTab").disabled = true;
@@ -306,7 +384,7 @@ async function send(text, exploreTarget) {
   const sent = document.createElement("div"),
     reply = document.createElement("div");
   sent.className = "sent";
-  sent.textContent = text;
+  sent.textContent = /#join=/i.test(text) ? "Group invitation" : text;
   reply.className = "reply generating";
   reply.innerHTML =
     '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><details><summary>Checking your preferences…</summary><div class="trace"></div></details><div class="text"></div><div class="row"></div>';
@@ -332,7 +410,13 @@ async function send(text, exploreTarget) {
   const buffer = proseBuffer(prose, follow);
   try {
     await lines(
-      await api("chat", { text, conversation, explore: exploreTarget }),
+      await api("chat", {
+        text,
+        conversation,
+        explore: exploreTarget,
+        personal,
+        expectedGroup: chatGroup?.id ?? (chatGroup ? "setup" : ""),
+      }),
       (line) => {
         const e = JSON.parse(line);
         if (e.type === "tool") summary.textContent = label(e.name) + "…";
@@ -424,6 +508,22 @@ async function send(text, exploreTarget) {
       reply.querySelector(".bubble-head").append(source);
     }
     showCart(e.cart);
+    showScope(e.group);
+    if (joining) groups.join(invite[2]);
+    if (e.groupInvite) groups.rememberInvite(e.groupInvite);
+    if (e.groupInvite || e.copyInvite) {
+      const id = e.group?.id;
+      if (groups.hasLink(id)) {
+        const button = document.createElement("button");
+        button.className = "primary";
+        button.textContent = "Copy invite link";
+        button.onclick = async () => {
+          if (await groups.copyInvite(id))
+            notice("Link copied. Share privately.");
+        };
+        actions.append(button);
+      }
+    }
     if (e.order)
       showOrders([
         e.order,
@@ -441,6 +541,14 @@ async function send(text, exploreTarget) {
     e.options?.forEach((name, i) =>
       actions.append(promptButton(name, "Option " + (i + 1))),
     );
+    e.prompts?.forEach((text) => actions.append(promptButton(text, text)));
+    if (e.shared && e.group && !["preview", "challenge"].includes(e.kind)) {
+      const button = document.createElement("button");
+      button.className = "action";
+      button.textContent = e.group.id ? "Open group" : "Browse restaurants";
+      button.onclick = groups.open;
+      actions.append(button);
+    }
     if (e.browse) actions.append(promptButton(e.browse, e.browse));
     if (e.kind === "memory") {
       actions.append(
@@ -450,7 +558,7 @@ async function send(text, exploreTarget) {
     }
     if (e.kind === "placed")
       actions.append(promptButton("Track order", "Track my order"));
-    if (e.kind === "refuse" && cart.items.length)
+    if (!e.shared && e.kind === "refuse" && cart.items.length)
       actions.append(promptButton("Clear cart", "Clear cart"));
     if ($("speech").ariaPressed === "true" && window.speechSynthesis) {
       speechSynthesis.cancel();
@@ -484,16 +592,25 @@ $("input").oninput = (e) => {
 $("reset").onclick = reset;
 $("openCart").onclick = () => $("side").classList.add("open");
 $("closeCart").onclick = closeSide;
-$("clear").onclick = () => send("Clear cart");
+$("clear").onclick = () => send("Clear cart", undefined, true);
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || busy || !profile) return;
-  if (b.dataset.prompt) send(b.dataset.prompt);
+  if (b.dataset.prompt)
+    send(
+      b.dataset.prompt,
+      undefined,
+      b.closest("#side,#tracking") ? true : undefined,
+    );
   if (b.dataset.profile !== undefined) preferences();
   if (b.dataset.step) {
     const d = cart.items.find((d) => d.id === b.dataset.id);
     const q = d.quantity + Number(b.dataset.step);
-    send(q ? "Make it " + q + " for " + d.name : "Remove " + d.name);
+    send(
+      q ? "Make it " + q + " for " + d.name : "Remove " + d.name,
+      undefined,
+      true,
+    );
   }
 });
 function modal(title, html) {
@@ -757,9 +874,10 @@ try {
   showCart(await api("cart"));
   groups.init();
   sessionStorage.conversation = conversation;
-  const { turns } = await api(
+  const { turns, group } = await api(
     "chat/history?conversation=" + encodeURIComponent(conversation),
   );
+  showScope(group);
   for (const turn of turns) {
     $("welcome").hidden = true;
     const sent = document.createElement("div"),

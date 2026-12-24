@@ -352,3 +352,80 @@
     display: none;
   }
 }
+
+#venueCount {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 8px 0;
+}
+#groupVenue {
+  padding: 3px;
+  font-size: 13px;
+  min-height: 109px;
+}
+#groupVenue option {
+  padding: 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: normal;
+}
+#groupVenue option:hover {
+  background: var(--pale);
+}
+#groupVenue option:checked {
+  background: linear-gradient(var(--primary), var(--primary));
+  color: white;
+}
+#groupDialog .g-genie {
+  margin-left: auto;
+  color: var(--primary);
+}
+#chatGroup #openShared {
+  background: var(--pale);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+#chatGroup #openShared i {
+  color: inherit;
+}
+#chatGroup button {
+  white-space: nowrap;
+}
+
+#groupMini {
+  background: linear-gradient(125deg, #f4edff, #fffaf4);
+  border: 1px solid #e5d9ff;
+  padding: 16px;
+  border-radius: 16px;
+  font-size: 13px;
+}
+#groupMini strong {
+  font-size: 17px;
+}
+#groupMini .row {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+#groupMini p {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+#groupMini button {
+  margin: 12px 0 0;
+  width: 100%;
+  color: var(--primary);
+}
+
+#groupVenue.single {
+  height: 44px;
+  min-height: 44px;
+}
+#groupSetup {
+  gap: 10px;
+}
+#groupSetup #venueCount {
+  margin: 0;
+}
+#groupSetup #groupVenue {
+  margin-top: 0;
+}

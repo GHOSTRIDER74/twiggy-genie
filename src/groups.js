@@ -12,7 +12,7 @@ import {
 const lifetime = 2 * 60 * 60 * 1000;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const code = z.string().regex(/^[a-zA-Z0-9_-]{32}$/);
-const nickname = z
+export const nickname = z
   .string()
   .trim()
   .min(1)
@@ -191,7 +191,7 @@ function basic(g) {
     expires: g.expires,
   };
 }
-function info(db, uid, g) {
+export function groupInfo(db, uid, g) {
   const people = roster(db, g),
     me = people.find((m) => m.uid === uid);
   const host = db.user(g.host).profile;
@@ -247,14 +247,21 @@ export function groupRoutes(app, db, readCart) {
   app.get("/api/groups/current", (req, res) => {
     const g = currentRoom(db, req.uid);
     if (!g) return res.json({ group: null });
-    const group = info(db, req.uid, g);
+    const group = groupInfo(db, req.uid, g);
     if (!g.order_id) group.cart = readCart(req.uid, g.id);
     res.json({ group });
   });
+  // The web panel and deterministic chat commands use identical schemas and transactions.
+  const actions = new Map();
+  function manage(uid, route, body) {
+    const { schema, handler } = actions.get(route);
+    const args = schema.parse(body);
+    return db.tx(() => handler(uid, args));
+  }
   function post(route, schema, handler) {
+    actions.set(route, { schema: z.strictObject(schema), handler });
     app.post("/api/groups/" + route, (req, res) => {
-      const args = z.strictObject(schema).parse(req.body);
-      res.json(db.tx(() => handler(req.uid, args)));
+      res.json(manage(req.uid, route, req.body));
     });
   }
   post(
@@ -339,4 +346,5 @@ export function groupRoutes(app, db, readCart) {
     }
     return { left: true };
   });
+  return manage;
 }

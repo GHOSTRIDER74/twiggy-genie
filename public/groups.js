@@ -8,6 +8,7 @@ export function groupUI({
   profile,
   diets,
   preferences,
+  chat,
 }) {
   const $ = (id) => document.getElementById(id);
   const dialog = $("groupDialog"),
@@ -63,7 +64,8 @@ export function groupUI({
       : null;
     const choices = joining
       ? []
-      : (await api("commerce/search_restaurants", {})).restaurants;
+      : (await api("commerce/search_restaurants", { include_dishes: true }))
+          .restaurants;
     const mismatch = joining && venue.city !== profile().city;
     launch(
       joining ? "Join a group order" : "Start a group order",
@@ -73,13 +75,64 @@ export function groupUI({
    <p>${joining ? h(venue.cuisine) + " · " + h(venue.city) + " · The host will review and place the order." : "Choose a restaurant, then share a link with up to nine friends. Your personal cart stays separate."}</p>
   </div>
   <form id="groupSetup">
-  ${joining ? "" : `<label>Restaurant in ${h(profile().city)}<select id="groupVenue" required><option value="">Choose a restaurant</option>${choices.map((r) => `<option value="${r.id}">${h(r.name)} · ${h(r.cuisine)} · ★ ${r.rating}</option>`).join("")}</select></label>`}
+  ${
+    joining
+      ? ""
+      : `<label>Restaurant in ${h(profile().city)}<input type="search" id="venueSearch" placeholder="Search restaurants, cuisines or dishes" autocomplete="off" aria-controls="groupVenue"></label>
+  <div id="venueCount" role="status"></div>
+  <select id="groupVenue" size="3" required aria-label="Choose a restaurant"></select>`
+  }
   <label>Your display name<input id="groupName" required maxlength="24" placeholder="First name or nickname" autocomplete="off"></label>
   <div><div class="row"><strong>Your food preferences</strong><span class="spacer"></span><button type="button" data-g="profile">Edit</button></div>${tags()}</div>
   <p>${mismatch ? "Switch your profile to " + h(venue.city) + " before joining. " : !joining && !choices.length ? "No eligible restaurants. Check your preferences. " : ""}Everyone sees names, items and the group budget. Set preferences before joining. They lock while ordering. We exclude listed allergens for the whole group. The host’s diet and spice limits apply to every dish. Their budget covers the full order. Cross-contact is unverified.</p>
   <button class="primary" type="submit" ${mismatch || (!joining && !choices.length) ? "disabled" : ""}>${joining ? "Join order" : "Create & invite"}</button>
   ${joining ? '<button type="button" data-g="dismiss">Decline invite</button>' : ""}</form>`,
     );
+    if (!joining) {
+      const search = $("venueSearch"),
+        select = $("groupVenue");
+      function filter() {
+        const words = search.value.toLowerCase().trim().split(/\s+/);
+        const visible = choices.filter((r) => {
+          const haystack = [
+            r.name,
+            r.cuisine,
+            ...r.matching_dishes.map((d) => d.name),
+          ]
+            .join(" ")
+            .toLowerCase();
+          return words.every((w) => haystack.includes(w));
+        });
+        const previous = select.value;
+        select.replaceChildren(
+          ...visible.map(
+            (r) =>
+              new Option(r.name + " · " + r.cuisine + " · ★ " + r.rating, r.id),
+          ),
+        );
+        select.value = visible.length === 1 ? visible[0].id : previous;
+        select.hidden = !visible.length;
+        select.classList.toggle("single", visible.length === 1);
+        $("venueCount").textContent = visible.length
+          ? visible.length === 1
+            ? "1 matching restaurant selected"
+            : visible.length + " eligible · Select a restaurant"
+          : "No results. Try a different name, cuisine or dish.";
+        $("groupSetup").querySelector("[type=submit]").disabled =
+          !visible.length;
+      }
+      search.oninput = filter;
+      search.onkeydown = (e) => {
+        if (["Enter", "ArrowDown"].includes(e.key)) {
+          e.preventDefault();
+          if (select.options.length) {
+            if (select.selectedIndex < 0) select.selectedIndex = 0;
+            select.focus();
+          }
+        }
+      };
+      filter();
+    }
   }
   function stepper(d, quantity) {
     return `<div class="qty"><button data-g="edit" data-id="${d.id}" data-q="${quantity - 1}" aria-label="Remove one ${h(d.name)}">−</button>${quantity}<button data-g="edit" data-id="${d.id}" data-q="${quantity + 1}" aria-label="Add one ${h(d.name)}">+</button></div>`;
@@ -142,7 +195,7 @@ export function groupUI({
   <div class="g-banner">${art(r)}<div><h3>${h(r.name)}</h3><p>${h(r.cuisine)} · ${h(r.city)} · ★ ${r.rating}</p>
   <div class="g-live">${open ? `Live · ${g.members.length}/10 joined · Ends ${new Date(g.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : g.status.replaceAll("_", " ")}</div></div>
   ${open ? `<button data-g="jump" class="action">Cart · ${money(c.total)}</button>` : ""}</div>
-  <div class="g-members">${members}</div>
+  <div class="g-members">${members}<button class="action g-genie" data-g="chat">${icon("sparkles")}Chat with Genie</button></div>
   <div class="g-columns"><section id="gMenu">
   ${
     open
@@ -298,6 +351,11 @@ export function groupUI({
       preferences();
       return;
     }
+    if (action === "chat") {
+      close();
+      chat();
+      return;
+    }
     if (action === "jump") return $("gCart").scrollIntoView();
     if (action === "back") {
       approval = null;
@@ -376,6 +434,27 @@ export function groupUI({
     });
   };
   return {
+    open,
+    join(token) {
+      pending = token;
+      open();
+    },
+    rememberInvite({ id, token }) {
+      linkRoom = id;
+      link = location.origin + "/#join=" + token;
+    },
+    async copyInvite(id) {
+      if (!link || id !== linkRoom) return open();
+      try {
+        await navigator.clipboard.writeText(link);
+        return true;
+      } catch {
+        open();
+      }
+    },
+    hasLink(id) {
+      return !!link && id === linkRoom;
+    },
     init() {
       launcher.disabled = false;
       window.addEventListener("hashchange", () => {

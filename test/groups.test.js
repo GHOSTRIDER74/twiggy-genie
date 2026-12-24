@@ -118,7 +118,7 @@ test("invitations disclose only basic venue details and need explicit authentica
   assert.equal((await host.group()).members.length, 1);
 });
 test("host restrictions and each diner's own diet, spice, allergens and budget constrain direct IDs", async (t) => {
-  const { host, guest, edit } = await fixture(t);
+  const { host, guest, edit, group_id } = await fixture(t);
   const jo = await guest({
     diet: "jain",
     max_spice: 0,
@@ -126,6 +126,15 @@ test("host restrictions and each diner's own diet, spice, allergens and budget c
     budget: 450,
   });
   const cam = await guest({ diet: "nonveg" }, "Cam");
+  const menu = await jo.tool("get_menu", { group_id, restaurant_id: "R085" });
+  assert.deepEqual(
+    menu.dishes.map((d) => d.id),
+    (await jo.group()).menu.map((d) => d.id),
+  );
+  await denied(
+    jo.tool("get_menu", { group_id, restaurant_id: "R001" }),
+    "GROUP",
+  );
   for (const [u, id] of [
     [jo, "D2101"],
     [jo, "D2104"],
