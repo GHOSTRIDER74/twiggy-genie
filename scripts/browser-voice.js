@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
@@ -91,6 +92,7 @@ try {
         },
       });
     });
+    await enter(page, "http://127.0.0.1:" + server.address().port);
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.waitForSelector("#exploreTab:enabled");
     const box = () => page.inputValue("#input");

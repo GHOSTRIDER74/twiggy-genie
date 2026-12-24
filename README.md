@@ -66,7 +66,7 @@ The dataset guide says 1–5, but the original JSON has 430 dishes at level 0. T
 
 ## Try a nutrition request
 
-With a Bengaluru vegetarian profile and a ₹500 budget, ask “I want something high in protein”. In the [desktop test](docs/protein.png), Genie suggested Chole Bhature, Dal Makhani and Kadai Paneer. It used the dish names as clues and left the cart empty. Try “no dairy please” and then “which has the most protein?” to see how the recommendations change and where the data runs out.
+With a Bengaluru vegetarian profile and a ₹500 budget set in Food preferences, ask “I want something high in protein”. In the [desktop test](docs/protein.png), Genie suggested Chole Bhature, Dal Makhani and Kadai Paneer. It used the dish names as clues and left the cart empty. Try “no dairy please” and then “which has the most protein?” to see how the recommendations change and where the data runs out.
 
 The dataset has no nutrient values or serving weights. Genie can suggest ideas for protein, fibre or lower carbs, but it cannot verify amounts or rank dishes by grams. An exact condition like “at least 30g of protein” pauses ordering in that chat. Choose **Show unverified ideas** to drop the measurement requirement and browse with the other filters intact. A plain “yes” cannot do this.
 
@@ -99,13 +99,13 @@ npm test
 npm start
 ```
 
-Open [Genie](http://localhost:3000). The initial guest profile is vegetarian in Bengaluru with a ₹500 limit. Open **Edit** to change preferences, address or coordinates. Use **Sign in → Create account** for a persistent login identity. A guest and a registered user have separate carts. Use demo addresses. No payments or real deliveries occur.
+Open [Genie](http://localhost:3000). A sign-in page comes first. **Create an account** asks for your name, city, address, diet and allergies. **Continue as guest** asks only for city, diet and allergies. Nothing is pre-selected, and an unanswered allergy question blocks entry. There is no spending or spice limit until you set one under **Food preferences → Edit**. Orders above ₹2,000 always need a second approval. A guest and a registered user have separate carts. Use demo addresses. No payments or real deliveries occur.
 
 The seed command downloads [the original dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), checks its SHA-256 and extracts the three JSON files. For offline seeding, run `npm run seed -- path/to/original.zip`. The app loads the catalogue in memory. SQLite persists accounts, sessions, carts, approvals and orders in `twiggy.sqlite`.
 
 ### Test logins
 
-For a quick test, use a private window and enter as a guest. For a returning user, choose **Sign in → Create account**, enter a unique email such as `tester-<random>@example.com` and generate a new password of 10–128 characters. Sign out and log back in with those same details. Each tester creates their own identity. There is no shared password or privileged test account. For automated clients use [the token endpoint](#connect-an-mcp-client) to create an isolated user without a password.
+For a quick test, use a private window and choose **Continue as guest**. For a returning user, choose **Create an account**, enter a unique email such as `tester-<random>@example.com` and generate a new password of 10–128 characters. Sign out and log back in with those same details. Each tester creates their own identity. There is no shared password or privileged test account. For automated clients use [the token endpoint](#connect-an-mcp-client) to create an isolated user without a password.
 
 ## Configure Genie
 
@@ -163,7 +163,7 @@ Use **Clear** to empty a cart. **New chat** resets conversation context and keep
 
 ## Google sign-in
 
-With no Google configuration, the local demo offers guest access and email/password accounts. The browser test supplies a mock Google Identity Services client and mock verifier only inside that test. To enable the real button, register a [Google Identity Services web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for the JavaScript origin `http://localhost:3000`, add `GOOGLE_CLIENT_ID` to `.env`, restart and open that exact origin. No OAuth client secret is required for this ID-token flow. Google sign-in has been tested with mocks only.
+With no Google configuration, the sign-in page offers guest access and email/password accounts. The browser test supplies a mock Google Identity Services client and mock verifier only inside that test. To enable the real button, register a [Google Identity Services web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for the JavaScript origin `http://localhost:3000`, add `GOOGLE_CLIENT_ID` to `.env`, restart and open that exact origin. No OAuth client secret is required for this ID-token flow. Google sign-in has been tested with mocks only.
 
 The browser uses an HttpOnly session cookie and a same-origin request header. Google verification checks identity, expiry, audience, email verification and a single-use nonce. Existing email accounts are never auto-linked. The external MCP endpoint always requires its own bearer header.
 
@@ -219,7 +219,7 @@ Show the preview and ask before calling place_order. The latest preview expires 
 | POST /api/chat                 | JSON with text and optional conversation ID. Streams newline-delimited JSON. |
 | GET /api/events                | Authenticated SSE for cart, group and recent order changes                   |
 
-The web client initializes a guest session through `POST /api/auth/session`. Authenticated users can restore recent turns through `GET /api/chat/history?conversation=ID`. The demo has no billing or password-account email verification.
+The web client checks for a session with `POST /api/auth/session`, which never creates one. `POST /api/auth/guest` starts a guest session with the supplied profile. A first Google sign-in returns `setup: true`, and every route except saving the profile and signing out answers 409 until the food questions are saved. Authenticated users can restore recent turns through `GET /api/chat/history?conversation=ID`. The demo has no billing or password-account email verification.
 
 ### Group API and MCP tools
 
@@ -253,7 +253,7 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 173 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 183 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
 | `npm run test:groups` | 22 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout |
 | `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion |
 | `npm run browser:groups` | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation |
@@ -270,7 +270,7 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 | `npm run browser:explore` | Desktop and phone tests for all six cities, filters, profile reset and exact listing selection |
 | `npm run browser:voice` | Tests repeated dictation, edits while listening, microphone errors and voice settings with simulated speech at desktop and mobile widths |
 | `npm run browser:stream` | Tests a partial reply, a single-burst retry, history and reduced motion in headless Chrome |
-| `npm run browser`      | Desktop and phone smoke tests with mocked Google sign-in                                                   |
+| `npm run browser`      | Sign-in page, food questions, guest and returning users, checkout and mocked Google sign-in on desktop and phone                                                   |
 | `npm run browser:live` | Real partial replies, refresh recovery and visible composer on a running local demo                        |
 
 ### How to read the two scores

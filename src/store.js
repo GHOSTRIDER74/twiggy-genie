@@ -35,7 +35,7 @@ export function store(
  CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users(id),snapshot TEXT,placed INTEGER,cancelled INTEGER DEFAULT 0);
  CREATE INDEX IF NOT EXISTS history ON orders(uid,placed DESC);
  CREATE TABLE IF NOT EXISTS google_identities(subject TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL REFERENCES users(id));
- CREATE TABLE IF NOT EXISTS google_challenges(uid TEXT PRIMARY KEY REFERENCES users(id), nonce TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS login_challenges(browser TEXT PRIMARY KEY, nonce TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS preferences(uid TEXT PRIMARY KEY REFERENCES users(id),data TEXT NOT NULL CHECK(json_valid(data)),after_order INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS conversations(
  uid TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,state TEXT NOT NULL CHECK(json_valid(state)),
@@ -54,7 +54,7 @@ export function store(
  CREATE TABLE IF NOT EXISTS group_approvals(
  token TEXT PRIMARY KEY REFERENCES previews(token) ON DELETE CASCADE, room TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS preview_expiry ON previews(expires);
- CREATE INDEX IF NOT EXISTS challenge_expiry ON google_challenges(expires);
+ CREATE INDEX IF NOT EXISTS login_expiry ON login_challenges(expires);
  COMMIT;`);
     if (
       existing &&
@@ -113,9 +113,11 @@ export function store(
   }
   function user(uid) {
     const row = get("SELECT profile,cart,revision FROM users WHERE id=?", uid);
+    const profile = JSON.parse(row.profile);
+    profile.budget ??= Infinity;
     return {
       uid,
-      profile: JSON.parse(row.profile),
+      profile,
       cart: JSON.parse(row.cart),
       revision: row.revision,
     };
@@ -254,7 +256,7 @@ export function store(
           "group_rooms",
           "sessions",
           "previews",
-          "google_challenges",
+          "login_challenges",
           "conversations",
         ])
           run("DELETE FROM " + table + " WHERE expires<=?", clock());

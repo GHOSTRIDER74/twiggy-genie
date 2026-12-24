@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -18,6 +19,7 @@ try {
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await enter(page, api.base);
     await page.goto(api.base);
     await page.waitForSelector("#exploreTab:enabled");
     const send = async (text, button = false) => {

@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -51,6 +52,7 @@ try {
       (sum) => document.querySelector(".g-total strong")?.textContent === sum,
       sum,
     );
+  await enter(host, server.base);
   await host.goto(server.base);
   await host.click("#side [data-profile]");
   await host.fill('[name="budget"]', "3000");
@@ -62,12 +64,19 @@ try {
   await fill(host, "Akarsh");
   const invite = await host.inputValue("#inviteLink");
   assert.ok(invite.startsWith(server.base + "/#join="));
+  // The invitation survives sign-in and the food questions.
   await friend.goto(invite);
+  await friend.waitForSelector('#gate:has-text("invited to a group order")');
+  await friend.click("#gateGuest");
+  await friend.selectOption("#gate [name=city]", "Bengaluru");
+  await friend.check("#gate [value=veg]");
+  await friend.check("#gate [name=none]");
+  await friend.click("#gate [type=submit]");
   await friend.waitForSelector("#groupName");
   assert.equal(new URL(friend.url()).hash, "");
   await press(friend, "profile");
   await friend.check("#dialog input[value=peanut]");
-  await friend.selectOption("#dialog select[name=diet]", "jain");
+  await friend.check("#dialog input[value=jain]");
   await friend.click("#dialog button[type=submit]");
   await fill(friend, "Ria");
   await host.waitForSelector(".g-member:nth-child(2)");

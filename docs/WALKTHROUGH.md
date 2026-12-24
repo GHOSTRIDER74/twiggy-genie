@@ -4,7 +4,7 @@ Use a demo address. Launch the server with `npm start` and open a second termina
 
 ## 0–4 minutes · One request, three interfaces
 
-Show the diagram in [ARCHITECTURE.md](../ARCHITECTURE.md). Open [Genie](http://localhost:3000). Use the default Bengaluru vegetarian profile. Ask “Order something spicy under ₹300 in 30 minutes, no peanuts.” Expand the trace. Inspect the chosen dish, its listed allergens, total and ETA. The local run returned D2114 at ₹272 with a 17-minute ETA.
+Show the diagram in [ARCHITECTURE.md](../ARCHITECTURE.md). Open [Genie](http://localhost:3000). Choose **Continue as guest**, then Bengaluru, Vegetarian and None. Set a ₹500 budget under Food preferences. Ask “Order something spicy under ₹300 in 30 minutes, no peanuts.” Expand the trace. Inspect the chosen dish, its listed allergens, total and ETA. The local run returned D2114 at ₹272 with a 17-minute ETA.
 
 Try “make it two”. The limit prevents the update. Say “yes” to demonstrate that a rejected edit cleared conversational approval. Use **Review order** to get a fresh preview, say “yes”, then track the order. Cancel within 60 seconds to demonstrate cancellation.
 

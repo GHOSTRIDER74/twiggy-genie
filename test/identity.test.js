@@ -31,23 +31,29 @@ async function setup(t) {
   await new Promise((r) => server.once("listening", r));
   t.after(() => server.close(() => db.close()));
   const base = "http://127.0.0.1:" + server.address().port;
-  let cookie = "";
-  async function call(path, body, extra = {}) {
+  const jar = {};
+  const cookies = () =>
+    Object.entries(jar)
+      .map(([k, v]) => k + "=" + v)
+      .join("; ");
+  async function call(path, body, extra = {}, method = body ? "POST" : "GET") {
     const res = await fetch(base + path, {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
         "content-type": "application/json",
         "x-twiggy-web": "1",
-        cookie,
+        cookie: cookies(),
         ...extra,
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (res.headers.get("set-cookie"))
-      cookie = res.headers.get("set-cookie").split(";")[0];
+    for (const line of res.headers.getSetCookie()) {
+      const [name, value] = line.split(";")[0].split("=");
+      jar[name] = value;
+    }
     return res;
   }
-  const start = () => call("/api/auth/session", guest);
+  const start = () => call("/api/auth/guest", guest);
   const challenge = async () => {
     claims.nonce = (
       await (await call("/api/auth/google/challenge", {})).json()
@@ -62,14 +68,19 @@ async function setup(t) {
     start,
     challenge,
     login,
-    cookie: () => cookie,
+    cookie: () => "twiggy_session=" + jar.twiggy_session,
+    drop: (name) => delete jar[name],
     advance: (ms) => (now += ms),
   };
 }
 test("browser session rotation, Google subject binding, no cookie access to MCP", async (t) => {
   const { call, start, challenge, claims, login, cookie } = await setup(t);
   const initial = await start();
-  assert.deepEqual(await initial.json(), { signed: false });
+  assert.deepEqual(await initial.json(), {
+    active: true,
+    signed: false,
+    setup: false,
+  });
   assert.match(initial.headers.get("set-cookie"), /HttpOnly/i);
   const old = cookie();
   assert.equal((await call("/mcp", {})).status, 401);
@@ -88,13 +99,20 @@ test("browser session rotation, Google subject binding, no cookie access to MCP"
     403,
   );
   await challenge();
-  assert.deepEqual(await (await login()).json(), { signed: true });
+  assert.deepEqual(await (await login()).json(), {
+    active: true,
+    signed: true,
+    setup: true,
+  });
   assert.notEqual(cookie(), old);
   assert.equal((await call("/api/profile", null, { cookie: old })).status, 401);
   assert.equal((await login()).status, 401);
-  const prefs = await (await call("/api/profile")).json();
-  assert.equal(prefs.diet, "jain");
-  assert.deepEqual(prefs.allergens, ["peanut"]);
+  // The guest profile is not carried over. The new account answers for itself.
+  assert.equal((await call("/api/profile")).status, 409);
+  const prefs = await (
+    await call("/api/profile", { ...guest, budget: null }, {}, "PUT")
+  ).json();
+  assert.equal(prefs.budget, null);
   await call("/api/logout", {});
   assert.equal((await call("/api/profile")).status, 401);
   await start();
@@ -140,4 +158,31 @@ test("mocked Google login rejects invalid signatures, claims, stale challenges a
   assert.equal(local.status, 201);
   await challenge();
   assert.equal((await login()).status, 409);
+});
+
+test("no account exists before sign-in, and setup blocks every other route", async (t) => {
+  const { db, call, challenge, login, cookie, drop } = await setup(t);
+  assert.deepEqual(await (await call("/api/auth/session", {})).json(), {
+    active: false,
+  });
+  assert.equal(db.get("SELECT count(*) AS n FROM users").n, 0);
+  assert.equal((await call("/api/cart")).status, 401);
+  // A Google response is only valid in the browser that asked for it.
+  await challenge();
+  drop("twiggy_login");
+  assert.equal((await login()).status, 401);
+  await challenge();
+  assert.equal((await login()).status, 200);
+  for (const path of ["/api/cart", "/api/explore", "/api/orders"])
+    assert.equal((await call(path)).status, 409, path);
+  const token = cookie().split("=")[1];
+  const mcp = await call("/mcp", {}, { authorization: "Bearer " + token });
+  assert.equal((await mcp.json()).code, "SETUP");
+  assert.equal((await call("/api/profile", {}, {}, "PUT")).status, 400);
+  assert.equal((await call("/api/profile", guest, {}, "PUT")).status, 200);
+  assert.equal((await call("/api/cart")).status, 200);
+  assert.equal(
+    (await (await call("/api/auth/session", {})).json()).setup,
+    false,
+  );
 });

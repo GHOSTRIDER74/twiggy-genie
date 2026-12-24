@@ -15,6 +15,7 @@ import {
   browserToken,
   identityRoutes,
   finishLogin,
+  requireSetup,
   clearCookie,
 } from "./identity.js";
 
@@ -128,6 +129,7 @@ export function appFor(
     next();
   });
   afterAuth(app, config.limits);
+  app.use(requireSetup(db));
   app.locals.manageGroup = groupRoutes(app, db, (uid, group_id) =>
     invoke(db, uid, "view_cart", { group_id }),
   );

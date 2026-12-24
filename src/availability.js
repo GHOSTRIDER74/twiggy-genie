@@ -1,6 +1,6 @@
 import { similarity } from "./goals.js";
 import { rankSuggestions } from "./memory.js";
-import { restaurants, menus, details, compatible } from "./catalog.js";
+import { restaurants, menus, details, compatible, within } from "./catalog.js";
 
 // Explain the first empty intersection. This read-only scan can diagnose closed
 // or incompatible listings, but only live MCP results may become choices.
@@ -35,7 +35,7 @@ export function diagnose({
       .map((d) => ({ r, d })),
   );
   const portion =
-    count > 1
+    count > 1 && cap !== Infinity
       ? " Your ₹" +
         cap +
         " limit leaves ₹" +
@@ -130,9 +130,7 @@ export function diagnose({
       f.max_eta +
       " min limit."
     );
-  return (
-    "I couldn’t find another matching dish" + where + " within ₹" + cap + "."
-  );
+  return "I couldn’t find another matching dish" + where + within(cap) + ".";
 }
 
 // Only propose items returned by live tools. A smaller quantity needs a fresh selection.
@@ -203,7 +201,7 @@ export async function proposeAlternative({
       revision: cart.revision,
       items: [dish],
       quantity: portions,
-      reason: "This alternative fits your budget and available local menu.",
+      reason: "This alternative fits your limits and the available local menu.",
     };
     return {
       kind: "refuse",

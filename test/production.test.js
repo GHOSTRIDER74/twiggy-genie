@@ -87,8 +87,8 @@ test("production uses the configured origin, secure cookies and separate MCP bea
     PUBLIC_ORIGIN: origin,
   });
   const headers = { "x-twiggy-web": "1", origin };
-  const session = await call("/api/auth/session", profile, null, headers);
-  assert.equal(session.status, 200);
+  const session = await call("/api/auth/guest", profile, null, headers);
+  assert.equal(session.status, 201);
   const cookie = session.headers.get("set-cookie");
   for (const flag of ["Secure", "HttpOnly", "SameSite=Lax"])
     assert.ok(cookie.includes(flag));

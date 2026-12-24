@@ -105,11 +105,21 @@ export const diet = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
 export const spice = z.number().int().min(0).max(5);
 export const profile = z
   .strictObject({
+    name: z.string().trim().min(1).max(60).optional(),
     city: z.enum(cities),
     diet,
     max_spice: spice.optional(),
     allergens: allergyList.default([]),
-    budget: z.number().int().min(1).max(100000).default(500),
+    // null means the diner chose no limit. Inside the server that is Infinity,
+    // which JSON writes back as null.
+    budget: z
+      .number()
+      .int()
+      .min(1)
+      .max(100000)
+      .nullable()
+      .default(500)
+      .transform((n) => n ?? Infinity),
     address: z.string().trim().min(1).max(240).default("City centre"),
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional(),
@@ -118,6 +128,7 @@ export const profile = z
     (p) => (p.lat == null) === (p.lng == null),
     "Supply both coordinates",
   );
+export const within = (cap) => (cap === Infinity ? "" : " within ₹" + cap);
 export function conflict(d, p) {
   const allergens = d.allergens.filter((a) => p.allergens.includes(a));
   if (allergens.length)

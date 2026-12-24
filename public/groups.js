@@ -15,9 +15,7 @@ export function groupUI({
   const dialog = $("groupDialog"),
     root = $("groupBody"),
     launcher = $("groupButton");
-  let pending = /^#join=([\w-]{32})$/.exec(location.hash)?.[1];
-  if (pending)
-    history.replaceState(null, "", location.pathname + location.search);
+  let pending;
   let group,
     link,
     linkRoom,
@@ -56,7 +54,7 @@ export function groupUI({
   };
   function tags() {
     const p = profile();
-    return `<div class="g-tags">${[p.city, diets[p.diet], "Spice ≤ " + (p.max_spice ?? 5) + "/5", money(p.budget), ...p.allergens.map((a) => "No " + a.replaceAll("_", " "))].map((x) => `<span>${h(x)}</span>`).join("")}</div>`;
+    return `<div class="g-tags">${[p.city, diets[p.diet], p.max_spice == null ? "Any spice level" : "Spice ≤ " + p.max_spice + "/5", p.budget == null ? "No budget limit" : money(p.budget), ...p.allergens.map((a) => "No " + a.replaceAll("_", " "))].map((x) => `<span>${h(x)}</span>`).join("")}</div>`;
   }
   async function setup() {
     const joining = !!pending;
@@ -83,7 +81,7 @@ export function groupUI({
   <div id="venueCount" role="status"></div>
   <select id="groupVenue" size="3" required aria-label="Choose a restaurant"></select>`
   }
-  <label>Your display name<input id="groupName" required maxlength="24" placeholder="First name or nickname" autocomplete="off"></label>
+  <label>Your display name<input id="groupName" required maxlength="24" placeholder="First name or nickname" autocomplete="off" value="${h((profile().name ?? "").split(" ")[0].slice(0, 24))}"></label>
   <div><div class="row"><strong>Your food preferences</strong><span class="spacer"></span><button type="button" data-g="profile">Edit</button></div>${tags()}</div>
   <p>${mismatch ? "Switch your profile to " + h(venue.city) + " before joining. " : !joining && !choices.length ? "No eligible restaurants. Check your preferences. " : ""}Everyone sees names, items and the group budget. Set preferences before joining. They lock while ordering. We exclude listed allergens for the whole group. The host’s diet and spice limits apply to every dish. Their budget covers the full order. Cross-contact is unverified.</p>
   <button class="primary" type="submit" ${mismatch || (!joining && !choices.length) ? "disabled" : ""}>${joining ? "Join order" : "Create & invite"}</button>
@@ -141,8 +139,9 @@ export function groupUI({
   function menuItems() {
     const mine = group.cart.items.filter((d) => d.seat === group.seat);
     const left = Math.min(
-      group.cart.budget - group.cart.total,
-      profile().budget - mine.reduce((n, d) => n + d.price * d.quantity, 0),
+      (group.cart.budget ?? Infinity) - group.cart.total,
+      (profile().budget ?? Infinity) -
+        mine.reduce((n, d) => n + d.price * d.quantity, 0),
     );
     const list = group.menu.filter((d) =>
       d.name.toLowerCase().includes(search.toLowerCase()),
@@ -211,7 +210,7 @@ export function groupUI({
   ${invitation}
   ${lines || '<p class="g-empty">Add a dish to get started. Everyone’s picks will appear here.</p>'}
   <div class="row g-total">Total<span class="spacer"></span><strong>${money(c.total)}</strong></div>
-  ${open ? `<p>${money(c.budget - c.total)} left of ${money(c.budget)}${c.total ? " · " + c.eta_minutes + " min" : ""}</p>` : ""}
+  ${open ? `<p>${[c.budget == null ? "No budget limit" : money(c.budget - c.total) + " left of " + money(c.budget), c.total && c.eta_minutes + " min"].filter(Boolean).join(" · ")}</p>` : ""}
   ${open && g.host ? (approval ? `<div class="g-review"><strong>Deliver to ${h(approval.address)}</strong><p>${approval.second ? "Above ₹2,000. Please confirm the total a second time." : "Check each diner’s items. Any group edit cancels this review."}</p><button class="primary" data-g="place">${approval.second ? "Confirm again" : "Yes, place order"} · ${money(c.total)}</button><button data-g="back">Back to cart</button></div>` : `<button class="primary" data-g="review" ${c.total ? "" : "disabled"}>Review group order</button>`) : open ? "<p>Only the host can review and place this order.</p>" : ""}
   ${!approval ? `<button class="g-exit" data-g="leave">${end}</button>` : ""}
   </section></div>`,
@@ -284,7 +283,9 @@ export function groupUI({
       dialog.removeAttribute("aria-busy");
       if (dirty) {
         dirty = false;
-        void run(refresh);
+        // An invitation can arrive while another request is finishing.
+        if (pending && !dialog.open) open();
+        else void run(refresh);
       }
     }
   }
@@ -458,15 +459,17 @@ export function groupUI({
     },
     init() {
       launcher.disabled = false;
-      window.addEventListener("hashchange", () => {
+      // The invitation stays in the address until the visitor has signed in.
+      const accept = () => {
         const invite = /^#join=([\w-]{32})$/.exec(location.hash)?.[1];
         if (!invite) return;
         history.replaceState(null, "", location.pathname + location.search);
         pending = invite;
         if (busy) dirty = true;
         else open();
-      });
-      if (pending) open();
+      };
+      window.addEventListener("hashchange", accept);
+      accept();
     },
     update(marker) {
       header(marker);

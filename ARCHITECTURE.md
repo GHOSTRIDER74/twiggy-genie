@@ -56,7 +56,6 @@ erDiagram
   USERS ||--o{ CONVERSATIONS : owns
   USERS ||--o| PREFERENCES : saves
   USERS ||--o| GOOGLE_IDENTITIES : links
-  USERS ||--o| GOOGLE_CHALLENGES : starts
   RESTAURANTS ||--|{ DISHES : lists
   USERS {
     text id PK
@@ -120,13 +119,13 @@ Each test token creates a user, including when two profiles are identical. A reg
 
 The authenticated request supplies the owner. A tool cannot supply a user ID. Database lookups scope orders and previews to that owner. A profile replacement clears cart lines and bumps the revision. SQLite uses WAL and immediate transactions. A cart contains only dish IDs and quantities. The service resolves unit prices from the pinned catalogue on every mutation.
 
-[identity.js](src/identity.js) verifies Google identity tokens with the official Google library and validates the nonce against a five-minute SQLite challenge. It maps the verified Google subject to a local user. Account rotation revokes the prior browser token. The Google mock lives in the test harness.
+[identity.js](src/identity.js) verifies Google identity tokens with the official Google library and validates the nonce against a five-minute SQLite challenge bound to a random HttpOnly cookie in the same browser. No account exists until the token is verified. It then maps the verified Google subject to a local user. A new Google account stays closed to every route, including MCP, until its owner saves a food profile. Account rotation revokes the prior browser token. The Google mock lives in the test harness.
 
 ## What the catalogue guarantees
 
 The source ZIP is checked against a pinned digest. Restaurant objects cross an explicit field allowlist. Descriptions are omitted entirely, including all eight injection strings. They never enter tool results, instructions, the optional model or the browser. Dish names are data. The UI escapes catalogue and user strings.
 
-MCP search and ordering stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
+MCP search and ordering stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. Website accounts start without one. The API sends that as `null` and the server compares against Infinity. Evaluation tokens default to ₹500 when the field is omitted. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
 
 Travel time is the ceiling of great-circle distance in kilometres multiplied by 60/25. The default origin is the arithmetic mean of restaurant coordinates in the selected city. A pair of profile coordinates overrides it. Text addresses are delivery labels. A single dish ETA is prep plus travel. Parallel kitchen preparation makes a cart ETA the longest prep plus one trip. No extra fees are simulated.
 

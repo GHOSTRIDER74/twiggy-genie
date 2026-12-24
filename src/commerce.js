@@ -77,7 +77,7 @@ const cart = z.object({
   ),
   restaurant: restaurant.nullable(),
   total: price,
-  budget: price,
+  budget: price.nullable().describe("Spending limit. null means none."),
   eta_minutes: price,
   revision: price,
 });
@@ -161,7 +161,7 @@ function summarize(u) {
     total,
     eta_minutes,
     ...(u.group_id ? { group_id: u.group_id } : {}),
-    budget: p.budget,
+    budget: p.budget === Infinity ? null : p.budget,
     revision: u.revision,
   };
 }

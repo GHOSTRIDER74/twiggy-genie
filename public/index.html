@@ -13,9 +13,19 @@
     <link rel="stylesheet" href="/groups.css" />
     <link rel="stylesheet" href="/presentation.css" />
     <link rel="stylesheet" href="/voice.css" />
+    <link rel="stylesheet" href="/gate.css" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body>
+  <body class="gated">
+    <section id="gate" aria-label="Sign in">
+      <div class="gate-art" aria-hidden="true"></div>
+      <div class="gate-side">
+        <div class="brand">
+          <span class="logo">twiggy</span><span class="tag">GENIE</span>
+        </div>
+        <div id="gatePanel"></div>
+      </div>
+    </section>
     <header>
       <div class="brand">
         <span class="logo">twiggy</span><span class="tag">GENIE</span>
@@ -38,7 +48,7 @@
         <i data-icon="shopping-bag"></i><span id="mobileCount">0</span>
       </button>
       <button class="account" id="account">
-        <i data-icon="circle-user-round"></i><span>Sign in</span>
+        <i data-icon="circle-user-round"></i><span>Account</span>
       </button>
     </header>
     <main>
@@ -102,9 +112,19 @@
           </div>
           <div class="dock">
             <div id="chatGroup" class="quick" hidden>
-              <button id="openShared" type="button"><i data-icon="users"></i><span></span></button>
-              <button data-prompt="Show group cart" id="seeShared" type="button">Group cart</button>
-              <button data-prompt="Personal cart" type="button">Back to personal</button>
+              <button id="openShared" type="button">
+                <i data-icon="users"></i><span></span>
+              </button>
+              <button
+                data-prompt="Show group cart"
+                id="seeShared"
+                type="button"
+              >
+                Group cart
+              </button>
+              <button data-prompt="Personal cart" type="button">
+                Back to personal
+              </button>
             </div>
             <div id="soloQuick" class="quick">
               <button

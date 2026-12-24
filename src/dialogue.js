@@ -1,4 +1,4 @@
-import { cities } from "./catalog.js";
+import { cities, within } from "./catalog.js";
 import { unknownNutrition, fitsGoals, explainGoal } from "./goals.js";
 import { chatConflict } from "./explore.js";
 
@@ -88,9 +88,9 @@ export function discuss(raw, choices, state, cart, profile) {
       (n
         ? "A hypothetical ₹" + n + " budget doesn’t change availability. "
         : "") +
-        "Your profile limit is ₹" +
-        profile.budget +
-        ". " +
+        (profile.budget === Infinity
+          ? "Your profile has no spending limit. "
+          : "Your profile limit is ₹" + profile.budget + ". ") +
         (state.miss?.reason ?? "Your cart is unchanged."),
     );
   }
@@ -120,6 +120,7 @@ export function discuss(raw, choices, state, cart, profile) {
     `★ ${d.rating}`,
   ];
   const f = state.filters ?? {};
+  const cap = Math.min(profile.budget, f.max_price ?? Infinity);
   const excluded = [
     ...new Set([...profile.allergens, ...(f.exclude_allergens ?? [])]),
   ];
@@ -130,7 +131,7 @@ export function discuss(raw, choices, state, cart, profile) {
       : "It fits your current limits.");
   return reply(
     "details",
-    `${reason}\nI’d pick option ${i + 1}, ${d.name}. ${facts.join(" · ")}. That fits your ₹${Math.min(profile.budget, f.max_price ?? Infinity)} limit.${excluded.length ? " The label does not list " + excluded.join(", ") + ". Cross-contact is unverified." : ""}`,
+    `${reason}\nI’d pick option ${i + 1}, ${d.name}. ${facts.join(" · ")}. That fits your ${cap === Infinity ? "preferences" : "₹" + cap + " limit"}.${excluded.length ? " The label does not list " + excluded.join(", ") + ". Cross-contact is unverified." : ""}`,
     { options: choices.items.map((x) => x.name) },
   );
 }
@@ -208,9 +209,10 @@ export async function pairTurn(s, state, cart, cap, call, context) {
     if (/together|rupees|budget/.test(s))
       return reply(
         "clarify",
-        "I’ll use ₹" +
-          cap +
-          " for both dishes together. Does either diner have dietary restrictions?",
+        (cap === Infinity
+          ? "I’ll look without a spending limit."
+          : "I’ll use ₹" + cap + " for both dishes together.") +
+          " Does either diner have dietary restrictions?",
       );
     if (!split)
       return reply(
@@ -219,7 +221,7 @@ export async function pairTurn(s, state, cart, cap, call, context) {
       );
     return reply(
       "clarify",
-      `I’ll plan two portions at one restaurant within ₹${cap} total.${party.split ? " One mild and one hot." : ""} ${f.exclude_allergens?.length ? "I’ll exclude " + f.exclude_allergens.join(", ") + " from both. " : ""}Say “find both” to see a pair.`,
+      `I’ll plan two portions at one restaurant${cap === Infinity ? "" : within(cap) + " total"}.${party.split ? " One mild and one hot." : ""} ${f.exclude_allergens?.length ? "I’ll exclude " + f.exclude_allergens.join(", ") + " from both. " : ""}Say “find both” to see a pair.`,
     );
   }
   if (cart.items.some((d) => chatConflict(d, f)))
@@ -261,7 +263,7 @@ export async function pairTurn(s, state, cart, cap, call, context) {
   if (!best)
     return reply(
       "refuse",
-      `I couldn’t find two different dishes at one open restaurant within ₹${available} and both diners’ restrictions. Your cart is unchanged.`,
+      `I couldn’t find two different dishes at one open restaurant${within(available)} that fit both diners’ restrictions. Your cart is unchanged.`,
     );
   state.pair = best;
   const [a, b] = best.items;

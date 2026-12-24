@@ -3,18 +3,18 @@ import { groupUI } from "./groups.js";
 import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
 import { dictation, speaker } from "./voice.js";
+import { createGate } from "./gate.js";
+import {
+  diets,
+  label,
+  linkAllergies,
+  profileFields,
+  readProfile,
+} from "./profile-form.js";
 const $ = (id) => document.getElementById(id);
 const escapeHTML = (value) =>
   String(value).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const money = (n) => "₹" + n.toLocaleString("en-IN");
-const diets = {
-  veg: "Vegetarian",
-  jain: "Jain",
-  eggetarian: "Eggetarian",
-  nonveg: "Non-veg",
-};
-const label = (s) =>
-  s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const icon = (name) => '<i data-icon="' + name + '"></i>';
 function icons() {
   document
@@ -54,13 +54,6 @@ const groups = groupUI({
   preferences,
   chat: () => send("Show group cart"),
 });
-const guest = {
-  city: "Bengaluru",
-  diet: "veg",
-  allergens: [],
-  budget: 500,
-  address: "City centre",
-};
 function notice(message) {
   $("notice").textContent = message;
   $("notice").hidden = false;
@@ -113,23 +106,27 @@ async function lines(response, handle) {
 function showProfile() {
   $("city").textContent = profile.city;
   $("account").querySelector("span").textContent = signed
-    ? "Account"
-    : "Sign in";
-  $("account").ariaLabel = $("account").textContent;
+    ? profile.name?.split(" ")[0] || "Account"
+    : "Guest";
+  $("account").ariaLabel = signed ? "Account" : "Guest session";
   $("tags").innerHTML =
     '<span class="pill veg">' +
     diets[profile.diet] +
     "</span>" +
-    '<span class="pill">' +
-    (profile.max_spice === 0
-      ? "No heat · 0/5"
-      : "Spice ≤ " + (profile.max_spice ?? 5) + "/5") +
-    "</span>" +
+    (profile.max_spice == null
+      ? ""
+      : '<span class="pill">' +
+        (profile.max_spice === 0
+          ? "No heat · 0/5"
+          : "Spice ≤ " + profile.max_spice + "/5") +
+        "</span>") +
     profile.allergens
       .map((a) => '<span class="pill">No ' + label(a) + "</span>")
       .join("");
   $("budget").innerHTML =
-    "Budget per order <strong>" + money(profile.budget) + "</strong>";
+    "Budget per order <strong>" +
+    (profile.budget == null ? "No limit" : money(profile.budget)) +
+    "</strong>";
 }
 function showCart(c) {
   // Chat and the event stream can deliver the same revision. Keep focus and
@@ -502,7 +499,7 @@ async function send(text, exploreTarget, personal, pick) {
           const step = document.createElement("div");
           step.textContent = [
             portions + " × " + (dish || cuisine || "menu item"),
-            "up to " + money(budget),
+            budget != null && "up to " + money(budget),
             max_eta && max_eta + " min",
             priority,
             goals?.join(", "),
@@ -699,88 +696,6 @@ $("history").onclick = async () => {
     notice(e.message);
   }
 };
-function fields() {
-  const opts = (entries, selected) =>
-    entries
-      .map(
-        ([k, v]) =>
-          '<option value="' +
-          k +
-          '" ' +
-          (selected === k ? "selected" : "") +
-          ">" +
-          v +
-          "</option>",
-      )
-      .join("");
-  return (
-    '<label>City<select name="city">' +
-    opts(
-      options.cities.map((c) => [c, c]),
-      profile.city,
-    ) +
-    "</select></label>" +
-    '<label>Delivery address · use a demo address<input maxlength="240" name="address" value="' +
-    escapeHTML(profile.address) +
-    '" required></label>' +
-    '<div class="row"><label>Diet<select name="diet">' +
-    opts(Object.entries(diets), profile.diet) +
-    '</select></label><label>Budget (₹)<input type="number" name="budget" min="1" max="100000" required value="' +
-    profile.budget +
-    '"></label></div>' +
-    '<label>Spice tolerance · maximum<select name="max_spice">' +
-    opts(
-      heatLabels.map((v, i) => [i, i + "/5 · " + v]),
-      profile.max_spice ?? 5,
-    ) +
-    "</select></label>" +
-    "<fieldset><legend>Allergens to avoid</legend>" +
-    options.allergens
-      .map(
-        (a) =>
-          '<label><input type="checkbox" name="allergens" value="' +
-          a +
-          '" ' +
-          (profile.allergens.includes(a) ? "checked" : "") +
-          ">" +
-          label(a) +
-          "</label>",
-      )
-      .join("") +
-    "</fieldset>" +
-    '<details><summary>Delivery coordinates (optional)</summary><p>Without coordinates, ETA uses the city centre.</p><div class="row">' +
-    ["lat", "lng"]
-      .map(
-        (k) =>
-          "<label>" +
-          k +
-          '<input type="number" step="any" name="' +
-          k +
-          '" value="' +
-          (profile[k] ?? "") +
-          '"></label>',
-      )
-      .join("") +
-    "</div></details>"
-  );
-}
-function read(form) {
-  const d = new FormData(form);
-  const p = {
-    address: d.get("address"),
-    city: d.get("city"),
-    diet: d.get("diet"),
-    budget: Number(d.get("budget")),
-    max_spice: Number(d.get("max_spice")),
-    allergens: d.getAll("allergens"),
-  };
-  if (d.get("lat") || d.get("lng")) {
-    if (!d.get("lat") || !d.get("lng")) throw Error("Enter both coordinates.");
-    p.lat = Number(d.get("lat"));
-    p.lng = Number(d.get("lng"));
-  }
-  return p;
-}
 function submit(handler) {
   $("content").querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -801,104 +716,38 @@ function preferences() {
   modal(
     "Food preferences",
     "<p>Saving changes clears the current cart and chat.</p><form>" +
-      fields() +
+      profileFields(options, profile, escapeHTML) +
       '<button type="submit" class="primary">Save preferences</button></form>',
   );
+  linkAllergies($("content").querySelector("form"));
   submit(async (f) => {
-    profile = await api("profile", read(f), "PUT");
+    profile = await api("profile", readProfile(f), "PUT");
     reset();
     showProfile();
     showCart(await api("cart"));
   });
 }
-let googleScript;
-async function googleButton(node) {
-  try {
-    googleScript ??= new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://accounts.google.com/gsi/client";
-      script.onload = resolve;
-      script.onerror = () => {
-        googleScript = undefined;
-        reject(Error("Google sign-in is unavailable."));
-      };
-      document.head.append(script);
-    });
-    const [, { nonce, clientId }] = await Promise.all([
-      googleScript,
-      api("auth/google/challenge", {}),
-    ]);
-    if (!node.isConnected) return;
-    google.accounts.id.initialize({
-      client_id: clientId,
-      nonce,
-      auto_select: false,
-      callback: async ({ credential }) => {
-        try {
-          if (!node.isConnected || !$("dialog").open) return;
-          await api("auth/google", { credential });
-          sessionStorage.clear();
-          location.reload();
-        } catch (e) {
-          $("error").textContent = e.message;
-        }
-      },
-    });
-    google.accounts.id.renderButton(node, {
-      type: "standard",
-      size: "large",
-      theme: "outline",
-      text: "continue_with",
-      shape: "pill",
-    });
-  } catch (e) {
-    node.textContent = e.message;
-  }
-}
-function auth(signup = false) {
-  modal(
-    signup ? "Create an account" : "Sign in",
-    ($("groupButton").classList.contains("joined")
-      ? "<p>Signing in ends your guest session. You will lose access to this group. Leave or end the group first to clear your items.</p>"
-      : "<p>Accounts keep demo orders separate. Your guest cart stays with the guest session.</p>") +
-      '<form><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input type="password" name="password" minlength="10" maxlength="128" required placeholder="10 or more characters" autocomplete="' +
-      (signup ? "new" : "current") +
-      '-password"></label>' +
-      (signup ? fields() : "") +
-      '<button type="submit" class="primary">' +
-      (signup ? "Create account" : "Sign in") +
-      '</button><button type="button" class="link" id="switch">' +
-      (signup ? "Back to sign in" : "Create account") +
-      "</button></form>",
-  );
-  if (options.google) {
-    const googleSlot = document.createElement("div");
-    googleSlot.className = "google-slot";
-    $("content").prepend(googleSlot);
-    googleButton(googleSlot);
-  }
-  $("switch").onclick = () => auth(!signup);
-  submit(async (f) => {
-    const credentials = Object.fromEntries(new FormData(f));
-    await api("auth/" + (signup ? "signup" : "login"), {
-      email: credentials.email,
-      password: credentials.password,
-      profile: signup ? read(f) : undefined,
-    });
-    sessionStorage.clear();
-    location.reload();
-  });
-}
 $("account").onclick = () => {
-  if (!signed) return auth();
+  const joined = $("groupButton").classList.contains("joined");
   modal(
-    "Account",
-    "<p>Signed in · " +
-      profile.city +
-      '</p><button class="primary" id="logout">Sign out</button>',
+    signed ? "Account" : "Guest session",
+    "<p>" +
+      (signed
+        ? "Signed in" + (profile.name ? " as " + escapeHTML(profile.name) : "")
+        : "You’re browsing as a guest. Signing out ends this session, along with its cart and orders.") +
+      "</p>" +
+      (joined && !signed
+        ? "<p>You will also lose access to this group. Leave or end the group first to clear your items.</p>"
+        : "") +
+      '<button class="primary" id="logout">Sign out</button>',
   );
   $("logout").onclick = async () => {
-    await api("logout", {});
+    try {
+      await api("logout", {});
+    } catch (e) {
+      $("error").textContent = e.message;
+      return;
+    }
     sessionStorage.clear();
     location.reload();
   };
@@ -963,7 +812,13 @@ $("voiceSettings").onclick = () => {
 try {
   options = await api("options");
   sessionStorage.removeItem("token");
-  signed = (await api("auth/session", guest)).signed;
+  const gate = createGate({
+    api,
+    options,
+    h: escapeHTML,
+    invited: /^#join=[\w-]{32}$/.test(location.hash),
+  });
+  signed = (await gate.open(await api("auth/session", {}))).signed;
   profile = await api("profile");
   showProfile();
   showCart(await api("cart"));
@@ -1006,11 +861,14 @@ try {
       });
     $("messages").append(sent, reply);
   }
+  // Revealed only now, so a quick first message cannot land above the old ones.
+  document.body.classList.remove("gated");
   icons();
   bottom();
   new ResizeObserver(() => bottom()).observe($("scroll"));
   $("exploreTab").disabled = false;
   listen();
 } catch (e) {
+  if (profile) document.body.classList.remove("gated");
   notice(e.message);
 }

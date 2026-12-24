@@ -36,7 +36,12 @@ function quota(identifier, limit, keyGenerator = ip) {
 export function beforeAuth(app, limits) {
   app.use("/api/auth", quota("auth", limits.auth));
   app.use(
-    ["/api/auth/login", "/api/auth/signup", "/api/auth/google"],
+    [
+      "/api/auth/login",
+      "/api/auth/signup",
+      "/api/auth/google",
+      "/api/auth/guest",
+    ],
     quota("login", limits.login),
   );
   app.use("/api/eval", quota("eval", limits.eval));

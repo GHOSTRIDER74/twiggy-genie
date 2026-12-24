@@ -26,7 +26,7 @@ Expose HTTPS through a proxy. Preserve the Authorization header, disable respons
 | Setting | Production default | Applies to |
 | --- | ---: | --- |
 | AUTH_PER_MINUTE | 80 | Auth routes per IP |
-| LOGIN_PER_MINUTE | 15 | Login, signup and Google routes combined per IP |
+| LOGIN_PER_MINUTE | 15 | Login, signup, guest and Google routes combined per IP |
 | EVAL_PER_MINUTE | 80 | Test identities per IP |
 | API_PER_MINUTE | 300 | Authenticated API requests per user, plus 5× this limit per IP before auth |
 | MCP_PER_MINUTE | 600 | HTTP requests per user including SDK initialization, plus 10× this limit per IP before auth |

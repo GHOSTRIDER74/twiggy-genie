@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
@@ -55,6 +56,7 @@ try {
       await page.locator(".reply:not(.generating)").nth(n).waitFor();
       return last.innerText();
     }
+    await enter(page, "http://127.0.0.1:" + server.address().port);
     await page.goto("http://127.0.0.1:" + server.address().port);
     await ready();
     const first = await turn(() => page.click("#usual"));

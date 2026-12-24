@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -11,6 +12,7 @@ try {
     viewport: { width: 1380, height: 850 },
   });
   page.setDefaultTimeout(75000);
+  await enter(page, "http://localhost:" + (process.env.PORT || 3000));
   await page.goto("http://localhost:" + (process.env.PORT || 3000));
   await page.waitForSelector(".empty");
   await page.evaluate(() => {

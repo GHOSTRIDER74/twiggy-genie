@@ -20,7 +20,7 @@ import { mealRequest } from "./meals.js";
 import { rankSuggestions } from "./memory.js";
 import { followUp } from "./choices.js";
 import { parse, separateOrders } from "./intent.js";
-import { compatible, Problem } from "./catalog.js";
+import { compatible, Problem, within } from "./catalog.js";
 
 const answer = (kind, text, extra = {}) => ({ kind, text, ...extra });
 const ask = (text) => answer("clarify", text);
@@ -285,8 +285,8 @@ export async function respond(text, ctx) {
     return ask(
       "I can find dishes in " +
         profile.city +
-        ", compare delivery times and help you stay within ₹" +
-        Math.min(profile.budget, state.filters?.max_price ?? Infinity) +
+        " and compare prices and delivery times" +
+        within(Math.min(profile.budget, state.filters?.max_price ?? Infinity)) +
         ". What are you craving?",
     );
   }
@@ -502,7 +502,9 @@ export async function respond(text, ctx) {
           cost +
           (cost > cap
             ? ", above your ₹" + cap + " limit."
-            : ", within your ₹" + cap + " limit.") +
+            : cap === Infinity
+              ? "."
+              : ", within your ₹" + cap + " limit.") +
           " Your cart is unchanged.",
       );
     }
@@ -600,8 +602,8 @@ export async function respond(text, ctx) {
       return preview(await edit({ ...main, additional_items: rest }));
     }
     return refuse(
-      "I couldn't find all of those items at one open restaurant within ₹" +
-        cap +
+      "I couldn't find all of those items at one open restaurant" +
+        within(cap) +
         ". Your cart is unchanged.",
     );
   }
@@ -1094,8 +1096,8 @@ export async function respond(text, ctx) {
       explanation +
         " Your cart is unchanged. Say “" +
         browse +
-        "” to search within ₹" +
-        cap +
+        "” to search" +
+        within(cap) +
         ".",
       { browse },
     );
@@ -1109,7 +1111,12 @@ export async function respond(text, ctx) {
 export async function callTool(client, name, args, emit) {
   const started = performance.now();
   emit({ type: "tool", name });
-  const r = await client.callTool({ name, arguments: args ?? {} });
+  // An absent limit reaches the tools as an omitted filter.
+  const limits = Object.entries(args ?? {}).filter(([, v]) => v !== Infinity);
+  const r = await client.callTool({
+    name,
+    arguments: Object.fromEntries(limits),
+  });
   const data = r.structuredContent;
   emit({
     type: "result",

@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ try {
         ),
       );
     };
+    await enter(page, api.base);
     await page.goto(api.base);
     await page.waitForSelector("#exploreTab:enabled");
     await snap("home");

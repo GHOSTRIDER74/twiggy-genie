@@ -54,9 +54,40 @@ try {
     }),
   );
   await page.goto("http://127.0.0.1:" + server.address().port);
+  const snap = async (name) => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.screenshot({ path: ".tmp/" + name + ".png" });
+  };
+  // Nothing opens before sign-in, and no account exists yet.
+  await page.waitForSelector("#mock-google");
+  assert.equal(await page.isVisible("main"), false);
+  assert.equal(db.get("SELECT count(*) AS n FROM users").n, 0);
+  await snap("gate");
+  await page.click("#gateGuest");
+  // Every answer starts empty, and an unanswered allergy question blocks entry.
+  assert.equal(await page.locator("#gate :checked:not(option)").count(), 0);
+  assert.equal(await page.inputValue("#gate [name=city]"), "");
+  assert.equal(await page.locator("#gate [name=budget]").count(), 0);
+  await snap("setup");
+  await page.selectOption("[name=city]", "Bengaluru");
+  await page.check("[value=veg]");
+  await page.click("#gate [type=submit]");
+  await page.waitForSelector('.gate-error:text("Choose your allergies")');
+  await page.check("[value=soy]");
+  await page.check("[name=none]");
+  assert.equal(await page.isChecked("[value=soy]"), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await snap("setup-phone");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.click("#gate [type=submit]");
   await page.waitForSelector(".empty");
-  await page.evaluate(() => document.fonts.ready);
-  const snap = (name) => page.screenshot({ path: ".tmp/" + name + ".png" });
+  assert.equal(await page.textContent("#budget strong"), "No limit");
+  assert.equal(await page.textContent("#tags"), "Vegetarian");
   await snap("desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await snap("phone");
@@ -79,18 +110,45 @@ try {
   await page.waitForSelector("#tracking .track");
   await page.click("#tracking button");
   await page.waitForSelector('#tracking :text("Cancelled")');
-  await page.click("#account");
-  await page.click("#switch");
-  await page.fill("[name=email]", "browser@example.com");
-  await page.fill("[name=password]", "test-password-1234");
-  await page.click("dialog button[type=submit]");
-  await page.waitForSelector('#account :text("Account")');
-  await page.click("#account");
-  await page.click("#logout");
-  await page.waitForSelector('#account :text("Sign in")');
-  await page.click("#account");
+  const signOut = async () => {
+    await page.click("#account");
+    await page.click("#logout");
+    await page.waitForSelector("#mock-google");
+  };
+  const credentials = async () => {
+    await page.fill("[name=email]", "browser@example.com");
+    await page.fill("[name=password]", "test-password-1234");
+    await page.click("#gate [type=submit]");
+  };
+  const questions = async () => {
+    await page.fill("#gate [name=name]", "Asha Rao");
+    await page.fill("#gate [name=address]", "12 Demo Street");
+    await page.selectOption("#gate [name=city]", "Bengaluru");
+    await page.check("#gate [value=veg]");
+    await page.check("#gate [name=none]");
+    await page.click("#gate [type=submit]");
+  };
+  await signOut();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await snap("gate-phone");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.click("#gateSwitch");
+  await credentials();
+  await page.waitForSelector("#gate [name=address]");
+  await snap("signup");
+  await questions();
+  await page.waitForSelector('#account :text("Asha")');
+  await signOut();
+  // A returning user goes straight in.
+  await credentials();
+  await page.waitForSelector('#account :text("Asha")');
+  await signOut();
+  // A first Google sign-in still answers the questions, even after a reload.
   await page.click("#mock-google");
-  await page.waitForSelector('#account :text("Account")');
+  await page.waitForSelector("#gate [name=city]");
+  await page.reload();
+  await questions();
+  await page.waitForSelector('#account :text("Asha")');
   assert.equal(await page.evaluate(() => sessionStorage.token), undefined);
   assert.equal(db.get("SELECT count(*) AS n FROM google_identities").n, 1);
   await page.fill("#input", "Remember I prefer mild South Indian food");

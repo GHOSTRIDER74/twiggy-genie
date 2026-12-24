@@ -52,12 +52,12 @@ function summary(c) {
     ? lines(c) +
         "\nTotal ₹" +
         c.total +
-        " of ₹" +
-        c.budget +
+        (c.budget == null ? "" : " of ₹" + c.budget) +
         " · " +
         c.eta_minutes +
         " min."
-    : "The shared cart is empty. Budget ₹" + c.budget + ".";
+    : "The shared cart is empty." +
+        (c.budget == null ? "" : " Budget ₹" + c.budget + ".");
 }
 function review(p, second = false) {
   return reply(
@@ -137,9 +137,11 @@ async function setup(ctx, s, text) {
         s.venue.name +
         " as " +
         label +
-        "? Up to 10 diners for two hours. Everyone sees names, items and the ₹" +
-        ctx.profile.budget +
-        " group budget. Your profile locks until you leave or check out. Say “create group” to invite friends.",
+        "? Up to 10 diners for two hours. Everyone sees names, items and " +
+        (ctx.profile.budget === Infinity
+          ? "the total"
+          : "the ₹" + ctx.profile.budget + " group budget") +
+        ". Your profile locks until you leave or check out. Say “create group” to invite friends.",
       ["Create group", "Not now", "Change restaurant"],
     );
   }
@@ -579,7 +581,7 @@ async function dishes(
   const credit = original ? original.price * original.quantity : 0;
   const left =
     Math.min(
-      cart.budget - cart.total,
+      (cart.budget ?? Infinity) - cart.total,
       profile.budget - mineTotal,
       (filters.max_price ?? Infinity) - cart.total,
     ) + credit;

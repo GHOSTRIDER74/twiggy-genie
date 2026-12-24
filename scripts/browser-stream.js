@@ -1,3 +1,4 @@
+import { enter } from "./browser-session.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { appFor } from "../src/app.js";
@@ -46,6 +47,7 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await enter(page, "http://127.0.0.1:" + server.address().port);
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.waitForSelector(".empty", { state: "attached" });
     await page.evaluate(() => {
