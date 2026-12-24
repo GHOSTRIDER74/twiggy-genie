@@ -1,10 +1,12 @@
 # Twiggy Genie
 
+**Live app:** [twiggygenie.duckdns.org](https://twiggygenie.duckdns.org) · **MCP endpoint:** `https://twiggygenie.duckdns.org/mcp` ([get a test token](#connect-an-mcp-client))
+
 Browse all 3,000 dishes from 120 simulated restaurants across six Indian cities. Try “Something spicy under ₹300 in 30 minutes, no peanuts” in Genie or connect an MCP client directly. Both use the same eight tools and the same checkout rules.
 
 ![Genie on desktop with the chat composer, food suggestions and empty cart](docs/genie.png)
 
-[Architecture](ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
+[Architecture](ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md) · [AWS deployment](docs/DEPLOY-AWS.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
 
 ## Dish cards and live tracking
 
@@ -81,7 +83,8 @@ See [the conversation tests](test/reasoning.test.js) for more examples, includin
 | Safety | Server checks enforce the profile, budget, restaurant availability, expiry and a second confirmation above ₹2,000. Raw restaurant descriptions are excluded. |
 | Chat extras | Streaming, tool traces, memory, time-based picks, dish cards, live delivery timelines, Hinglish and browser-dependent voice controls are implemented. |
 | Group ordering | Invite links, live cart updates, individual restrictions and host checkout tested with separate desktop and mobile sessions. |
-| Remaining work | Weather suggestions, public deployment and hosted tests remain pending. |
+| Hosting | Live on one AWS server since 25 December 2026. Checks from outside the server covered all eight MCP tools, token refusal, order confirmation, isolation between users and streamed Gemini chat. |
+| Remaining work | Weather suggestions. On the live server, Groq fallback, browser sign-up and data surviving a restart are still to be checked. |
 
 ## Run locally
 
@@ -166,7 +169,7 @@ The browser uses an HttpOnly session cookie and a same-origin request header. Go
 
 ## Connect an MCP client
 
-Use Streamable HTTP at `http://localhost:3000/mcp`. Mint a new identity with the following request. The response is `{"token":"..."}`. Use that token as `Authorization: Bearer TOKEN` on every request. Tokens expire after 24 hours.
+Use Streamable HTTP at `https://twiggygenie.duckdns.org/mcp`, or `http://localhost:3000/mcp` for a local server. Mint a new identity with the following request. The response is `{"token":"..."}`. Use that token as `Authorization: Bearer TOKEN` on every request. Tokens expire after 24 hours.
 
 ```http
 POST /api/eval/token
@@ -177,10 +180,10 @@ Content-Type: application/json
 
 Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`. Cities are Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergens are `peanut`, `tree_nut`, `dairy`, `egg`, `soy`, `gluten` and `shellfish`. Unknown tags are rejected. Optional profile fields include `address`, `lat` and `lng`. Supply coordinates as a pair. A text address alone uses the city centre for ETA.
 
-With the server running, use a second PowerShell terminal. This flow was checked with the official MCP Inspector CLI.
+Run this in PowerShell. For a local server, start it first and set `$base` to `http://localhost:3000`. This flow was checked locally with the official MCP Inspector CLI.
 
 ```powershell
-$base = "http://localhost:3000"
+$base = "https://twiggygenie.duckdns.org"
 $body = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 $auth = Invoke-RestMethod "$base/api/eval/token" -Method Post -ContentType application/json -Body $body
 npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $($auth.token)" --method tools/list
@@ -316,6 +319,7 @@ The chat endpoint emits newline-delimited JSON. A `model` event names the matchi
 | Shared group orders | Codex implemented invitations, group membership, search, conversational controls, live updates, per-diner checks and host checkout. | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit |
 | Runtime models | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority. | Separate live provider checks and the published evaluation reports |
 | Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft. | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes |
+| Deployment | Claude reviewed the production setup, drafted the [AWS deployment page](docs/DEPLOY-AWS.md) and this README update, and guided the server setup. | Container and HTTPS proxy test on a separate Linux machine, then checks against the live address |
 
 The AI usage log describes development assistance and runtime use. The [walkthrough](docs/WALKTHROUGH.md) explains the engineering choices. The [submission draft](docs/SUBMISSION.md) includes the three-line summary and remaining hosted checks. Run `npm run check:history` from a full clone for a local scan of common secret patterns, configured keys and sensitive filenames.
 
@@ -323,4 +327,4 @@ The AI usage log describes development assistance and runtime use. The [walkthro
 
 For a hosted model, set `CHAT_COMPLETIONS_URL` to an HTTPS OpenAI-compatible chat completions endpoint, `CHAT_MODEL` to a model with streaming and function calls, and `CHAT_API_KEY` in the server environment. The configured provider can receive the current request and up to two preceding user messages for semantic matching. Use demo information only. Set `GENIE_MODE=custom` when using this configuration alongside cloud keys.
 
-Production runs one instance with a persistent SQLite volume. Set `PUBLIC_ORIGIN` to the exact HTTPS origin and `DB_PATH` to an absolute file path. Initialize a new volume once with `npm run db:init`. Production startup fails if the expected database is missing. Use `/ready` for traffic checks and `/health` for liveness. See the [operations guide](docs/OPERATIONS.md) for Docker commands, trusted proxy settings, request limits and verified backup and recovery. No public deployment has been made.
+Production runs one instance with a persistent SQLite volume. Set `PUBLIC_ORIGIN` to the exact HTTPS origin and `DB_PATH` to an absolute file path. Initialize a new volume once with `npm run db:init`. Production startup fails if the expected database is missing. Use `/ready` for traffic checks and `/health` for liveness. See the [operations guide](docs/OPERATIONS.md) for Docker commands, trusted proxy settings, request limits and verified backup and recovery. The [live app](https://twiggygenie.duckdns.org) runs this way on AWS. See the [deployment steps](docs/DEPLOY-AWS.md).

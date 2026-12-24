@@ -3,7 +3,7 @@
 ## Links
 
 - [Public repository](https://github.com/GHOSTRIDER74/twiggy-genie)
-- The live HTTPS URL is pending. Submit the web app’s root URL after completing the hosted checks below.
+- [Live app](https://twiggygenie.duckdns.org). Submit this root URL after completing the hosted checks below.
 
 ## Three lines for the form
 
