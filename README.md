@@ -6,6 +6,18 @@ Browse all 3,000 dishes from 120 simulated restaurants across six Indian cities.
 
 [Architecture](ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md) · [Demo and walkthrough](docs/WALKTHROUGH.md) · [Hybrid results](eval-hybrid.json) · [Local LLM results](eval-local.json) · [Rules-only baseline](eval-results.json)
 
+## Dish cards and live tracking
+
+![Breakfast recommendations in Genie](docs/picks.png)
+
+Try **Picks for now** or ask “What should I eat right now?” in Genie. Returning customers with a recent solo order see **My usual** in that shortcut and can still type the question. Each card shows the restaurant, dish rating, total for the selected portions, delivery estimate, diet, spice and listed allergens. [Generated illustrations](docs/DISH-ART.md) are examples. The menu cannot verify kitchen cross-contact.
+
+**Add** selects the numbered option. Personal orders still need a preview and approval. In a shared order it edits your own items, and only the host can review and place the order. A new list or a cart change invalidates earlier selections.
+
+Genie and Explore use Indian Standard Time for the six delivery cities. Breakfast starts at 5 am, lunch at 11 am, snacks at 4 pm, dinner at 7 pm and late-night picks at 11 pm. These are suggestions based on dish names. Try “cheapest breakfast under ₹350” at dinner to override the time. The server still checks restaurant availability, personal restrictions and budget.
+
+The [mobile timeline](docs/order-progress.png) follows the simulator through five stages. The cart panel, status messages, Orders and the group view use updates from the server. A cancellation stops the timeline. The simulator advances every 30 seconds, independently of the menu’s travel and preparation estimate. Motion effects respect the device’s reduced-motion setting.
+
 ## Group orders
 
 ![Genie chat with a live group summary and separate personal cart](docs/group-chat.png)
@@ -67,9 +79,9 @@ See [the conversation tests](test/reasoning.test.js) for more examples, includin
 | Commerce and identity | Local tests cover registration, sign-in, SQLite persistence, profile isolation, constrained search, cart and simulated orders. Google sign-in uses mock verification in tests. |
 | MCP and Genie | All eight tools use Streamable HTTP. Genie supports multi-turn changes, clarification and a preview before checkout. External clients supply bearer tokens. |
 | Safety | Server checks enforce the profile, budget, restaurant availability, expiry and a second confirmation above ₹2,000. Raw restaurant descriptions are excluded. |
-| Chat extras | Streaming output, tool traces, memory, SSE status updates, Hinglish and browser-dependent speech input and output are implemented. |
+| Chat extras | Streaming, tool traces, memory, time-based picks, dish cards, live delivery timelines, Hinglish and browser-dependent voice controls are implemented. |
 | Group ordering | Invite links, live cart updates, individual restrictions and host checkout tested with separate desktop and mobile sessions. |
-| Remaining work | Automatic weather and time suggestions, public deployment and hosted tests remain pending. |
+| Remaining work | Weather suggestions, public deployment and hosted tests remain pending. |
 
 ## Run locally
 
@@ -229,7 +241,7 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | Task success                              |           35/40 (87.5%) |
 | Cases with measured constraint violations |                    0/40 |
 | Mean MCP calls per task                   |                    4.00 |
-| Mean elapsed time per task                |                25.68 ms |
+| Mean elapsed time per task                |                26.93 ms |
 | Model cost per task                       |                      $0 |
 
 The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
@@ -238,8 +250,9 @@ The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violation
 
 | Command                | What it verifies                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`             | 164 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
+| `npm test`             | 173 checks including the 40 scenario tests and 17 adversarial and memory tests                 |
 | `npm run test:groups` | 22 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout |
+| `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion |
 | `npm run browser:groups` | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation |
 | `npm run test:production` | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses |
 | `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
@@ -299,7 +312,7 @@ The chat endpoint emits newline-delimited JSON. A `model` event names the matchi
 | Stage | AI assistance | How the work was checked |
 | --- | --- | --- |
 | Commerce and MCP | Codex helped design and implement the API, database, tools, validation and tests. | MCP SDK, Inspector, owner isolation, cart revision and expiry tests |
-| Chat and interface | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines. | Desktop and phone browser tests, streaming and prompt-injection checks |
+| Chat and interface | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines and [46 dish families](docs/DISH-ART.md). Codex implemented time-based ranking, cards, transitions and the live timeline. | Desktop and phone browser tests, streaming and prompt-injection checks |
 | Shared group orders | Codex implemented invitations, group membership, search, conversational controls, live updates, per-diner checks and host checkout. | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit |
 | Runtime models | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority. | Separate live provider checks and the published evaluation reports |
 | Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft. | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes |

@@ -161,7 +161,7 @@ export function createExplore({
       return `<button class="pick" data-menu="${r.id}" data-focus="${d.id}"><strong>${h(d.name)}</strong>
       <span>${h(r.name)}</span><span>${money(d.price)} · ${d.eta_minutes} min · Spice ${d.spice_level}/5</span></button>`;
     });
-    return `<section class="picks"><h2>${icon("sparkles")}${data.personalized ? "Picked for your tastes" : "Genie’s picks"}</h2><div>${cards.join("")}</div></section>`;
+    return `<section class="picks"><h2>${icon("sparkles")}${data.personalized ? "Picked for your tastes" : data.meal ? h(data.meal) + " picks · IST" : "Genie’s picks"}</h2><div>${cards.join("")}</div></section>`;
   }
   function render() {
     const f = filters,

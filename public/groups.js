@@ -1,3 +1,4 @@
+import { timeline } from "./presentation.js";
 import { art } from "./explore.js";
 export function groupUI({
   api,
@@ -203,7 +204,7 @@ export function groupUI({
    <p>Filtered for you, the host and everyone’s listed allergens. Cross-contact is unverified.</p>
    <input type="search" id="groupSearch" aria-label="Search group menu" placeholder="Search this menu" value="${h(search)}">
    <div id="gListings"></div>`
-      : `<div class="g-intro">${icon("receipt-text")}<h3>${g.status === "CANCELLED" ? "Order cancelled" : "Order submitted"}</h3><p>${g.host ? "Your order is in Orders." : "The host manages this order."} Status updates appear here.</p></div>`
+      : `<div class="g-intro">${icon("receipt-text")}<h3>${g.status === "CANCELLED" ? "Order cancelled" : "Order submitted"}</h3><p>${g.host ? "Your order is in Orders." : "The host manages this order."} Status updates appear here.</p>${timeline(g.status)}</div>`
   }
   </section>
   <section id="gCart"><div class="row"><h3>${approval ? "Review order" : "Shared cart"}</h3><span class="spacer"></span><span class="g-role">${g.host ? "Host" : "Guest"}</span></div>

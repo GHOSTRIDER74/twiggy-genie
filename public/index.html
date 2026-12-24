@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/explore.css" />
     <link rel="stylesheet" href="/groups.css" />
+    <link rel="stylesheet" href="/presentation.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -101,8 +102,8 @@
                 <i data-icon="flame"></i>Spicy under ₹300</button
               ><button data-prompt="Find a meal within 25 minutes">
                 <i data-icon="timer"></i>In 25 min</button
-              ><button id="usual" data-prompt="Surprise me">
-                <i data-icon="sparkles"></i>Surprise me
+              ><button id="usual" data-prompt="What should I eat right now?">
+                <i data-icon="sparkles"></i>Picks for now
               </button>
             </div>
             <form id="composer">
@@ -151,7 +152,7 @@
           </button>
         </div>
         <div id="cart"></div>
-        <div id="tracking"></div>
+        <div id="tracking" aria-live="polite" aria-atomic="true"></div>
         <section class="prefs">
           <div class="row">
             <i data-icon="sliders-horizontal"></i

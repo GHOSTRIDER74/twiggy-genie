@@ -1,3 +1,4 @@
+import { currentPick, recommendationCards } from "./cards.js";
 import { groupChat } from "./group-chat.js";
 import { groupMarker } from "./groups.js";
 import { z } from "zod";
@@ -13,6 +14,12 @@ import { invoke } from "./commerce.js";
 const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
   personal: z.boolean().optional(),
+  pick: z
+    .strictObject({
+      setId: z.string().regex(/^[\w-]{32}$/),
+      number: z.number().int().min(1).max(5),
+    })
+    .optional(),
   expectedGroup: z.string().max(32).optional(),
   explore: z
     .strictObject({
@@ -43,8 +50,8 @@ export function mount(app, db, recommend) {
   });
   const active = (app.locals.turns = new Set());
   app.post("/api/chat", async (req, res) => {
-    const { text, conversation, explore, personal, expectedGroup } =
-      input.parse(req.body);
+    const request = input.parse(req.body);
+    const { text, conversation, explore, personal, expectedGroup } = request;
     const uid = req.uid;
     ensure(!active.has(uid), "BUSY", "Please wait for the last response.", 409);
     ensure(
@@ -54,6 +61,12 @@ export function mount(app, db, recommend) {
       503,
     );
     const state = db.conversation(uid, conversation);
+    ensure(
+      currentPick(state, request),
+      "STALE",
+      "These recommendations have changed. Ask for fresh options.",
+      409,
+    );
     const controller = new AbortController();
     const { signal } = controller;
     res.once("close", () => controller.abort());
@@ -114,6 +127,7 @@ export function mount(app, db, recommend) {
         shared ??
         (await respond(text, {
           state,
+          now: db.clock(),
           explore,
           call,
           profile,
@@ -156,11 +170,14 @@ export function mount(app, db, recommend) {
       const fullText = introduction
         ? introduction + "\n\n" + result.text
         : result.text;
+      const cards = recommendationCards(result, state);
       state.turns = [
         ...(state.turns ?? []),
         {
           user: /#join=/i.test(text) ? "Group invitation" : text,
           reply: fullText,
+          cards,
+          cardIntro: cards ? introduction : undefined,
           kind: result.kind,
           ...(shared ? { shared: true } : {}),
         },
@@ -177,6 +194,7 @@ export function mount(app, db, recommend) {
         type: "done",
         kind: result.kind,
         options: result.options,
+        cards,
         group: scope(state),
         groupInvite: result.groupInvite,
         copyInvite: result.copyInvite,

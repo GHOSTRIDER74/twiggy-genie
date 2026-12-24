@@ -16,6 +16,7 @@ import {
 import { exploreTurn, chatConflict } from "./explore.js";
 import { diagnose, proposeAlternative } from "./availability.js";
 import { constrain } from "./food-intent.js";
+import { mealRequest } from "./meals.js";
 import { rankSuggestions } from "./memory.js";
 import { followUp } from "./choices.js";
 import { parse } from "./intent.js";
@@ -609,7 +610,22 @@ export async function respond(text, ctx) {
     /(?:in the mood for|i fancy|craving|mood hai|something like|reminds me of|made (?:with|of)|stuffed with|filled with|chahiye|hungry for|split between|pair of|couple of|half an hour|quarter of an hour)/.test(
       raw,
     );
+  const timing =
+    mealRequest(s, ctx.now ?? Date.now()) ??
+    (refined && state.discovery?.meal
+      ? mealRequest(state.discovery.meal, ctx.now ?? Date.now())
+      : undefined);
+  const timeBrowse =
+    !!timing &&
+    !/\b(?:add|order|remove|swap|replace|delete|change|make it|buy|send|get me|bring|instead)\b/.test(
+      s,
+    ) &&
+    (timing.automatic ||
+      /^(?:breakfast|lunch|dinner|snacks?|late[ -]night|nashta)\b|\b(?:show|suggest|recommend|ideas|options|what|picks)\b/.test(
+        s,
+      ));
   const shouldExtract =
+    (!timeBrowse || semantic) &&
     (!literalQuery ||
       (descriptive && ["rice", "vada", "chicken"].includes(literalQuery))) &&
     !cuisine &&
@@ -680,6 +696,7 @@ export async function respond(text, ctx) {
           ? context.cuisine
           : undefined);
   const browsing =
+    timeBrowse ||
     discoveryOnly ||
     /\bspiciest\b/.test(s) ||
     !!plan ||
@@ -874,9 +891,12 @@ export async function respond(text, ctx) {
       a.best_match.eta_minutes - b.best_match.eta_minutes,
   );
   const prefs = browsing ? (ctx.memory?.preferences() ?? {}) : {};
+  const meal =
+    browsing && !targetRestaurant && !query ? timing?.meal : undefined;
   const rerank =
     browsing &&
-    (context.goals.length ||
+    (meal ||
+      context.goals.length ||
       priority ||
       /\bspiciest\b/.test(s) ||
       Object.values(prefs).some(Boolean));
@@ -918,16 +938,21 @@ export async function respond(text, ctx) {
       };
     return preview(cartAfter);
   }
+  // A named meal narrows the eligible pool when possible. An implicit meal
+  // only breaks ties after explicit priorities and saved preferences.
+  const matchesMeal = meal ? pool.filter((d) => meal.dishes.test(d.name)) : [];
+  const ranked = matchesMeal.length && !timing.automatic ? matchesMeal : pool;
+  if (meal && !timing.automatic) context.meal = meal.name.toLowerCase();
   if (rerank) {
-    rankSuggestions(pool, prefs, priority);
+    rankSuggestions(ranked, prefs, priority, meal);
     if (context.goals.length && !priority)
-      pool.sort((a, b) => matchScore(b, context) - matchScore(a, context));
+      ranked.sort((a, b) => matchScore(b, context) - matchScore(a, context));
   }
   if (/\bspiciest\b/.test(s))
-    pool.sort((a, b) => b.spice_level - a.spice_level);
+    ranked.sort((a, b) => b.spice_level - a.spice_level);
   const suggestions = [];
   const seen = new Set();
-  for (const d of pool) {
+  for (const d of ranked) {
     const family = d.name.split(" (")[0];
     if (seen.has(family)) continue;
     seen.add(family);
@@ -940,6 +965,15 @@ export async function respond(text, ctx) {
     const preferences = Object.values(prefs).filter(Boolean);
     const reason = [
       rationale,
+      meal && suggestions.some((d) => meal.dishes.test(d.name))
+        ? timing.automatic
+          ? meal.name + " picks for now (IST)."
+          : meal.name + " ideas."
+        : meal && !timing.automatic
+          ? "No " +
+            meal.name.toLowerCase() +
+            " matches within your limits. Here are other eligible dishes."
+          : "",
       preferences.length
         ? "I ranked matches using your saved tastes (" +
           preferences.join(", ") +
@@ -979,7 +1013,8 @@ export async function respond(text, ctx) {
         lines.join("\n") +
         "\nWhich option would you like?",
       {
-        grounded: !!(contextual || context.nutrition || refined),
+        cardLead: reason || "Which dish would you like?",
+        grounded: !!(contextual || context.nutrition || refined || meal),
         options: suggestions.map((d) => d.name),
       },
     );

@@ -1,5 +1,6 @@
 import { currentRoom, groupInfo, nickname } from "./groups.js";
 import { Problem } from "./catalog.js";
+import { mealRequest } from "./meals.js";
 import { parse } from "./intent.js";
 import { boundary } from "./dialogue.js";
 import { chatConflict } from "./explore.js";
@@ -597,9 +598,14 @@ async function dishes(
     /^(?:(?:the |our |my |group )*(?:menu|dishes|options|food)|what(?:'s| is) available|what can i (?:eat|add)|more|show more|something|surprise me)$/.test(
       term,
     );
+  const timing = more
+    ? mealRequest(options.meal ?? "", ctx.db.clock())
+    : !selected && !command && !swap && !input.query
+      ? mealRequest(q, ctx.db.clock())
+      : undefined;
   const query = more
     ? options.query
-    : browsing || selected
+    : browsing || selected || timing
       ? ""
       : (input.query ??
         (input.heatRequested ||
@@ -616,6 +622,9 @@ async function dishes(
       !chatConflict(d, filters) &&
       (selected ? d.id === selected.id : norm(d.name).includes(query)),
   );
+  const meal = timing?.meal;
+  const matchesMeal = meal && list.filter((d) => meal.dishes.test(d.name));
+  if (matchesMeal?.length) list = matchesMeal;
   const exact = list.filter((d) => norm(d.name) === term);
   if (!selected && exact.length) list = exact;
   if (!list.length)
@@ -639,7 +648,8 @@ async function dishes(
   const items = list.slice(offset, offset + 5);
   s.options = {
     revision: cart.revision,
-    items: items.map((d) => ({ id: d.id })),
+    items: items.map((d) => ({ id: d.id, eta_minutes: d.eta_minutes })),
+    meal: meal?.name.toLowerCase(),
     query,
     count,
     replace,
@@ -666,6 +676,20 @@ async function dishes(
       ),
     {
       kind: "options",
+      cardLead: meal
+        ? matchesMeal.length
+          ? meal.name +
+            " picks at " +
+            r.name +
+            (timing.automatic ? " (IST)." : ".")
+          : "No " +
+            meal.name.toLowerCase() +
+            " matches. Other eligible dishes at " +
+            r.name +
+            "."
+        : replace
+          ? "Choose a replacement for " + original.name + "."
+          : "Choose a dish for your group order.",
       options: items.map((d) => d.name + " · ₹" + d.price * count),
       prompts: s.options.next ? ["Show more"] : [],
     },

@@ -8,6 +8,8 @@ Show the diagram in [ARCHITECTURE.md](../ARCHITECTURE.md). Open [Genie](http://l
 
 Try “make it two”. The limit prevents the update. Say “yes” to demonstrate that a rejected edit cleared conversational approval. Use **Review order** to get a fresh preview, say “yes”, then track the order. Cancel within 60 seconds to demonstrate cancellation.
 
+Start a fresh chat with “What should I eat right now?” and compare the cards with “Show me the cheapest breakfast”. Show how the displayed rating, allergens, price and ETA come from menu records. Use **Add**, inspect the tool trace and confirm a simulated order. Point out the difference between the estimated delivery time and the accelerated simulator in Orders.
+
 ## 4–8 minutes · Ask versus act
 
 Start a new chat and open **Explore**. Switch the browsing city and point out that the header still shows the original delivery city. Return to Bengaluru, choose spice level 0 and open Chaat Hub 1. Use **Ask Genie** on Idli Sambar (Regular), then say “add it”. The trace should resolve D0013 even though D0022 has the same name. Show the preview, then clear the cart.

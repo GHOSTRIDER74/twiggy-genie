@@ -120,7 +120,7 @@ export function memoryFor(db, uid) {
 }
 
 // Rank only items that passed the live MCP filters.
-export function rankSuggestions(rows, prefs, priority) {
+export function rankSuggestions(rows, prefs, priority, meal) {
   const score = (d) =>
     Number(d.name.split(" (")[0] === prefs.dish) * 8 +
     Number(d.cuisine === prefs.cuisine) * 4 +
@@ -145,6 +145,9 @@ export function rankSuggestions(rows, prefs, priority) {
       by(a, priority) - by(b, priority) ||
       score(b) - score(a) ||
       by(a, prefs.priority) - by(b, prefs.priority) ||
+      (meal
+        ? Number(meal.dishes.test(b.name)) - Number(meal.dishes.test(a.name))
+        : 0) ||
       b.rating - a.rating ||
       a.eta_minutes - b.eta_minutes ||
       a.price - b.price,

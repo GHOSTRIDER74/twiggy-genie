@@ -157,6 +157,12 @@ When the search has no result, [availability.js](src/availability.js) checks the
 
 Almost all actions flow through the same MCP client. Genie uses the authenticated profile and recent order history as context for preferences and “my usual”. The final cart payload and SSE snapshots are direct owner-scoped reads. No bearer token or confirmation ID appears in the chat trace.
 
+### Time-based ranking and numbered cards
+
+[Meal windows](src/meals.js) use the server clock in Asia/Kolkata. Explicit meal names take precedence over the current hour. A named meal narrows the already eligible set when there are matches. Otherwise the agent labels alternatives. For automatic picks the meal is a ranking hint after explicit priorities and personal preferences. The catalogue has no meal tags, so these rules use dish name families. Time of day never changes `is_open` or bypasses an MCP filter.
+
+[Card data](src/cards.js) comes from the numbered choices and the pinned catalogue, independently of model prose. The final chat event contains the plain response for text clients and a structured list for the browser. A click sends the list ID and position with the same “Option N” turn as a typed choice. The server checks the list against the authenticated conversation before resolving the number. This prevents a stale tab from choosing a different dish at the same position. The personal and group paths still verify cart revisions, quantities and permission to write. The list ID cannot authorize checkout.
+
 ## Model routing and streaming
 
 Each matching or writing phase starts with Gemini. A failed request, invalid tool response, disallowed prose or broken stream can trigger one Groq attempt. A valid abstention ends the search. Cancelling the browser request stops failover. The router only retries inference. All cart writes, preview IDs, high-value challenges and order placement stay in the commerce path. Local mode has its own loopback-only transport and uses no cloud credentials.

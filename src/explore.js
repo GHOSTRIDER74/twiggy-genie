@@ -7,6 +7,7 @@ import {
   menus,
   restaurants,
 } from "./catalog.js";
+import { mealAt } from "./meals.js";
 import { rankSuggestions } from "./memory.js";
 
 // Share eligibility between catalogue badges and chat. Commerce revalidates each write.
@@ -42,10 +43,10 @@ function blocked(r, d, p, cart, f) {
 function venue(r, p) {
   return details(r, r.city === p.city ? p : { city: r.city });
 }
-function topPicks(pool, prefs) {
+function topPicks(pool, prefs, meal) {
   const seen = new Set(),
     picks = [];
-  for (const d of rankSuggestions(pool, prefs)) {
+  for (const d of rankSuggestions(pool, prefs, undefined, meal)) {
     const name = d.name.split(" (")[0];
     if (seen.has(name)) continue;
     seen.add(name);
@@ -55,7 +56,14 @@ function topPicks(pool, prefs) {
   return picks;
 }
 
-export function exploreCity(city, p, cart, f = {}, prefs = {}) {
+export function exploreCity(
+  city,
+  p,
+  cart,
+  f = {},
+  prefs = {},
+  now = Date.now(),
+) {
   const pool = [];
   const rows = restaurants
     .filter((r) => r.city === city)
@@ -72,12 +80,17 @@ export function exploreCity(city, p, cart, f = {}, prefs = {}) {
       });
       return { ...info, dishes };
     });
-  const picks = topPicks(pool, prefs).map((d) => d.id);
+  const meal = mealAt(now);
+  const shortlist = topPicks(pool, prefs, meal);
+  const picks = shortlist.map((d) => d.id);
   return {
     city,
     restaurants: rows,
     picks,
     personalized: Object.values(prefs).some(Boolean),
+    meal: shortlist.some((d) => meal.dishes.test(d.name))
+      ? meal.name
+      : undefined,
   };
 }
 

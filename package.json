@@ -23,6 +23,7 @@
     "seed": "node scripts/seed.js",
     "test:groq": "node --env-file-if-exists=.env scripts/test-routes.js",
     "test:qwen": "node --env-file-if-exists=.env scripts/test-routes.js --local",
+    "browser:presentation": "node scripts/browser-presentation.js",
     "browser:groups": "node scripts/browser-groups.js && node scripts/browser-group-chat.js",
     "test:groups": "node --test test/groups.test.js test/group-chat.test.js",
     "browser:reasoning": "node scripts/browser-reasoning.js",

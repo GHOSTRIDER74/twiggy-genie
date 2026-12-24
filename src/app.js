@@ -167,6 +167,7 @@ export function appFor(
         invoke(db, req.uid, "view_cart", {}),
         filters,
         memoryFor(db, req.uid).preferences(),
+        db.clock(),
       ),
     );
   });

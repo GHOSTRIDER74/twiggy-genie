@@ -1,3 +1,4 @@
+import { renderCards, timeline } from "./presentation.js";
 import { groupUI } from "./groups.js";
 import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
@@ -120,7 +121,9 @@ function showProfile() {
     "Budget per order <strong>" + money(profile.budget) + "</strong>";
 }
 function showCart(c) {
-  if (!c || (cart && c.revision < cart.revision)) return;
+  // Chat and the event stream can deliver the same revision. Keep focus and
+  // avoid replaying entry animations when only a delivery status changed.
+  if (!c || (cart && c.revision <= cart.revision)) return;
   if (cart && cart.revision !== c.revision) {
     $("count").classList.remove("pop");
     void $("count").offsetWidth;
@@ -169,7 +172,11 @@ function showCart(c) {
 }
 function orderHTML(o) {
   return (
-    '<div class="line"><strong>' +
+    '<div class="line" data-order="' +
+    escapeHTML(o.order_id) +
+    '" data-status="' +
+    escapeHTML(o.status) +
+    '"><strong>' +
     escapeHTML(o.restaurant.name) +
     " · " +
     money(o.total) +
@@ -187,6 +194,7 @@ function orderHTML(o) {
     label(o.status.toLowerCase()) +
     " · " +
     new Date(o.placed_at).toLocaleTimeString() +
+    timeline(o.status) +
     "</div>"
   );
 }
@@ -195,34 +203,61 @@ function showOrders(list) {
     prev = orders[0];
   orders = list;
   const recent = orders.some((o) => !o.group_id && o.status !== "CANCELLED");
-  $("usual").dataset.prompt = recent ? "My usual" : "Surprise me";
+  $("usual").dataset.prompt = recent
+    ? "My usual"
+    : "What should I eat right now?";
   $("usual").innerHTML =
     icon(recent ? "history" : "sparkles") +
-    (recent ? "My usual" : "Surprise me");
+    (recent ? "My usual" : "Picks for now");
   icons();
   if (!o) {
     $("tracking").replaceChildren();
     return;
   }
+  if ($("dialog").open && $("content").querySelector(".order-history")) {
+    const rows = $("content").querySelector(".order-history");
+    const existing = Array.from(rows.children);
+    for (const order of list) {
+      const element = existing.find(
+        (node) => node.dataset.order === order.order_id,
+      );
+      if (element && element.dataset.status !== order.status)
+        element.outerHTML = orderHTML(order);
+    }
+    icons();
+  }
+  if (prev?.order_id === o.order_id && prev.status === o.status) return;
   const status = label(o.status.toLowerCase());
   $("tracking").innerHTML =
-    '<div class="track"><strong>' +
+    '<div class="track order-progress ' +
+    (o.status === "CANCELLED" ? "cancelled" : "") +
+    '"><div class="status-title"><strong>' +
     status +
-    "</strong><p>" +
+    "</strong><span>Simulated delivery</span></div><p>" +
     escapeHTML(o.restaurant.name) +
     " · " +
     money(o.total) +
     "</p>" +
+    timeline(o.status) +
     (["PLACED", "ACCEPTED"].includes(o.status)
       ? '<button class="action" data-prompt="Cancel my order">Cancel order</button>'
       : "") +
     "</div>";
+  icons();
   if (prev?.order_id === o.order_id && prev.status !== o.status) {
     const update = document.createElement("div");
     update.className = "track";
+    const scroll = $("scroll");
+    const pinned =
+      scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 140;
     update.textContent = o.restaurant.name + " · " + status;
+    const prior = $("messages").lastElementChild;
+    if (prior?.dataset.order === o.order_id) prior.remove();
+    update.dataset.order = o.order_id;
+    update.insertAdjacentHTML("beforeend", timeline(o.status));
     $("messages").append(update);
-    bottom();
+    icons();
+    if (pinned) bottom();
   }
 }
 async function listen() {
@@ -364,7 +399,7 @@ $("chatTab").onclick = () => switchView(false);
 $("exploreTab").onclick = () => {
   if (!busy) switchView(true);
 };
-async function send(text, exploreTarget, personal) {
+async function send(text, exploreTarget, personal, pick) {
   if (busy || !text.trim() || !profile) return;
   const invite = text
     .trim()
@@ -380,7 +415,10 @@ async function send(text, exploreTarget, personal) {
   $("welcome").hidden = true;
   $("messages")
     .querySelectorAll("button")
-    .forEach((b) => b.remove());
+    .forEach((b) => {
+      if (b.dataset.pick) b.disabled = true;
+      else b.remove();
+    });
   const sent = document.createElement("div"),
     reply = document.createElement("div");
   sent.className = "sent";
@@ -415,6 +453,7 @@ async function send(text, exploreTarget, personal) {
         conversation,
         explore: exploreTarget,
         personal,
+        pick,
         expectedGroup: chatGroup?.id ?? (chatGroup ? "setup" : ""),
       }),
       (line) => {
@@ -498,7 +537,11 @@ async function send(text, exploreTarget, personal) {
     }
     await buffer.finish();
     const pinned = nearBottom();
-    receipt.textContent = receiptText || e.text;
+    receipt.textContent = e.cards?.lead || receiptText || e.text;
+    if (e.cards) {
+      renderCards(receipt, e.cards, { money, h: escapeHTML });
+      icons();
+    }
     summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
     reply.querySelector("details").hidden = !count;
     if (e.model) {
@@ -538,9 +581,10 @@ async function send(text, exploreTarget, personal) {
         ),
         promptButton("Not now", "no"),
       );
-    e.options?.forEach((name, i) =>
-      actions.append(promptButton(name, "Option " + (i + 1))),
-    );
+    if (!e.cards)
+      e.options?.forEach((name, i) =>
+        actions.append(promptButton(name, "Option " + (i + 1))),
+      );
     e.prompts?.forEach((text) => actions.append(promptButton(text, text)));
     if (e.shared && e.group && !["preview", "challenge"].includes(e.kind)) {
       const button = document.createElement("button");
@@ -596,6 +640,11 @@ $("clear").onclick = () => send("Clear cart", undefined, true);
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || busy || !profile) return;
+  if (b.dataset.pick)
+    return send("Option " + b.dataset.pick, undefined, undefined, {
+      setId: b.dataset.set,
+      number: Number(b.dataset.pick),
+    });
   if (b.dataset.prompt)
     send(
       b.dataset.prompt,
@@ -626,9 +675,13 @@ $("history").onclick = async () => {
     const history = await api("orders");
     modal(
       "Your orders",
-      history.map(orderHTML).join("") ||
-        "<p>Your placed orders will appear here.</p>",
+      history.length
+        ? '<div class="order-history">' +
+            history.map(orderHTML).join("") +
+            "</div>"
+        : "<p>Your placed orders will appear here.</p>",
     );
+    icons();
   } catch (e) {
     notice(e.message);
   }
@@ -888,7 +941,13 @@ try {
     reply.innerHTML =
       '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><div class="text"></div>';
     const output = reply.querySelector(".text");
-    const parts = turn.reply.split("\n\n");
+    const parts = turn.cards
+      ? [
+          turn.cardIntro,
+          turn.cards.lead ||
+            turn.reply.slice(turn.cardIntro?.length ?? 0).trim(),
+        ]
+      : turn.reply.split("\n\n");
     if (parts.length === 2) {
       for (const [i, part] of parts.entries()) {
         const block = document.createElement("div");
@@ -897,8 +956,15 @@ try {
         output.append(block);
       }
     } else output.textContent = turn.reply;
+    if (turn.cards)
+      renderCards(output.lastElementChild, turn.cards, {
+        money,
+        h: escapeHTML,
+        active: turn === turns.at(-1),
+      });
     $("messages").append(sent, reply);
   }
+  icons();
   bottom();
   new ResizeObserver(() => bottom()).observe($("scroll"));
   $("exploreTab").disabled = false;
