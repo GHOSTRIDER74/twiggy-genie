@@ -11,21 +11,25 @@ export function joinSpeech(before, spoken) {
 
 // Receipts are written to be read on screen. Expand the symbols a voice would skip or misread.
 export function speakable(text) {
-  return text
-    .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
-    .replace(/[“”"]/g, "")
-    .replace(
-      /₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g,
-      (_, n) => n.replaceAll(",", "") + " rupees",
-    )
-    .replace(/(\d+) × /g, "$1 ")
-    .replace(/(\d+)\/5\b/g, "$1 out of 5")
-    .replace(/(\d+) min\b/g, "$1 minutes")
-    .replace(/^(\d+)\. /gm, "Option $1: ")
-    .replace(/ [·—] /g, ", ")
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s));
+  return (
+    text
+      .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
+      .replace(/[“”"<>]/g, "")
+      // Edge's online voices reject markup characters.
+      .replace(/\s*&\s*/g, " and ")
+      .replace(
+        /₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g,
+        (_, n) => n.replaceAll(",", "") + " rupees",
+      )
+      .replace(/(\d+) × /g, "$1 ")
+      .replace(/(\d+)\/5\b/g, "$1 out of 5")
+      .replace(/(\d+) min\b/g, "$1 minutes")
+      .replace(/^(\d+)\. /gm, "Option $1: ")
+      .replace(/ [·—] /g, ", ")
+      .split(/\n+|(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => /[\p{L}\p{N}]/u.test(s))
+  );
 }
 
 const score = (v) =>
@@ -155,19 +159,77 @@ export function dictation({
   return { stop: drop };
 }
 
-export function speaker() {
+export function speaker(notice) {
   const synth = window.speechSynthesis;
   // Chrome loads voices in the background after the first request.
   synth?.getVoices();
   // Chrome can drop the end event of an utterance nobody references.
-  let queue = [];
+  let queue = [],
+    timer;
+  const failed = new Set();
   const voices = () => rankVoices(synth?.getVoices() ?? []);
-  const voice = () =>
-    voices().find((v) => v.voiceURI === localStorage.voice) ?? voices()[0];
+  function voice() {
+    const usable = voices().filter((v) => !failed.has(v.voiceURI));
+    return usable.find((v) => v.voiceURI === localStorage.voice) ?? usable[0];
+  }
   const rate = () => Number(localStorage.voiceRate) || 1.2;
   function stop() {
+    clearTimeout(timer);
     queue = [];
-    synth?.cancel();
+    // An idle cancel can swallow the next speak call in some browsers.
+    if (synth?.speaking || synth?.pending) synth.cancel();
+  }
+  function start(sentences, chosen) {
+    let left = sentences.length;
+    const current = sentences.map((sentence) => {
+      const u = new SpeechSynthesisUtterance(sentence);
+      if (chosen) u.voice = chosen;
+      u.lang = chosen?.lang ?? "en-IN";
+      u.rate = rate();
+      u.onstart = () => queue === current && clearTimeout(timer);
+      u.onend = () => {
+        if (queue !== current) return;
+        left--;
+        if (left) watch();
+      };
+      u.onerror = (e) => {
+        if (!["interrupted", "canceled"].includes(e.error)) recover();
+      };
+      return u;
+    });
+    // Online voices can stay silent without reporting an error.
+    function watch() {
+      clearTimeout(timer);
+      timer = setTimeout(recover, 4000);
+    }
+    // Finish the reply in a voice installed on this device, then the default.
+    function recover() {
+      if (queue !== current) return;
+      stop();
+      if (!chosen)
+        return notice(
+          "Your browser couldn’t play Genie’s voice. Check the sound, then try another voice in Voice settings.",
+        );
+      failed.add(chosen.voiceURI);
+      const next = voices().find(
+        (v) => v.localService && !failed.has(v.voiceURI),
+      );
+      notice(
+        chosen.name +
+          " isn’t responding. Trying " +
+          (next?.name ?? "the browser’s default voice") +
+          ".",
+      );
+      later(sentences.slice(-left), next);
+    }
+    queue = current;
+    synth.resume();
+    watch();
+    current.forEach((u) => synth.speak(u));
+  }
+  // Give the browser time to finish cancelling before it speaks again.
+  function later(sentences, chosen) {
+    timer = setTimeout(() => start(sentences, chosen), 250);
   }
   return {
     available: !!synth,
@@ -176,21 +238,18 @@ export function speaker() {
     rate,
     stop,
     choose(uri, speed) {
+      failed.delete(uri);
       localStorage.voice = uri;
       localStorage.voiceRate = speed;
     },
     say(text) {
+      const busy = synth.speaking || synth.pending;
       stop();
-      const chosen = voice();
       // Short utterances start sooner and avoid Chrome's cutoff on long ones.
-      queue = speakable(text).map((sentence) => {
-        const u = new SpeechSynthesisUtterance(sentence);
-        if (chosen) u.voice = chosen;
-        u.lang = chosen?.lang ?? "en-IN";
-        u.rate = rate();
-        return u;
-      });
-      queue.forEach((u) => synth.speak(u));
+      const sentences = speakable(text);
+      if (!sentences.length) return;
+      if (busy) later(sentences, voice());
+      else start(sentences, voice());
     },
   };
 }

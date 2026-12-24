@@ -33,7 +33,7 @@ let signed = false,
   orders = [],
   stream,
   noticeTimer;
-const speech = speaker();
+const speech = speaker(notice);
 const mic = dictation({
   input: $("input"),
   button: $("mic"),
@@ -903,17 +903,22 @@ $("account").onclick = () => {
     location.reload();
   };
 };
+function showSpeech(on) {
+  $("speech").ariaPressed = String(on);
+  $("speech").innerHTML = icon(on ? "volume-2" : "volume-x");
+  $("voiceSettings").hidden = !on;
+  icons();
+}
+if (speech.available && localStorage.voiceReplies === "true") showSpeech(true);
 $("speech").onclick = () => {
   if (!speech.available)
     return notice("Speech playback is unavailable in this browser.");
   const on = $("speech").ariaPressed !== "true";
-  $("speech").ariaPressed = String(on);
-  $("speech").innerHTML = icon(on ? "volume-2" : "volume-x");
-  $("voiceSettings").hidden = !on;
+  localStorage.voiceReplies = on;
+  showSpeech(on);
   // Speaking inside the click also unlocks later playback on iOS.
   if (on) speech.say("Voice replies are on.");
   else speech.stop();
-  icons();
 };
 $("voiceSettings").onclick = () => {
   const current = speech.voice()?.voiceURI;

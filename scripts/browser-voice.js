@@ -52,7 +52,12 @@ try {
         }
       };
       const voices = [
-        { name: "Plain", lang: "en-US", voiceURI: "plain" },
+        {
+          name: "Plain",
+          lang: "en-US",
+          voiceURI: "plain",
+          localService: true,
+        },
         { name: "Neerja (Natural)", lang: "en-IN", voiceURI: "neerja" },
       ];
       window.SpeechSynthesisUtterance = class {
@@ -63,8 +68,26 @@ try {
       Object.defineProperty(window, "speechSynthesis", {
         value: {
           getVoices: () => voices,
-          cancel: () => window.spoken.push("cancel"),
-          speak: (u) => window.spoken.push([u.text, u.voice.voiceURI, u.rate]),
+          resume() {},
+          get speaking() {
+            return window.playing;
+          },
+          cancel() {
+            window.playing = false;
+            window.spoken.push("cancel");
+          },
+          speak(u) {
+            window.playing = true;
+            // A failing voice either reports an error or never starts.
+            const failure = window.broken?.[u.voice?.voiceURI];
+            if (failure === "silent") return;
+            if (failure) return setTimeout(() => u.onerror({ error: failure }));
+            window.spoken.push([u.text, u.voice?.voiceURI, u.rate]);
+            setTimeout(() => {
+              u.onstart();
+              if (!window.holding) u.onend();
+            });
+          },
         },
       });
     });
@@ -143,6 +166,29 @@ try {
     assert.ok(said.some(([text]) => /\d rupees/.test(text)));
     assert.ok(
       said.every(([, voice, rate]) => voice === "plain" && rate === 1.4),
+    );
+    // The choice survives a reload, and a failing voice hands over mid-reply.
+    await page.reload();
+    await page.waitForSelector("#exploreTab:enabled");
+    assert.equal(await page.getAttribute("#speech", "aria-pressed"), "true");
+    await page.evaluate(
+      (failure) => {
+        localStorage.voice = "neerja";
+        window.broken = { neerja: failure };
+        window.holding = true;
+      },
+      width === 390 ? "silent" : "network",
+    );
+    await page.fill("#input", "Show me options under ₹300");
+    await page.press("#input", "Enter");
+    await page.waitForFunction(() => window.spoken.some(Array.isArray));
+    assert.match(
+      await page.textContent("#notice"),
+      /Neerja .* isn’t responding. Trying Plain/,
+    );
+    const rescued = await page.evaluate(() => window.spoken);
+    assert.ok(
+      rescued.filter(Array.isArray).every(([, uri]) => uri === "plain"),
     );
     // Starting the microphone silences Genie.
     await page.click("#mic");

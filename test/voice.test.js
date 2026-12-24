@@ -26,6 +26,7 @@ test("spoken replies expand prices, times and list numbers", () => {
     ],
   );
   assert.deepEqual(speakable("For ₹272, today."), ["For 272 rupees, today."]);
+  assert.deepEqual(speakable("Salt & Pepper <hot>"), ["Salt and Pepper hot"]);
   assert.deepEqual(speakable(" \n🍛 "), []);
 });
 
