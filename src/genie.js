@@ -17,7 +17,7 @@ import { exploreTurn, chatConflict } from "./explore.js";
 import { diagnose, proposeAlternative } from "./availability.js";
 import { constrain } from "./food-intent.js";
 import { rankSuggestions } from "./memory.js";
-import { followUp } from "./choices.js";
+import { followUp, onList, portionsOf, several } from "./choices.js";
 import {
   expandVenue,
   parse,
@@ -78,7 +78,35 @@ function review(p, extra = false, place = "") {
 }
 export async function respond(text, ctx) {
   const request = settle(plainly(text));
+  const { choices: shown } = ctx.state;
   let reply = await turn(request, ctx);
+  if (reply.kind === "options" && ctx.state.choices)
+    ctx.state.shown = ctx.state.choices;
+  // Never answer a question about the list by forgetting the list.
+  const drink =
+    reply.lost &&
+    /\b(?:coffee|tea|chai|juice|lassi|milkshake|shake|smoothie|soda|coke|pepsi|sprite|beer|wine|water|drinks?|beverages?)\b/.exec(
+      request.toLowerCase(),
+    )?.[0];
+  if (drink)
+    reply = ask(
+      "No menu here lists " +
+        drink +
+        ". I can find meals, snacks and sweets. What would you like to eat?",
+    );
+  if (reply.lost && shown) {
+    ctx.state.choices = shown;
+    const names = shown.items.map((d) => d.name);
+    reply = answer(
+      "clarify",
+      names.length > 1
+        ? "I’m not sure which dish you mean. Say a number from 1 to " +
+            names.length +
+            ", “the cheapest one”, or name something else."
+        : "Did you mean " + names[0] + "? Say “add it”, or name another dish.",
+      { options: names },
+    );
+  }
   const unlisted = unlistedDish(request);
   if (unlisted && ["preview", "options"].includes(reply.kind)) {
     const lead =
@@ -388,10 +416,12 @@ async function turn(text, ctx) {
     delete state.choices;
     return memoryReply;
   }
-  const choices = state.choices;
+  let choices = state.choices;
   delete state.choices;
   const venues = state.venues;
   delete state.venues;
+  const regulars = state.regulars;
+  delete state.regulars;
   const pair = state.pair;
   delete state.pair;
   const previous = state.preview;
@@ -636,6 +666,25 @@ async function turn(text, ctx) {
     );
   }
   const cart = await call("view_cart");
+  // "Also add the second one" still points at the last list.
+  let pointed = raw;
+  if (
+    !choices &&
+    state.shown &&
+    /^(?:(?:and|also|please|can you) )*(?:add|get|order|take) |^also |\b(?:too|also|as well)$/.test(
+      raw,
+    )
+  ) {
+    const said = onList(
+      raw.replace(/ ?\b(?:also|too|as well)\b/g, "").trim(),
+      state.shown.items.length,
+    );
+    if (/^(?:option \d|take the)/.test(said)) {
+      pointed = said;
+      choices = { ...state.shown, revision: cart.revision };
+      delete choices.replace;
+    }
+  }
   const edit = async (args) =>
     call("add_to_cart", { expected_revision: cart.revision, ...args });
   async function preview(c) {
@@ -681,19 +730,78 @@ async function turn(text, ctx) {
   )
     return preview(cart);
   const repeat = raw.match(
-    /^(?:(my usual|the usual|usual)|reorder|order again|repeat(?: my last order)?)(?: (?:from|at) (.+))?$/,
+    /^(?:(my usual|the usual|usual)|(my regular orders|(?:show |what are )?my favou?rites?)|reorder|order again|repeat(?: my last order)?)(?: (?:from|at) (.+))?$/,
   );
-  if (repeat) {
-    const last = usualOrder(history(), {
-      latest: !repeat[1],
-      venue: repeat[2],
-    });
-    if (!last)
-      return ask(
-        repeat[2]
-          ? "I don’t have an earlier order from there. Which dish should we start with?"
-          : "There’s no previous order here yet. Which dish should we start with?",
+  // "The second one" after a list of regulars repeats that whole basket.
+  const chosen =
+    regulars && /^option (\d)$/.exec(onList(raw, regulars.length))?.[1];
+  if (repeat || chosen) {
+    const past = history();
+    const here = past.filter((o) => o.restaurant.city === profile.city);
+    const baskets = regularOrders(here, repeat?.[3]);
+    const often = baskets.filter((b) => b.times > 1);
+    let last;
+    if (chosen)
+      last = here.find((o) => o.order_id === regulars[Number(chosen) - 1]);
+    else if (repeat[1] || repeat[2]) last = (often[0] ?? baskets[0])?.order;
+    else last = usualOrder(here, { latest: true, venue: repeat[3] });
+    if (!last) {
+      if (repeat?.[3])
+        return ask(
+          "I don’t have an earlier order from there. Which dish should we start with?",
+        );
+      const away = regularOrders(past)[0]?.order;
+      const love = ctx.memory?.preferences().dish;
+      const lead = !ctx.ordered?.()
+        ? "You don’t have a regular yet, because this is your first order with me."
+        : away
+          ? "Your regular comes from " +
+            away.restaurant.city +
+            ", and you’re ordering in " +
+            profile.city +
+            " now."
+          : "You don’t have a regular I can repeat yet.";
+      return answer(
+        "clarify",
+        lead +
+          (love
+            ? " You told me you like " + love + ". Shall we start there?"
+            : " What are you craving? I can suggest something.") +
+          (away ? "" : " I’ll remember what you order for next time."),
+        {
+          prompts: [
+            ...(love ? ["Show me " + love] : []),
+            "What should I eat right now?",
+          ],
+        },
       );
+    }
+    const list = (often.length ? often : baskets).slice(0, 3);
+    if (repeat?.[2] && list.length > 1) {
+      delete state.shown;
+      state.regulars = list.map((b) => b.order.order_id);
+      return answer(
+        "clarify",
+        (often.length
+          ? "These are your regular orders."
+          : "You haven’t repeated an order yet. These are your latest ones.") +
+          "\n" +
+          list
+            .map(
+              (b, i) =>
+                i +
+                1 +
+                ". " +
+                basketName(b.order) +
+                " from " +
+                b.order.restaurant.name +
+                (often.length ? ", ordered " + b.times + " times" : ""),
+            )
+            .join("\n") +
+          "\nWhich one should I order?",
+        { prompts: list.map((b, i) => "Order the " + spots[i] + " one") },
+      );
+    }
     if (cart.items.length)
       return ask(
         "Your cart already has something in it. Order or clear it first, then I can repeat " +
@@ -711,7 +819,16 @@ async function turn(text, ctx) {
       dish_id: d.id,
       quantity: d.quantity,
     }));
-    return preview(await edit({ ...main, additional_items: rest }));
+    const reply = await preview(
+      await edit({ ...main, additional_items: rest }),
+    );
+    const { times } = baskets.find((b) => b.key === basketKey(last)) ?? {};
+    if (reply.kind === "preview" && times)
+      reply.text =
+        (times > 1
+          ? "Here’s your regular. You’ve ordered it " + times + " times. "
+          : "You’ve ordered this once before. ") + reply.text;
+    return reply;
   }
   // "One more" and "remove one" change the count, not the dish.
   const step = raw.match(/^(add|remove) (\d)(?: more)?$/);
@@ -806,6 +923,47 @@ async function turn(text, ctx) {
       clash.length === 1 && { prompts: swaps },
     );
   }
+  const picked =
+    choices?.revision === cart.revision &&
+    !choices.replace &&
+    several(raw, choices.items.length);
+  if (picked?.length > 1) {
+    const dishes = picked.map((i) => choices.items[i]);
+    const n = choices.quantity;
+    if ([...dishes, ...cart.items].some((d) => chatConflict(d, state.filters)))
+      return refuse(
+        "One of those conflicts with the updated limits. Your cart is unchanged.",
+      );
+    // The cart takes one restaurant's dishes. The others wait as linked orders.
+    const home = cart.restaurant?.id ?? dishes[0].restaurant_id;
+    const here = dishes.filter((d) => d.restaurant_id === home);
+    const later = dishes.filter((d) => d.restaurant_id !== home);
+    const cost = dishes.reduce((sum, d) => sum + d.price * n, 0);
+    const now = here.reduce((sum, d) => sum + d.price * n, cart.total);
+    if (
+      now > profile.budget ||
+      cart.total + cost > (state.filters?.max_price ?? Infinity)
+    )
+      return refuse(
+        "Together that’s ₹" +
+          (cart.total + cost) +
+          ", over your ₹" +
+          Math.min(profile.budget, state.filters?.max_price ?? Infinity) +
+          " limit. Your cart is unchanged.",
+      );
+    let current = cart;
+    if (here.length) {
+      const [main, ...rest] = here.map((d) => ({ dish_id: d.id, quantity: n }));
+      current = await edit({ ...main, additional_items: rest });
+    }
+    let reply = await preview(current);
+    for (const d of later) {
+      const next = await queue(current, d, n);
+      if (next.kind === "refuse") return next;
+      reply = next;
+    }
+    return reply;
+  }
   if (/^(?:add|preview|take|choose) (?:both|the pair)(?: please)?$/.test(raw)) {
     if (!pair || pair.revision !== cart.revision)
       return ask("I need a current pair of dishes. Should I find two options?");
@@ -827,9 +985,10 @@ async function turn(text, ctx) {
   }
   const parsedGoals = extractGoals(normalized);
   if (choices && !parsedGoals.nutrition) {
+    const amount = portionsOf(raw, choices.items.length);
     const next = followUp(
-      raw,
-      choices,
+      amount?.said ?? onList(pointed, choices.items.length),
+      amount ? { ...choices, quantity: amount.quantity } : choices,
       cart,
       Math.min(profile.budget, state.filters?.max_price ?? Infinity),
     );
@@ -860,7 +1019,7 @@ async function turn(text, ctx) {
   if (
     choices?.request &&
     !parse(raw).query &&
-    /^(?:(?:show|give|got) (?:me )?)?(?:some |any )?(?:more|more options|more dishes|others?|other (?:options|dishes|ones)|(?:something|anything) else|different (?:options|dishes|ones)|what else)$|\b(?:something|anything) else$|\b(?:none of (?:these|those|them)|(?:don.t|do not) like (?:any|these|those|them))\b/.test(
+    /^(?:(?:show|give|got) (?:me )?)?(?:some |any )?(?:more|more options|more dishes|others?|other (?:options|dishes|ones)|(?:something|anything) else|different (?:options|dishes|ones)|what else)$|\b(?:something|anything) else$|\b(?:(?:none|not) (?:of )?(?:these|those|them|this)|(?:don.t|do not) like (?:any|these|those|them))\b/.test(
       raw,
     )
   ) {
@@ -877,7 +1036,9 @@ async function turn(text, ctx) {
   const venue = venues && venueNamed(raw, venues);
   if (venue) return turn("show menu from " + venue.toLowerCase(), ctx);
   if (/^(?:hello|hi|hey|namaste|help|what can you do)(?: genie)?$/.test(raw)) {
-    const usual = usualOrder(history());
+    const usual = usualOrder(
+      history().filter((o) => o.restaurant.city === profile.city),
+    );
     if (usual && !/help|what/.test(raw))
       return answer(
         "clarify",
@@ -896,6 +1057,14 @@ async function turn(text, ctx) {
         ". What are you craving?",
     );
   }
+  if (
+    /^(?:who|what) are you$|^are you (?:a |an )?(?:bot|robot|human|real|ai|person)\b|^what(?:'|’)?s your name$|^introduce yourself$/.test(
+      raw,
+    )
+  )
+    return ask(
+      "I’m Genie, Twiggy’s ordering assistant. I find dishes that fit you, and I only order after you say yes. What would you like to eat?",
+    );
   if (/^(?:yes|haan|ha|hanji)\b/.test(raw)) {
     return ask(
       "I paused checkout. What would you like to check or change before reviewing your cart again?",
@@ -1028,7 +1197,7 @@ async function turn(text, ctx) {
   const relaxing = raw === "show unverified ideas" && state.unverified;
   const refined =
     !!(choices || state.discovery) &&
-    /^(?:(?:actually|and|but|only|what about|how about|please|instead)[, ]+)*(?:under|within|below|no |without |avoid |mild|less spicy|spicier|cheaper|veg\b|jain\b|gluten[- ]free|nothing (?:too )?heavy|make sure|ensure |keep |same |more |something (?:indian|chinese)|today |i want |spice |max spice|just |with |in \d+ min)/.test(
+    /^(?:(?:actually|and|but|only|what about|how about|please|instead)[, ]+)*(?:under|within|below|no |without |avoid |mild|less spicy|spicier|(?:(?:show|find|give) (?:me )?)?(?:something |anything |some(?:thing)? |a )?cheaper(?: options?| dish(?:es)?| ones?)?\b|veg\b|jain\b|gluten[- ]free|nothing (?:too )?heavy|make sure|ensure |keep |same |more |something (?:indian|chinese)|today |i want |spice |max spice|just |with |in \d+ min)/.test(
       s,
     );
   const context = relaxing
@@ -1038,6 +1207,13 @@ async function turn(text, ctx) {
     context.query = literalQuery ?? (refined ? choices?.query : undefined);
     context.cuisine = cuisine ?? (refined ? choices?.cuisine : undefined);
   }
+  // Asking for a dish's calories is a question. It sets no target to meet.
+  if (
+    parsedGoals.quantitative &&
+    /^(?:how (?:many|much)|what)\b[^\d]*$/.test(raw) &&
+    (choices || cart.items.length)
+  )
+    Object.assign(context, { compare: true, quantitative: false });
   if (relaxing) delete state.unverified;
   else {
     const nutrition = nutritionTurn(state, choices, cart, context);
@@ -1093,10 +1269,13 @@ async function turn(text, ctx) {
     }
   }
   if (
-    /\b(?:restaurants|places|venues|kitchens|eateries)\b|\b(?:which|best|top(?:[- ]rated)?|nearest|good) (?:restaurant|place)\b/.test(
+    /\b(?:restaurants|places|venues|kitchens|eateries)\b|\b(?:which|best|top(?:[- ]rated)?|nearest|closest|cheapest|fastest|quickest|highest[- ]rated|good) (?:restaurant|place)\b|\b(?:recommend|suggest|is there) (?:me )?(?:a|an|any|some) (?:\w+ )?(?:restaurant|place)\b|^where (?:can|do|should|could) i (?:get|find|eat|have|order)\b/.test(
       s,
     ) &&
-    !/\b(?:order|add|swap|replace|remove|same|both|friends?)\b/.test(s)
+    (!/\b(?:order|add|swap|replace|remove|same|both|friends?)\b/.test(s) ||
+      /\b(?:which|what) (?:is|are) the (?:best|top|nearest|closest|cheapest|good)\b|^where /.test(
+        s,
+      ))
   ) {
     const found = await call("search_restaurants", {
       ...filters,
@@ -1112,6 +1291,30 @@ async function turn(text, ctx) {
     if (list) {
       state.venues = list.names;
       return answer("details", list.text, { prompts: list.prompts });
+    }
+    // Say why nothing matches, then still answer the question about places.
+    if (literalQuery || cuisine) {
+      const reason = diagnose({
+        profile,
+        query: literalQuery,
+        cuisine,
+        rating,
+        filters,
+        count: 1,
+        available: cap - cart.total,
+        cap,
+      });
+      const { restaurants } = await call("search_restaurants", {
+        ...filters,
+        min_rating: rating,
+      });
+      const others = listVenues(restaurants, { s, city: profile.city });
+      if (others) {
+        state.venues = others.names;
+        return answer("details", reason + "\n" + others.text, {
+          prompts: others.prompts,
+        });
+      }
     }
   }
   const pairReply = await pairTurn(s, state, cart, cap, call, context);
@@ -1278,7 +1481,7 @@ async function turn(text, ctx) {
       s,
     );
   const personal =
-    /\b(?:suggest something for me|based on (?:my|past)|my (?:favourites?|favorites?|tastes)|what i (?:like|usually order)|you know me|personalized|personalised)\b/.test(
+    /^(?:i(?:'|’)?m|i am) (?:so |very |really |a bit )?(?:hungry|bored|starving|not sure|confused)$|^(?:anything|whatever|you (?:choose|pick|decide)|your choice|i don(?:'|’)?t know|not sure|no idea|surprise me)$|\b(?:suggest something for me|based on (?:my|past)|my (?:favourites?|favorites?|tastes)|what i (?:like|usually order)|you know me|personalized|personalised)\b/.test(
       raw,
     );
   const semantic =
@@ -1333,8 +1536,10 @@ async function turn(text, ctx) {
       ));
   const plan = shouldExtract ? await ctx.recommend(text) : undefined;
   if (shouldExtract && !plan)
-    return ask(
+    return answer(
+      "clarify",
       "I couldn't identify a clear match. Which dish or cuisine would you like?",
+      { lost: true },
     );
   if (plan) {
     constrain(filters, plan, s);
@@ -1520,8 +1725,10 @@ async function turn(text, ctx) {
       s,
     )
   )
-    return ask(
+    return answer(
+      "clarify",
       "What are you in the mood for — a dish, a cuisine, or a spice level?",
+      { lost: true },
     );
   if (changing && /faster/.test(s))
     filters.max_eta = Math.min(
@@ -1847,9 +2054,8 @@ async function turn(text, ctx) {
   );
 }
 
-// The order this diner repeats most, or the latest one on a tie.
-function usualOrder(orders, { latest = false, venue } = {}) {
-  const eligible = orders.filter(
+const repeatable = (orders, venue) =>
+  orders.filter(
     (o) =>
       o.status !== "CANCELLED" &&
       !o.group_id &&
@@ -1859,18 +2065,35 @@ function usualOrder(orders, { latest = false, venue } = {}) {
           .toLowerCase()
           .startsWith(venue.replace(/(?:'|’)s$/, ""))),
   );
-  if (latest) return eligible[0];
-  const counts = new Map();
-  const key = (o) =>
-    o.items
-      .map((d) => d.id)
-      .sort()
-      .join();
-  for (const o of eligible) counts.set(key(o), (counts.get(key(o)) ?? 0) + 1);
-  return eligible.toSorted(
-    (a, b) => counts.get(key(b)) - counts.get(key(a)),
-  )[0];
+// Each different basket once, most repeated first, with its latest order.
+function regularOrders(orders, venue) {
+  const baskets = new Map();
+  for (const order of repeatable(orders, venue)) {
+    const key = basketKey(order);
+    const seen = baskets.get(key);
+    if (seen) seen.times++;
+    else baskets.set(key, { key, order, times: 1 });
+  }
+  return [...baskets.values()].sort((a, b) => b.times - a.times);
 }
+// The order this diner repeats most, or the latest one on a tie.
+function usualOrder(orders, { latest = false, venue } = {}) {
+  const eligible = repeatable(orders, venue);
+  if (latest) return eligible[0];
+  return regularOrders(eligible)[0]?.order;
+}
+const spots = ["first", "second", "third"];
+const basketKey = (o) =>
+  o.items
+    .map((d) => d.id)
+    .sort()
+    .join();
+const basketName = (o) =>
+  o.items
+    .map(
+      (d) => (d.quantity > 1 ? d.quantity + " " : "") + d.name.split(" (")[0],
+    )
+    .join(" and ");
 
 // Put one listing of each dish side by side, using menu facts only.
 async function compareDishes(wanted, { filters, cart, call, state }) {

@@ -52,6 +52,9 @@ export function createExplore({
   getState,
 }) {
   const root = $("explore");
+  // The dishes above and the restaurants below scroll together.
+  const stage = $("stage");
+  const top = () => root.offsetTop;
   let city,
     data,
     menu,
@@ -60,7 +63,10 @@ export function createExplore({
     request = 0,
     position = 0;
   async function load(reset = false, open) {
+    if (root.hidden) return;
     const { profile, cities, conversation } = getState();
+    // Refresh in place unless the city or the menu on show changes.
+    const quiet = !reset && !open && data?.city === (city ?? profile.city);
     if (reset || !city) {
       city = profile.city;
       menu = null;
@@ -74,15 +80,20 @@ export function createExplore({
       menu = open;
     }
     const seq = ++request;
-    const scroll = reset ? 0 : root.scrollTop;
-    root.innerHTML =
-      '<div class="explore-note" role="status">Finding menus…</div>';
+    const scroll = open ? top() : stage.scrollTop;
+    if (!quiet)
+      root.innerHTML =
+        '<div class="explore-note" role="status">Finding menus…</div>';
     try {
       const next = await api(
         "explore?" + new URLSearchParams({ city, conversation }),
       );
       if (seq !== request) return;
       data = next;
+      const typing = root.contains(document.activeElement)
+        ? document.activeElement.id
+        : "";
+      const at = quiet ? stage.scrollTop : scroll;
       root.innerHTML = `<div class="explore-inner">
       <div class="explore-title row"><h1>Explore</h1>
       <label class="city-choice">${icon("map-pin")}<select id="browseCity" aria-label="Browse city">${options(cities)}</select></label></div>
@@ -110,7 +121,7 @@ export function createExplore({
         filters = initial();
         position = 0;
         menu = null;
-        root.scrollTop = 0;
+        stage.scrollTop = top();
         load();
       };
       for (const key of Object.keys(filters)) {
@@ -128,10 +139,11 @@ export function createExplore({
       };
       toggle();
       render();
-      root.scrollTop = scroll;
+      stage.scrollTop = at;
+      if (typing) $(typing)?.focus({ preventScroll: true });
     } catch (err) {
-      if (seq === request)
-        root.innerHTML = `<div class="explore-note">${h(err.message)}<button data-retry>Retry</button></div>`;
+      if (seq === request && !quiet)
+        root.innerHTML = `<div class="explore-note">${h(err.message)} <button data-retry>Retry</button></div>`;
     }
   }
   function toggle() {
@@ -263,13 +275,13 @@ export function createExplore({
       for (const k in filters)
         $(k)[$(k).type === "checkbox" ? "checked" : "value"] = filters[k];
       render();
-      root.scrollTop = 0;
+      stage.scrollTop = top();
     }
     if (a.menu) {
-      position = root.scrollTop;
+      position = stage.scrollTop;
       menu = a.menu;
       render();
-      root.scrollTop = 0;
+      stage.scrollTop = top();
       if (a.focus) {
         const el = root.querySelector('[data-dish="' + a.focus + '"]');
         el.classList.add("highlight");
@@ -281,7 +293,7 @@ export function createExplore({
       const old = menu;
       menu = null;
       render();
-      root.scrollTop = position;
+      stage.scrollTop = position;
       root
         .querySelector('[data-menu="' + old + '"]')
         ?.focus({ preventScroll: true });
@@ -306,10 +318,15 @@ export function createExplore({
   };
   return {
     load,
+    // Leave an open menu once the conversation moves on.
+    home() {
+      menu = null;
+      position = 0;
+    },
     reset() {
       city = null;
       request++;
-      if (!root.hidden) load(true);
+      load(true);
     },
   };
 }

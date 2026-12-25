@@ -32,13 +32,18 @@ export function talkMode({ bar, button, mic, speech, send, notice }) {
       send(heard);
     }, stop);
   }
-  function speak(text) {
+  function speak(text, how) {
     const mine = ++turn;
     show("speaking", "Genie is speaking");
-    speech.say(text, () => {
-      // Leave a gap so the microphone never hears the last word.
-      if (on && mine === turn) setTimeout(() => mine === turn && listen(), 300);
-    });
+    speech.say(
+      text,
+      () => {
+        // Leave a gap so the microphone never hears the last word.
+        if (on && mine === turn)
+          setTimeout(() => mine === turn && listen(), 300);
+      },
+      how,
+    );
   }
   function start() {
     if (!mic.available || !speech.available)
@@ -46,6 +51,7 @@ export function talkMode({ bar, button, mic, speech, send, notice }) {
         "Talking needs Chrome, Edge or Safari with a microphone. You can type instead.",
       );
     on = true;
+    speech.unlock();
     quiet = 0;
     bar.hidden = false;
     button.ariaPressed = "true";

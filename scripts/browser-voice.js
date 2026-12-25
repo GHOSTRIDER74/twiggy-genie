@@ -9,7 +9,8 @@ import { mount } from "../src/chat.js";
 
 // Drives the real page with stand-ins for the microphone and speaker.
 const db = store(":memory:");
-const server = appFor(db, mount, null).listen(0, "127.0.0.1");
+const app = appFor(db, mount, null);
+const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 let browser;
 let orders = 0;
@@ -248,6 +249,50 @@ try {
     await page.waitForFunction(() => window.takes.length > 5);
     await page.click("#talkBar [data-act]");
     await page.waitForSelector("#talkBar", { state: "hidden" });
+
+    // With Genie's own voice on, the page plays the server's audio. It hands
+    // over to the device when the server has none.
+    const lines = [];
+    let quiet = false;
+    app.locals.speech = async (text) => {
+      lines.push(text);
+      if (quiet) return;
+      const audio = Buffer.alloc(44 + 4800);
+      audio.write("RIFF", 0);
+      audio.writeUInt32LE(audio.length - 8, 4);
+      audio.write("WAVEfmt ", 8);
+      audio.writeUInt32LE(16, 16);
+      audio.writeUInt16LE(1, 20);
+      audio.writeUInt16LE(1, 22);
+      audio.writeUInt32LE(24000, 24);
+      audio.writeUInt32LE(48000, 28);
+      audio.writeUInt16LE(2, 32);
+      audio.writeUInt16LE(16, 34);
+      audio.write("data", 36);
+      audio.writeUInt32LE(audio.length - 44, 40);
+      return { audio, model: "stand-in" };
+    };
+    await page.reload();
+    await page.waitForSelector("#exploreTab:enabled");
+    await page.click("#voiceSettings");
+    await page.selectOption("[name=voice]", "genie");
+    await page.click("#close");
+    await page.evaluate(() => {
+      window.spoken = [];
+      window.takes = [];
+    });
+    await page.click("#talk");
+    await turn();
+    assert.equal(lines.at(-1), "Hi. What would you like to eat?");
+    assert.equal(await turn("Clear cart."), "");
+    assert.match(lines.at(-1), /empty|cleared/);
+    quiet = true;
+    assert.match(
+      await turn("Show me options under 300 rupees."),
+      /Which one would you like\?/,
+    );
+    await page.click("#talkBar [data-end]");
+    delete app.locals.speech;
     assert.deepEqual(errors, []);
     console.log("Voice controls passed at", width);
     await page.close();

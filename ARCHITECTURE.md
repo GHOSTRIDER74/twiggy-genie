@@ -113,6 +113,7 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 | [venues.js](src/venues.js) | Lists restaurants and opens the one the diner picks |
 | [trip.js](src/trip.js) | Splits one request over up to three restaurants and tracks the linked orders |
 | [weather.js](src/weather.js) | Cached city forecast and dish-name hints |
+| [speech.js](src/speech.js) | Turns a reply into audio with Gemini, caches it and rests models that are out of quota |
 | [foryou.js](src/foryou.js) | Ranks the For you page and explains each pick |
 | [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
 | [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                          |
@@ -189,7 +190,7 @@ Weather is a ranking hint like the time of day. The server asks for a forecast b
 
 ## Hands-free voice
 
-The browser recognizes and speaks. The server sees ordinary chat text, so voice adds no new authority: a spoken yes goes through the same preview check as a typed one. [talk.js](public/talk.js) is a small state machine that never has the microphone and the speaker open together. Spoken replies are built from the structured cart and cards in the response.
+The browser recognizes speech. Gemini speaks when a key is set, through an authenticated and rate-limited route, and the device speaks otherwise. Audio is output only, so a wrong or missing clip can’t change a cart. The server sees ordinary chat text, so voice adds no new authority: a spoken yes goes through the same preview check as a typed one. [talk.js](public/talk.js) is a small state machine that never has the microphone and the speaker open together. Spoken replies are built from the structured cart and cards in the response.
 
 ## Model routing and streaming
 

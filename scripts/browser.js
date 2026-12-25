@@ -1,6 +1,7 @@
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { menus, restaurants } from "../src/catalog.js";
 import { appFor } from "../src/app.js";
 import { store } from "../src/store.js";
 import { mount } from "../src/chat.js";
@@ -98,7 +99,44 @@ try {
   await page.click("dialog button[type=submit]");
   await page.waitForSelector("dialog", { state: "hidden" });
   await page.click("#closeCart");
+  // The opening plates come from this city's menus.
+  const plates = async (city) => {
+    await page.click("#location");
+    await page.selectOption("dialog [name=city]", city);
+    const fresh = page.waitForResponse((r) => r.url().includes("/api/for-you"));
+    await page.click("dialog button[type=submit]");
+    await page.waitForSelector("dialog", { state: "hidden" });
+    await fresh;
+    await page.waitForTimeout(100);
+    await page.waitForSelector(".cards button");
+    const sold = new Set(
+      restaurants
+        .filter((r) => r.city === city)
+        .flatMap((r) => menus.get(r.id))
+        .map((d) => d.name.split(" (")[0]),
+    );
+    const names = await page.locator(".cards button").allTextContents();
+    assert.ok(names.length > 1);
+    for (const name of names) assert.ok(sold.has(name), name + " in " + city);
+  };
+  assert.equal(await page.isVisible("#explore"), false);
+  await plates("Hyderabad");
+  await plates("Bengaluru");
+  // A wide screen fills the space below the plates with restaurants.
+  // Every button in the top bar stays on the screen at any window width.
+  for (const width of [360, 600, 830, 900, 1024, 1180, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 768 });
+    for (const id of ["#editPrefs", "#groupButton", "#openCart", "#account"]) {
+      const { x, width: size } = await page.locator(id).boundingBox();
+      assert.ok(x >= 0 && x + size <= width, id + " at " + width);
+    }
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForSelector("#stage .venue");
+  assert.ok(await page.isVisible("#plates"));
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.click(".cards button");
+  await page.click(".dish-choice [data-pick]");
   await page.waitForSelector(".reply .primary");
   await page.setViewportSize({ width: 1366, height: 768 });
   const openCart = async () => {

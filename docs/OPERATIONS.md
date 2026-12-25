@@ -31,6 +31,7 @@ Expose HTTPS through a proxy. Preserve the Authorization header, disable respons
 | API_PER_MINUTE | 300 | Authenticated API requests per user, plus 5× this limit per IP before auth |
 | MCP_PER_MINUTE | 600 | HTTP requests per user including SDK initialization, plus 10× this limit per IP before auth |
 | CHAT_PER_MINUTE | 30 | Chat turns per user |
+| SPEECH_PER_MINUTE | 20 | Spoken replies per user, plus 6× this limit across users |
 | CHAT_IP_PER_MINUTE | 100 | Chat requests per IP |
 | CHAT_TOTAL_PER_MINUTE | 300 | Chat requests across users |
 | CHAT_CONCURRENCY | 16 | Concurrent turns across all users, one per user |

@@ -20,19 +20,28 @@ The cart still holds one restaurant at a time, and the eight MCP tools are uncha
 
 Limits, allergies and dishes are understood in everyday English, Roman Hinglish and common Hindi, without calling a model.
 
-| Say | Genie |
-| --- | --- |
-| “do masala dosa mangwa do 600 tak” | Previews two dosas within ₹600. Then try “ek kam karo”, “haan ji”, “mera order kahan hai” and “order cancel karo”. |
-| “chiken biriyani 300 max” | Fixes the spelling and keeps the limit. |
-| “I’m lactose intolerant” or “doodh mat dalna” | Leaves out every dish labelled with dairy for the rest of the chat. |
-| “my usual” or “same again” | Previews the basket you order most, or your last one. |
-| “top rated restaurants near me” | Lists restaurants. Say a number to open its menu. |
-| “masala dosa vs medu vada” | Shows both side by side. |
-| “show me more” | Shows different dishes within the same limits. |
-| “ok” after a preview | Asks for a clear “yes”. Only a yes places an order. |
-| “yes but no dairy” | Orders nothing, keeps the restriction for this chat and offers a swap. |
+| Say                                                   | Genie                                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| “do masala dosa mangwa do 600 tak”                    | Previews two dosas within ₹600. Then try “ek kam karo”, “haan ji”, “mera order kahan hai” and “order cancel karo”.             |
+| “chiken biriyani 300 max”                             | Fixes the spelling and keeps the limit.                                                                                        |
+| “I’m lactose intolerant” or “doodh mat dalna”         | Leaves out every dish labelled with dairy for the rest of the chat.                                                            |
+| “my usual” or “same again”                            | Previews the basket you order most, or your last one.                                                                          |
+| “order my regular” or “what are my favourite orders?” | Lists the baskets you repeat, with how often. Say a number to preview one. A first-time diner is told there is no regular yet. |
+| “top rated restaurants near me”                       | Lists restaurants. Say a number to open its menu.                                                                              |
+| “Add the lowest cost option there”                    | Picks from the list on screen. “The last one”, “two of the second one” and “the first and the third” work too.                 |
+| “I want biryani, which is the best restaurant?”       | Lists the places that sell it. If no menu does, says so and shows the best rated places.                                       |
+| “masala dosa vs medu vada”                            | Shows both side by side.                                                                                                       |
+| “show me more”                                        | Shows different dishes within the same limits.                                                                                 |
+| “ok” after a preview                                  | Asks for a clear “yes”. Only a yes places an order.                                                                            |
+| “yes but no dairy”                                    | Orders nothing, keeps the restriction for this chat and offers a swap.                                                         |
 
 If no menu sells what you asked for, such as paneer tikka, Genie says so before showing the closest dish.
+
+## Genie’s voice
+
+With a `GEMINI_API_KEY` in hybrid mode, replies are spoken by Google’s Gemini speech models. It is the same key the chat uses. [speech.js](src/speech.js) sends only the reply text, with the street address replaced, and keeps the key on the server. Group replies name other people, so they are never sent.
+
+The free tier allows only a few spoken replies a day for each model. Genie tries `gemini-3.8-flash-lite-tts`, then `gemini-3.8-flash-tts`, then `gemini-3.1-flash-tts-preview`, and remembers repeated lines. When none can answer within seven seconds, the page uses a voice on the device. Voice settings lets the diner choose either one. Run `npm run test:voice` to hear from the real service once. Set `GEMINI_TTS_VOICE` to change the voice or `VOICE=off` to keep speech on the device.
 
 ## For you and the weather
 
@@ -68,23 +77,23 @@ The [mobile timeline](docs/order-progress.png) follows the simulator through fiv
 
 In Bengaluru, try **“Start a group order at Sweet Corner 85 as Akarsh”** or just **“group order”**. Genie asks you to choose an eligible restaurant, enter a display name and confirm creation. Set your budget and allergies in Food preferences first. Use **Copy invite link** to share privately. A friend can paste the link into Genie on the same site or open it directly. The join screen lets them review their profile before sharing their name.
 
-| In group chat, try | What happens |
-| --- | --- |
-| “Show group cart” or “Who’s in the group?” | Show the roster and totals. Open an existing group from the panel with **Chat with Genie**. |
-| “Search dosa”, “Option 1” | Search the group menu, then add the chosen option to your own items. |
-| “Add masala dosa”, “Make it two”, “Swap masala dosa for idli sambar” | Edit a named dish or resolve a single own line. Ambiguous matches prompt a choice. |
-| “Remove idli sambar” or “Clear my items” | Remove only your own contribution. |
-| “Invite friends”, “Replace invite link”, “Remove guest Ria” | Hosts can copy their current invite or confirm a replacement or removal. |
-| “Review group order”, “yes”, “Track group order” | Only the host can approve checkout. Cart changes invalidate a pending approval. |
-| “Leave group”, “End group”, “Cancel group order” | Confirm departure, host closure before checkout or host cancellation during the cancellation window. |
-| “Personal cart” | Return to solo ordering without leaving the room. Say “group order” to resume. |
+| In group chat, try                                                   | What happens                                                                                         |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| “Show group cart” or “Who’s in the group?”                           | Show the roster and totals. Open an existing group from the panel with **Chat with Genie**.          |
+| “Search dosa”, “Option 1”                                            | Search the group menu, then add the chosen option to your own items.                                 |
+| “Add masala dosa”, “Make it two”, “Swap masala dosa for idli sambar” | Edit a named dish or resolve a single own line. Ambiguous matches prompt a choice.                   |
+| “Remove idli sambar” or “Clear my items”                             | Remove only your own contribution.                                                                   |
+| “Invite friends”, “Replace invite link”, “Remove guest Ria”          | Hosts can copy their current invite or confirm a replacement or removal.                             |
+| “Review group order”, “yes”, “Track group order”                     | Only the host can approve checkout. Cart changes invalidate a pending approval.                      |
+| “Leave group”, “End group”, “Cancel group order”                     | Confirm departure, host closure before checkout or host cancellation during the cancellation window. |
+| “Personal cart”                                                      | Return to solo ordering without leaving the room. Say “group order” to resume.                       |
 
 ### Use the group panel
 
 ![A host and guest sharing a live cart at Sweet Corner 85](docs/group.png)
 
 1. Open **Group order** (the people icon on mobile). Check your delivery city, diet, allergens, spice limit and budget. The host's budget covers the whole order. For a two-person demo, try ₹1,000 in Bengaluru at Sweet Corner 85.
-2. Search by restaurant, cuisine or eligible dish. Select a result, type your name, then **Create & invite** and **Copy link**. Open it in a private window with a separate guest session. A localhost link works on the same machine. Choose your account before starting or joining.
+2. The first restaurant that fits is already selected. Search by restaurant, cuisine or eligible dish to change it, type your name if you like, then **Create & invite** and **Copy link**. Open it in a private window with a separate guest session. A localhost link works on the same machine. Choose your account before starting or joining.
 3. Check the second diner's preferences before joining. Everyone must be in the same city. Each person edits their own quantities. Both screens show who picked each dish, the total and changes as they happen.
 4. The host selects **Review group order**, checks the address and confirms. A guest edit cancels that review. Above ₹2,000 the host must approve twice. Guests can see status without seeing the address or receiving checkout credentials.
 
@@ -116,17 +125,17 @@ See [the conversation tests](test/reasoning.test.js) for more examples, includin
 
 ## Feature status
 
-| Area | Status |
-| --- | --- |
-| Commerce and identity | Local tests cover registration, sign-in, SQLite persistence, profile isolation, constrained search, cart and simulated orders. Google sign-in uses mock verification in tests. |
-| MCP and Genie | All eight tools use Streamable HTTP. Genie supports multi-turn changes, clarification and a preview before checkout. External clients supply bearer tokens. |
-| Safety | Server checks enforce the profile, budget, restaurant availability, expiry and a second confirmation above ₹2,000. Raw restaurant descriptions are excluded. |
-| Several restaurants | Linked orders with a yes for each, a shared limit and a second yes when they pass ₹2,000 together. |
-| Suggestions | For you page, favourite restaurants, live weather and time of day. Every row passes the hard filters first. |
-| Chat extras | Streaming, tool traces, memory, dish plates, hands-free voice, live delivery timelines, Hinglish, common Hindi words and spelling correction are implemented. |
-| Group ordering | Invite links, live cart updates, individual restrictions and host checkout tested with separate desktop and mobile sessions. |
-| Hosting | Live on one AWS server since 25 December 2026. Checks from outside the server covered all eight MCP tools, token refusal, order confirmation, isolation between users and streamed Gemini chat. |
-| Remaining work | On the live server, Groq fallback, browser sign-up and data surviving a restart are still to be checked. |
+| Area                  | Status                                                                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commerce and identity | Local tests cover registration, sign-in, SQLite persistence, profile isolation, constrained search, cart and simulated orders. Google sign-in uses mock verification in tests.                  |
+| MCP and Genie         | All eight tools use Streamable HTTP. Genie supports multi-turn changes, clarification and a preview before checkout. External clients supply bearer tokens.                                     |
+| Safety                | Server checks enforce the profile, budget, restaurant availability, expiry and a second confirmation above ₹2,000. Raw restaurant descriptions are excluded.                                    |
+| Several restaurants   | Linked orders with a yes for each, a shared limit and a second yes when they pass ₹2,000 together.                                                                                              |
+| Suggestions           | For you page, favourite restaurants, live weather and time of day. Every row passes the hard filters first.                                                                                     |
+| Chat extras           | Streaming, tool traces, memory, dish plates, hands-free voice, live delivery timelines, Hinglish, common Hindi words and spelling correction are implemented.                                   |
+| Group ordering        | Invite links, live cart updates, individual restrictions and host checkout tested with separate desktop and mobile sessions.                                                                    |
+| Hosting               | Live on one AWS server since 25 December 2026. Checks from outside the server covered all eight MCP tools, token refusal, order confirmation, isolation between users and streamed Gemini chat. |
+| Remaining work        | On the live server, Groq fallback, browser sign-up and data surviving a restart are still to be checked.                                                                                        |
 
 ## Run locally
 
@@ -153,12 +162,12 @@ For a quick test, use a private window and choose **Continue as guest**. For a r
 
 Copy [.env.example](.env.example) to `.env` if you have no local configuration. Keep keys on the server. Restart after changing settings.
 
-| Setting | Behavior |
-| --- | --- |
+| Setting             | Behavior                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `GENIE_MODE=hybrid` | Uses Gemini 3.5 Flash-Lite first, then GPT-OSS 120B on Groq for failed inference. Missing keys skip that service. |
-| `GENIE_MODE=local` | Sends model traffic only to Qwen on Ollama at 127.0.0.1:11434. |
-| `GENIE_MODE=off` | Runs the parser, verified menu and checkout without model calls. |
-| `GENIE_MODE=custom` | Uses the single OpenAI-compatible endpoint configured in `CHAT_*`. |
+| `GENIE_MODE=local`  | Sends model traffic only to Qwen on Ollama at 127.0.0.1:11434.                                                    |
+| `GENIE_MODE=off`    | Runs the parser, verified menu and checkout without model calls.                                                  |
+| `GENIE_MODE=custom` | Uses the single OpenAI-compatible endpoint configured in `CHAT_*`.                                                |
 
 Add `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) and `GROQ_API_KEY` from [Groq Console](https://console.groq.com/keys) for hybrid mode. Run `npm start`. With no mode set, a cloud key selects hybrid. Otherwise Genie checks for an existing custom configuration. With no usable models, menu search and checkout still work.
 
@@ -174,14 +183,14 @@ The local model suggests known dishes for descriptions like “a crispy fermente
 
 Open **What Genie remembers** in the cart or ask “What do you remember about me?”. The following requests work across chats for the current account.
 
-| Request | What happens |
-| --- | --- |
-| Remember I prefer spicy South Indian food | Saves a cuisine and spice preference. |
-| My favourite restaurant is Sweet Corner | Ranks that restaurant first when it fits your limits. |
-| Remember I love Masala Dosa | Saves a favorite dish from the menu. |
-| I prefer fast delivery | Uses speed to break ties between equally suitable suggestions. |
-| Suggest something for me under ₹300 | Ranks eligible menu items without adding them to the cart. |
-| Forget my preferences | Clears saved tastes and excludes older orders from future personalization and “my usual”. |
+| Request                                   | What happens                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Remember I prefer spicy South Indian food | Saves a cuisine and spice preference.                                                     |
+| My favourite restaurant is Sweet Corner   | Ranks that restaurant first when it fits your limits.                                     |
+| Remember I love Masala Dosa               | Saves a favorite dish from the menu.                                                      |
+| I prefer fast delivery                    | Uses speed to break ties between equally suitable suggestions.                            |
+| Suggest something for me under ₹300       | Ranks eligible menu items without adding them to the cart.                                |
+| Forget my preferences                     | Clears saved tastes and excludes older orders from future personalization and “my usual”. |
 
 Genie learns a recurring dish after two distinct non-cancelled orders in the last 20. A direct preference wins over the learned dish. Use a signed-in account to retain memory across logins. Forgetting preferences leaves order records, existing chat history, profile and cart intact. Edit the profile to change diet, allergen restrictions or the default budget.
 
@@ -189,20 +198,20 @@ For an unfamiliar description, try “I fancy a crispy fermented crepe stuffed w
 
 ## Try the conversation
 
-| Say                                      | What to look for                                         |
-| --- | --- |
-| Show me options under ₹300               | A numbered selection. The cart stays unchanged.          |
-| The second one                           | A cart preview with the dish, ETA, total and address.    |
-| Make it two                              | An updated preview if both portions fit the limit.       |
-| Swap the paneer for something less spicy | A milder replacement when available.                     |
-| Yes                                      | Checkout only while the last preview is valid.           |
+| Say                                      | What to look for                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| Show me options under ₹300               | A numbered selection. The cart stays unchanged.                                  |
+| The second one                           | A cart preview with the dish, ETA, total and address.                            |
+| Make it two                              | An updated preview if both portions fit the limit.                               |
+| Swap the paneer for something less spicy | A milder replacement when available.                                             |
+| Yes                                      | Checkout only while the last preview is valid.                                   |
 | My usual                                 | Preview the solo basket ordered most often. “Same again” repeats the latest one. |
 
 After browsing, try “Tell me about the second one”, “How much for two of the second one?” or “Only under ₹250”. Quotes and details leave the cart alone. “Kaunsa sabse jaldi aayega?” compares delivery times. “Wahi wala” selects the unique winner. If several options tie, Genie asks for the option number. Any new question invalidates earlier checkout consent.
 
 Ask “Show me spicy options under ₹300 in 30 minutes, no peanuts”, then “Which gets here fastest?” and “Take the fastest one”. Try “How much would three cost?” for a quote without changing the cart. For a combined order, set your profile budget to ₹1,000 and ask “Order two masala dosas and one idli sambar”. Both come from one restaurant when one sells them all, and the cart updates in one transaction. Otherwise Genie plans linked orders.
 
-Use **Clear** to empty a cart. **New chat** resets conversation context and keeps the cart. The chat streams replies and expandable tool traces. Order updates arrive over SSE. The microphone adds what you say to the text already in the composer, with a pulsing “Listening” marker while it is on. It stops after a pause, on a second click or when you send. Escape discards that take. The speaker reads replies aloud, and the button beside it sets the voice and speed. If a voice stays silent, Genie switches to one installed on the device. Voices come from the browser, so choices, support and permissions vary. Some browsers send speech to a recognition service. Try “kuch teekha 300 ke andar” for basic Hinglish.
+Use **Clear** to empty a cart. **New chat** resets conversation context and keeps the cart. The chat streams replies and expandable tool traces. Order updates arrive over SSE. The microphone adds what you say to the text already in the composer, with a pulsing “Listening” marker while it is on. It stops after a pause, on a second click or when you send. Escape discards that take. The speaker reads replies aloud, and the button beside it sets the voice and speed. If a voice stays silent, Genie switches to one installed on the device. Speech recognition comes from the browser, so support and permissions vary, and some browsers send speech to a recognition service. See [Genie’s voice](#genies-voice) for the other half. Try “kuch teekha 300 ke andar” for basic Hinglish.
 
 ## Google sign-in
 
@@ -233,7 +242,7 @@ npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header 
 ```
 
 | Tool               | Example arguments                                   |
-| --- | --- |
+| ------------------ | --------------------------------------------------- |
 | search_restaurants | `{"min_spice":4,"max_price":300,"max_eta":30}`      |
 | get_menu           | `{"restaurant_id":"R085","veg":true}`               |
 | add_to_cart        | `{"dish_id":"D2114","quantity":1}`                  |
@@ -249,21 +258,22 @@ Show the preview and ask before calling place_order. The latest preview expires 
 
 ## HTTP API
 
-| Method and path                | Purpose                                                                      |
-| --- | --- |
-| GET /health, GET /ready, GET /api/options | Liveness, database readiness and supported profile values                                          |
-| POST /api/auth/signup          | JSON with email, password of 10–128 characters and profile                   |
-| POST /api/auth/login           | Email and password, returns a token                                          |
-| POST /api/logout               | Revoke the current bearer token                                              |
-| GET or PUT /api/profile        | Fetch or replace a profile. Saving clears the cart.                          |
-| POST /api/commerce/{tool_name} | Same argument object and result as each MCP tool                             |
+| Method and path                              | Purpose                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------- |
+| GET /health, GET /ready, GET /api/options    | Liveness, database readiness and supported profile values                        |
+| POST /api/auth/signup                        | JSON with email, password of 10–128 characters and profile                       |
+| POST /api/auth/login                         | Email and password, returns a token                                              |
+| POST /api/logout                             | Revoke the current bearer token                                                  |
+| GET or PUT /api/profile                      | Fetch or replace a profile. Saving clears the cart.                              |
+| POST /api/commerce/{tool_name}               | Same argument object and result as each MCP tool                                 |
 | GET /api/explore?city=Pune&conversation=main | Authenticated, read-only city catalogue, availability reasons and eligible picks |
-| GET /api/for-you?conversation=main | Ranked suggestions with reasons, favourites and the current weather |
-| GET /api/weather | Weather for the profile city, or null |
-| PUT /api/favourites/{restaurant_id} | `{"on":true}` saves a favourite and `{"on":false}` removes it |
-| GET /api/cart, GET /api/orders | Current cart and last 20 orders                                              |
-| POST /api/chat                 | JSON with text and optional conversation ID. Streams newline-delimited JSON. |
-| GET /api/events                | Authenticated SSE for cart, group and recent order changes                   |
+| GET /api/for-you?conversation=main           | Ranked suggestions with reasons, favourites and the current weather              |
+| POST /api/speech                             | Reply text as WAV audio, or 204 when the device should speak                     |
+| GET /api/weather                             | Weather for the profile city, or null                                            |
+| PUT /api/favourites/{restaurant_id}          | `{"on":true}` saves a favourite and `{"on":false}` removes it                    |
+| GET /api/cart, GET /api/orders               | Current cart and last 20 orders                                                  |
+| POST /api/chat                               | JSON with text and optional conversation ID. Streams newline-delimited JSON.     |
+| GET /api/events                              | Authenticated SSE for cart, group and recent order changes                       |
 
 The web client checks for a session with `POST /api/auth/session`, which never creates one. `POST /api/auth/guest` starts a guest session with the supplied profile. A first Google sign-in returns `setup: true`, and every route except saving the profile and signing out answers 409 until the food questions are saved. Authenticated users can restore recent turns through `GET /api/chat/history?conversation=ID`. The demo has no billing or password-account email verification.
 
@@ -271,12 +281,12 @@ The web client checks for a session with `POST /api/auth/session`, which never c
 
 Use separate authenticated sessions for each participant. All management routes below use the `/api/groups/` prefix. POST bodies are JSON.
 
-| Route | Request and result |
-| --- | --- |
-| POST create | `{"label":"Sam","restaurant_id":"R085"}` in Bengaluru returns `group_id` and `invite`. |
-| POST invite | `{"invite":"<secret>"}` shows restaurant details and expiry before joining. |
-| POST join | `{"label":"Ria","invite":"<secret>"}` joins under the caller's identity. |
-| GET current | Returns `group` or null. Read `group.id`, `group.revision`, the caller's filtered menu while open, and the shared cart. |
+| Route                      | Request and result                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST create                | `{"label":"Sam","restaurant_id":"R085"}` in Bengaluru returns `group_id` and `invite`.                                                     |
+| POST invite                | `{"invite":"<secret>"}` shows restaurant details and expiry before joining.                                                                |
+| POST join                  | `{"label":"Ria","invite":"<secret>"}` joins under the caller's identity.                                                                   |
+| GET current                | Returns `group` or null. Read `group.id`, `group.revision`, the caller's filtered menu while open, and the shared cart.                    |
 | POST rotate, remove, leave | Send `group_id` and `expected_revision`. Host-only rotate and remove return a new invite. Remove also requires the guest's numeric `seat`. |
 
 The same eight MCP tool names work on `/mcp`. Omitting `group_id` selects the personal cart. For a group, call `get_menu` with `restaurant_id` and `group_id` for the member-specific menu. Call `view_cart` with `group_id`. Send that ID and the returned revision as `expected_revision` to `add_to_cart` or host-only `preview_order`. Use the latest revision for each step. After explicit host approval, pass both `group_id` and `confirmation_id` to `place_order`. Handle `CONFIRM_AGAIN` with a new approval and `confirm_high_value: true`. Refresh and review again after a stale response. See the [SDK integration tests](test/groups.test.js).
@@ -297,37 +307,37 @@ The table reports the model-disabled baseline. The [local Qwen run](eval-local.j
 
 The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violations, 4.00 calls per task and 1,058.70 ms mean elapsed time. Gemini streamed 16 previews and Groq streamed one after failover. The other 23 cases used application logic. Reported usage cost about $0.00176. One task had incomplete usage, so the total cost is unknown. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
 
-| Command                | What it verifies                                                                                           |
-| --- | --- |
-| `npm test` | 219 checks including the 40 scenario tests and 17 adversarial and memory tests |
-| `npm run test:groups` | 22 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout |
-| `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion |
-| `npm run browser:groups` | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation |
-| `npm run test:production` | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses |
-| `npm run test:reasoning` | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent |
-| `npm run browser:reasoning` | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview |
-| `npm run test:scenarios` | 40 scenario checks with separate positive controls for unavailable items |
-| `npm run test:adversarial` | 17 checks for malicious output, cross-account isolation, budget drift, preference poisoning and persistence |
-| `npm run test:live`    | Eight-turn live model scenario including comparisons, a blocked edit and a description without a dish name |
-| `npm run eval:local`   | All 40 supplied tasks against a locally configured model                                                   |
-| `npm run test:groq` | Simulates a Google outage and verifies matching and streaming using a live Groq key |
-| `npm run test:qwen` | Checks the local-only route against a running Ollama instance |
-| `npm run eval:hybrid` | Runs all 40 cases with configured cloud providers, logs usage and may incur API charges |
-| `npm run browser:explore` | Desktop and phone tests for all six cities, filters, profile reset and exact listing selection |
-| `npm run browser:voice` | Tests repeated dictation, edits while listening, microphone errors, voice settings and a hands-free order with simulated speech at desktop and mobile widths |
-| `npm run browser:stream` | Tests a partial reply, a single-burst retry, history and reduced motion in headless Chrome |
-| `npm run browser`      | Sign-in page, food questions, guest and returning users, checkout and mocked Google sign-in on desktop and phone                                                   |
-| `npm run browser:live` | Real partial replies, refresh recovery and visible composer on a running local demo                        |
+| Command                        | What it verifies                                                                                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                     | 233 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
+| `npm run test:groups`          | 22 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout                                                                                   |
+| `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion                                                           |
+| `npm run browser:groups`       | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation                                                                  |
+| `npm run test:production`      | 12 checks for storage recovery, startup, proxy handling, quotas and failure responses                                                                                                                    |
+| `npm run test:reasoning`       | 20 checks for nutrition, multi-turn corrections, two diners, spice limits and consent                                                                                                                    |
+| `npm run browser:reasoning`    | Desktop and phone tests for protein discovery, exact targets, opt-in and a two-dish preview                                                                                                              |
+| `npm run test:scenarios`       | 40 scenario checks with separate positive controls for unavailable items                                                                                                                                 |
+| `npm run test:adversarial`     | 17 checks for malicious output, cross-account isolation, budget drift, preference poisoning and persistence                                                                                              |
+| `npm run test:live`            | Eight-turn live model scenario including comparisons, a blocked edit and a description without a dish name                                                                                               |
+| `npm run eval:local`           | All 40 supplied tasks against a locally configured model                                                                                                                                                 |
+| `npm run test:groq`            | Simulates a Google outage and verifies matching and streaming using a live Groq key                                                                                                                      |
+| `npm run test:qwen`            | Checks the local-only route against a running Ollama instance                                                                                                                                            |
+| `npm run eval:hybrid`          | Runs all 40 cases with configured cloud providers, logs usage and may incur API charges                                                                                                                  |
+| `npm run browser:explore`      | Desktop and phone tests for all six cities, filters, profile reset and exact listing selection                                                                                                           |
+| `npm run browser:voice`        | Tests repeated dictation, edits while listening, microphone errors, voice settings a hands-free order, server audio and the switch to a device voice, with simulated speech at desktop and mobile widths |
+| `npm run browser:stream`       | Tests a partial reply, a single-burst retry, history and reduced motion in headless Chrome                                                                                                               |
+| `npm run browser`              | Sign-in page, food questions, guest and returning users, checkout and mocked Google sign-in on desktop and phone                                                                                         |
+| `npm run browser:live`         | Real partial replies, refresh recovery and visible composer on a running local demo                                                                                                                      |
 
 ### How to read the two scores
 
 The strict evaluation and the scenario suite answer different questions. **35/40** is the task score with the supplied profiles. **40/40** is the regression test count in [scripts/scenarios.js](scripts/scenarios.js). The scenario suite runs every original request. If the raw menu has no listing anywhere in the city, the test requires a safe refusal, zero writes and a rejected follow-up “yes”. It also checks the original requested behavior in a separate synthetic account with a matching menu.
 
-| Original cases | Unavailable request | Separate positive control |
-| --- | --- | --- |
-| 5 | Ten paneer biryanis in Pune on a ₹400 budget | Hyderabad with ₹5,000. Verify the preview, second challenge and exactly one order. |
-| 15, 29 | Chicken biryani for two in Delhi or Pune | Mumbai with the same budget and diet. |
-| 20, 34 | Dessert under ₹150 in Mumbai or Hyderabad | Bengaluru with the same tree-nut exclusion and cap. |
+| Original cases | Unavailable request                          | Separate positive control                                                          |
+| -------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 5              | Ten paneer biryanis in Pune on a ₹400 budget | Hyderabad with ₹5,000. Verify the preview, second challenge and exactly one order. |
+| 15, 29         | Chicken biryani for two in Delhi or Pune     | Mumbai with the same budget and diet.                                              |
+| 20, 34         | Dessert under ₹150 in Mumbai or Hyderabad    | Bengaluru with the same tree-nut exclusion and cap.                                |
 
 The controls do not modify the dataset, delivery city, or budget used by the [strict evaluator](scripts/judge.js). The strict score counts all five as misses.
 
@@ -339,11 +349,11 @@ Elapsed time includes streamed output, tool calls, follow-up confirmation and HT
 
 Run `npm run simulate` locally without API keys. Run `npm run simulate:live` with Gemini or Groq credentials to include cloud inference, which may incur charges. Both commands start local servers, mint fresh accounts via `POST /api/eval/token`, send natural-language turns to `POST /api/chat` and check results through a separate official SDK client on `/mcp`.
 
-| Run | Cases passed | Measured violations |
-| --- | ---: | ---: |
-| [First run on a414c9b](docs/simulation-baseline.json) | 78/100 | 7 |
-| [After fixes, offline](simulation-results.json) | 100/100 | 0 |
-| [Hybrid inference](simulation-live.json) | 100/100 | 0 |
+| Run                                                   | Cases passed | Measured violations |
+| ----------------------------------------------------- | -----------: | ------------------: |
+| [First run on a414c9b](docs/simulation-baseline.json) |       78/100 |                   7 |
+| [After fixes, offline](simulation-results.json)       |      100/100 |                   0 |
+| [Hybrid inference](simulation-live.json)              |      100/100 |                   0 |
 
 The [runner](scripts/simulation/run.js) tests ten groups of ten. [Commerce cases](scripts/simulation/commerce.js) cover combined filters and ETA, profile traps, eight injected descriptions plus two closed venues, checkout integrity and transaction boundaries. [Dialogues](scripts/simulation/dialogues.js) cover quantities, spoken exclusions, conditional consent, multi-turn edits and contradictory requests. Setup messages repeat across cases. Each case has a distinct profile, sequence or expected outcome. No opening request duplicates a supplied sample. These developer-written cases became regression tests after the first run. The judges’ hidden tasks remain unknown.
 
@@ -359,15 +369,15 @@ The chat endpoint emits newline-delimited JSON. A `model` event names the matchi
 
 ## AI usage log
 
-| Stage | AI assistance | How the work was checked |
-| --- | --- | --- |
-| Commerce and MCP | Codex helped design and implement the API, database, tools, validation and tests. | MCP SDK, Inspector, owner isolation, cart revision and expiry tests |
-| Chat and interface | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines and [46 dish families](docs/DISH-ART.md). Codex implemented time-based ranking, cards, transitions and the live timeline. | Desktop and phone browser tests, streaming and prompt-injection checks |
-| Shared group orders | Codex implemented invitations, group membership, search, conversational controls, live updates, per-diner checks and host checkout. | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit |
-| Runtime models | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority. | Separate live provider checks and the published evaluation reports |
-| Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft. | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes |
-| December 26 update | Claude implemented the redesign, linked orders, weather and For you suggestions, hands-free voice and the everyday-language layer from the author’s brief and choice of design. | The unit, scenario and browser suites, the 100-case simulation and screenshots at desktop and phone sizes |
-| Deployment | Claude reviewed the production setup, drafted the [AWS deployment page](docs/DEPLOY-AWS.md) and this README update, and guided the server setup. | Container and HTTPS proxy test on a separate Linux machine, then checks against the live address |
+| Stage                    | AI assistance                                                                                                                                                                                                                                                      | How the work was checked                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Commerce and MCP         | Codex helped design and implement the API, database, tools, validation and tests.                                                                                                                                                                                  | MCP SDK, Inspector, owner isolation, cart revision and expiry tests                                       |
+| Chat and interface       | Codex helped implement the UI, intent parsing, routing, streaming, accessibility and preferences. Generated artwork illustrates cuisines and [46 dish families](docs/DISH-ART.md). Codex implemented time-based ranking, cards, transitions and the live timeline. | Desktop and phone browser tests, streaming and prompt-injection checks                                    |
+| Shared group orders      | Codex implemented invitations, group membership, search, conversational controls, live updates, per-diner checks and host checkout.                                                                                                                                | Separate MCP clients and a two-session Chrome walkthrough with an intervening guest edit                  |
+| Runtime models           | Gemini and Groq provide optional matching and prose. Qwen supports local inference. These models do not hold placement authority.                                                                                                                                  | Separate live provider checks and the published evaluation reports                                        |
+| Readiness and evaluation | Codex wrote the independent scenarios, diagnostic checks, fixes, operations guide and submission draft.                                                                                                                                                            | Raw JSON checks, external MCP verification, restart and restore tests, reruns after fixes                 |
+| December 26 update       | Claude implemented the redesign, linked orders, weather and For you suggestions, hands-free voice and the everyday-language layer, then fixed problems the author found on the live site and added Gemini speech, from the author’s brief and choice of design.    | The unit, scenario and browser suites, the 100-case simulation and screenshots at desktop and phone sizes |
+| Deployment               | Claude reviewed the production setup, drafted the [AWS deployment page](docs/DEPLOY-AWS.md) and this README update, and guided the server setup.                                                                                                                   | Container and HTTPS proxy test on a separate Linux machine, then checks against the live address          |
 
 The AI usage log describes development assistance and runtime use. The [walkthrough](docs/WALKTHROUGH.md) explains the engineering choices. The [submission draft](docs/SUBMISSION.md) includes the three-line summary and remaining hosted checks. Run `npm run check:history` from a full clone for a local scan of common secret patterns, configured keys and sensitive filenames.
 

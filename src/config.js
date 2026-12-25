@@ -64,6 +64,7 @@ export function configuration(env = process.env) {
       api: number("API_PER_MINUTE", 300),
       mcp: number("MCP_PER_MINUTE", 600),
       chat: number("CHAT_PER_MINUTE", 30),
+      speech: number("SPEECH_PER_MINUTE", 20),
       chatIp: number("CHAT_IP_PER_MINUTE", production ? 100 : 1000),
       chatTotal: number("CHAT_TOTAL_PER_MINUTE", production ? 300 : 2000),
       streams: number("STREAMS_PER_USER", 5),

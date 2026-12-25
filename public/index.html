@@ -80,9 +80,7 @@
             <button id="usual" data-prompt="What should I eat right now?">
               Picks for now
             </button>
-            <button
-              data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
-            >
+            <button data-prompt="Something spicy under ₹300">
               Spicy under ₹300
             </button>
             <button data-prompt="Find a meal within 25 minutes">
@@ -161,6 +159,10 @@
           </button>
           <span id="weather" hidden></span>
           <span id="diet"></span>
+          <button id="editPrefs" data-profile aria-label="Edit preferences">
+            <i data-icon="sliders-horizontal"></i
+            ><span>Edit<span class="long"> preferences</span></span>
+          </button>
           <span class="spacer"></span>
           <button
             id="groupButton"
@@ -178,30 +180,20 @@
             <i data-icon="circle-user-round"></i><span>Account</span>
           </button>
         </header>
-        <section id="plates" aria-label="Dishes">
-          <div class="cards plates n4" id="prompts">
-            <button data-prompt="Order a masala dosa">
-              <span class="disc"><span class="photo dosa"></span></span>Masala
-              dosa
-            </button>
-            <button data-prompt="Find me spicy paneer">
-              <span class="disc"><span class="photo"></span></span>Spicy paneer
-            </button>
-            <button data-prompt="I’d like veg noodles">
-              <span class="disc"><span class="photo noodles"></span></span>Veg
-              noodles
-            </button>
-            <button data-prompt="Find me gulab jamun">
-              <span class="disc"><span class="photo sweet"></span></span>Gulab
-              jamun
-            </button>
-          </div>
-          <div id="served" hidden></div>
-        </section>
-        <section id="explore" aria-label="Explore restaurants" hidden></section>
-        <section id="foryou" aria-label="For you" hidden></section>
+        <div id="stage">
+          <section id="plates" aria-label="Dishes">
+            <div class="cards plates" id="prompts"></div>
+            <div id="served" hidden></div>
+          </section>
+          <div id="tracking" aria-live="polite" aria-atomic="true"></div>
+          <section
+            id="explore"
+            aria-label="Explore restaurants"
+            hidden
+          ></section>
+          <section id="foryou" aria-label="For you" hidden></section>
+        </div>
         <section id="groupMini" hidden aria-live="polite"></section>
-        <div id="tracking" aria-live="polite" aria-atomic="true"></div>
       </section>
       <section id="orderBar" aria-label="Current order" hidden></section>
       <aside id="side" aria-label="Your cart">

@@ -178,6 +178,10 @@ const spoken = [
     "^(?:please )?(?:give me|get me|order|send|i want|i(?:'|’)?ll have|can i (?:have|get)) (?:my|the) usual\\b",
     "my usual",
   ),
+  rule(
+    "^(?:please )?(?:(?:give me|get me|order(?: me)?|send|repeat|i want|i(?:'|’)?ll have|can i (?:have|get)) )?my (?:regular|favou?rite)(?: order)? (?=(?:from|at) )",
+    "my regular orders ",
+  ),
   rule("^(.+?) (?:dikhao|dikha ?do|dikhaiye|batao|bata ?do)$", "show $1"),
   rule("^(.+?) (?:hata|hatao|nikal|nikaal)(?: ?do)?$", "remove $1"),
   rule("^(?!order )(.*?\\S) " + give + "$", "order $1"),
@@ -255,6 +259,11 @@ const exact = [
   [
     "(?:please )?(?:give me|get me|order|i(?:'|’)?ll have|i want|i(?:'|’)?d like|can i (?:have|get)|repeat|send)? ?(?:my|the) usual(?: order)?(?: please| again)?|(?:hamesha|roz) wala(?: .*)?",
     "my usual",
+  ],
+  // "Order my favourite" means an earlier order, not a saved restaurant.
+  [
+    "(?:can you |could you |please )*(?:(?:give me|get me|order(?: me)?|i(?:'|’)?ll have|i want|i(?:'|’)?d like|can i (?:have|get)|repeat|send(?: me)?|show(?: me)?|list|what(?:'|’)?s|what (?:is|are|were)|tell me)(?: one of)? )(?:my|the) (?:most )?(?:regular|favou?rite|repeat(?:ed)?|ordered|frequent)s?(?: (?:orders?|meals?|foods?|ones?|things?|items?))?(?: please| again)?|my (?:regular|repeat(?:ed)?|frequent)s?(?: (?:orders?|meals?|foods?|ones?|things?|items?))?|my (?:most ordered|favou?rite) (?:orders?|meals?|foods?|ones?|things?|items?)|(?:mera|meri|mere) (?:favou?rite|regular|roz wala)(?: (?:order|khana))?(?: (?:karo|kar ?do|do|de ?do|mangwa ?do|bhej ?do|dikhao))?|what (?:have i|did i) (?:order(?:ed)?|usually order)(?: (?:before|previously|earlier|the most|most|last time|often))?|what do i order (?:the )?(?:most|often|usually)|(?:show (?:me )?)?my (?:previous|past|earlier|old) orders|(?:show (?:me )?)?my order history",
+    "my regular orders",
   ],
   [
     "same (?:again|as last time|as before|order)(?: please)?|(?:order |get me )?the same(?: thing)?(?: again| as last time)|(?:repeat|reorder) (?:my |the )?(?:last|previous) order|wahi (?:dobara|phir se|firse)(?: .*)?|phir se wahi(?: .*)?",

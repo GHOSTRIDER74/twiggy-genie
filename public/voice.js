@@ -212,8 +212,18 @@ export function dictation({
   };
 }
 
-export function speaker(notice) {
+// Shortest sound there is. Playing it inside a tap lets later replies play on iOS.
+const hush =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+export const OWN = "genie";
+
+// Genie's own voice comes from the server. The device's voices take over when
+// it is unavailable, or when the diner picks one of them.
+export function speaker(notice, fetchVoice) {
   const synth = window.speechSynthesis;
+  const player = new Audio();
+  let own = false,
+    asked;
   // Chrome loads voices in the background after the first request.
   synth?.getVoices();
   // Chrome can drop the end event of an utterance nobody references.
@@ -226,7 +236,8 @@ export function speaker(notice) {
     const usable = voices().filter((v) => !failed.has(v.voiceURI));
     return usable.find((v) => v.voiceURI === localStorage.voice) ?? usable[0];
   }
-  const rate = () => Number(localStorage.voiceRate) || 1.2;
+  const usesOwn = () => own && localStorage.voiceSource !== "device";
+  const rate = () => Number(localStorage.voiceRate) || (usesOwn() ? 1 : 1.2);
   function stop() {
     clearTimeout(timer);
     finished = undefined;
@@ -234,6 +245,10 @@ export function speaker(notice) {
   }
   function halt() {
     queue = [];
+    asked?.abort();
+    asked = undefined;
+    player.pause();
+    if (!synth) return;
     // An idle cancel can swallow the next speak call in some browsers.
     if (synth?.speaking || synth?.pending) synth.cancel();
   }
@@ -297,23 +312,73 @@ export function speaker(notice) {
   function later(sentences, chosen) {
     timer = setTimeout(() => start(sentences, chosen), 250);
   }
+  // One request reads the whole reply, so it sounds like one breath.
+  async function speakOwn(sentences, done) {
+    const request = (asked = new AbortController());
+    const current = () => asked === request;
+    let link;
+    const free = () => link && URL.revokeObjectURL(link);
+    try {
+      const clip = await fetchVoice(sentences.join(" "), request.signal);
+      if (!current()) return;
+      if (!clip) throw Error("No voice");
+      link = URL.createObjectURL(clip);
+      player.src = link;
+      player.playbackRate = rate();
+      await new Promise((resolve, reject) => {
+        player.onended = resolve;
+        player.onerror = reject;
+        // A pause from elsewhere, such as a headset button, ends the reply.
+        player.onpause = () => (player.ended ? undefined : resolve());
+        player.play().catch(reject);
+      });
+      free();
+      if (!current()) return;
+      asked = undefined;
+      done?.();
+    } catch {
+      free();
+      if (!current()) return;
+      asked = undefined;
+      if (!synth) return done?.();
+      finished = done;
+      start(sentences, voice());
+    }
+  }
   return {
-    available: !!synth,
+    get available() {
+      return own || !!synth;
+    },
+    get own() {
+      return own;
+    },
+    enable(on) {
+      own = on;
+    },
+    // Call from a tap, before the reply is ready.
+    unlock() {
+      if (!own || asked || !player.paused) return;
+      player.src = hush;
+      player.play().catch(() => {});
+    },
     voices,
-    voice,
+    current: () => (usesOwn() ? OWN : voice()?.voiceURI),
     rate,
     stop,
     choose(uri, speed) {
       failed.delete(uri);
-      localStorage.voice = uri;
+      localStorage.voiceSource = uri === OWN ? "app" : "device";
+      if (uri !== OWN) localStorage.voice = uri;
       localStorage.voiceRate = speed;
     },
-    say(text, done) {
-      const busy = synth.speaking || synth.pending;
+    say(text, done, { device } = {}) {
+      const busy = synth?.speaking || synth?.pending;
       stop();
       // Short utterances start sooner and avoid Chrome's cutoff on long ones.
       const sentences = speakable(text);
       if (!sentences.length) return done?.();
+      if (usesOwn() && !device) return speakOwn(sentences, done);
+      if (!synth) return done?.();
       finished = done;
       if (busy) later(sentences, voice());
       else start(sentences, voice());

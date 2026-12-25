@@ -137,6 +137,7 @@ export function mount(app, db, recommend) {
           weather: () => app.locals.weather?.(profile.city),
           explain: (search) => emit({ type: "intent", search }),
           history: () => db.recentOrders(uid),
+          ordered: () => db.history(uid).length > 0,
           recommend: recommend
             ? async (input) => {
                 return recommend(input, {

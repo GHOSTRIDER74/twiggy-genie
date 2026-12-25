@@ -142,6 +142,7 @@ export function memoryFor(db, uid) {
             ? " Your favourite restaurants are " + names() + "."
             : "") +
           " Say “remember I prefer mild South Indian food” or “forget my preferences”.",
+        repeated ? { prompts: ["My regular orders"] } : {},
       );
     }
     if (

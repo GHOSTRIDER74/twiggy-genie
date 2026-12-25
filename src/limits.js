@@ -60,6 +60,11 @@ export function afterAuth(app, limits) {
     quota("chat", limits.chat, user),
     quota("chat-total", limits.chatTotal, () => "all"),
   );
+  app.post(
+    "/api/speech",
+    quota("speech", limits.speech, user),
+    quota("speech-total", limits.speech * 6, () => "all"),
+  );
   const streams = new Map();
   app.get("/api/events", (req, res, next) => {
     const count = streams.get(req.uid) ?? 0;

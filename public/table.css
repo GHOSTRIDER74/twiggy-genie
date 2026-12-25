@@ -22,23 +22,74 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#plates {
+.table > header #editPrefs {
+  flex: none;
+  padding: 5px 13px;
+  border: 1.5px solid #4d8a68;
+  font-size: 14.5px;
+}
+#editPrefs i {
+  width: 17px;
+  height: 17px;
+}
+.table > header button {
+  white-space: nowrap;
+}
+/* The top bar shortens its labels before anything can slide off the edge. */
+@media (max-width: 1560px) {
+  #weather span {
+    display: none;
+  }
+}
+@media (max-width: 1560px) and (min-width: 1181px) {
+  #editPrefs .long {
+    display: none;
+  }
+}
+@media (max-width: 1180px) and (min-width: 821px) {
+  .table > header {
+    gap: 2px;
+    padding-inline: 24px 8px;
+  }
+  #diet,
+  :is(#groupButton, #account) span {
+    display: none;
+  }
+}
+@media (max-width: 1080px) and (min-width: 821px) {
+  #openCart .wide,
+  #editPrefs .long {
+    display: none;
+  }
+}
+@media (max-width: 480px), (max-width: 900px) and (min-width: 821px) {
+  #weather {
+    display: none;
+  }
+}
+/* Genie's dishes first, then every restaurant in the city, in one scroll. */
+#stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
-  container-type: size;
-  padding: 0 44px;
+  overscroll-behavior: contain;
+}
+#plates {
+  container-type: inline-size;
+  padding: 0 34px;
 }
 .plates {
-  --big: min(35cqw, 50cqh, 340px);
-  --small: min(23cqw, 33cqh, 215px);
+  --small: min(19cqw, 210px);
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  justify-content: space-between;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
-  gap: 18px 34px;
-  min-height: 100%;
-  padding: 26px 11px;
+  gap: 26px 34px;
+  padding: 26px 11px 34px;
+}
+.n3 {
+  --small: min(23cqw, 230px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 /* A steel plate: the photo sits inside a rim. */
 .disc {
@@ -141,7 +192,9 @@
   border-radius: 24px;
   font-size: 21px;
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.02em;
+  text-align: left;
 }
 .cards button:hover {
   background: none;
@@ -150,16 +203,10 @@
   text-decoration-thickness: 3px;
   text-underline-offset: 5px;
 }
-.cards button:first-child {
-  --size: var(--big);
+/* A plate with nothing to add centres its name. */
+:is(.n1, .n2, .many) .dish-choice:not(:has(button)) .dish-facts {
   grid-row: 1 / 3;
-}
-.cards button:nth-child(3) {
-  grid-area: 1 / 3 / 3 / 4;
   align-self: center;
-}
-.cards button:nth-child(4) {
-  grid-area: 2 / 2;
 }
 
 /* Served dishes */
@@ -168,25 +215,6 @@
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-}
-.dish-choice.big {
-  --size: var(--big);
-}
-.n3 .dish-choice:nth-child(2) {
-  margin-top: 12px;
-}
-.n3 .dish-choice:nth-child(3) {
-  align-self: end;
-}
-.n3:not(:has(.big)) {
-  grid-template-columns: 1fr 1fr 1fr;
-}
-.n1,
-.n2 {
-  grid-template-columns: 1.2fr 1fr;
-}
-.n2 .dish-choice {
-  --size: min(35cqw, 48cqh, 290px);
 }
 .rim > b,
 .dish-stars {
@@ -244,34 +272,39 @@
 .dish-choice button:disabled {
   display: none;
 }
+/* One or two dishes, or more than three, sit beside their names. */
+.n1,
+.n2,
 .many {
   --small: 104px;
   grid-template-columns: 1fr 1fr;
-  align-content: center;
-  gap: 26px 30px;
 }
-.many .dish-choice {
+.n1,
+.n2 {
+  --small: min(21cqw, 190px);
+}
+.n1 {
+  grid-template-columns: 1fr;
+}
+:is(.n1, .n2, .many) .dish-choice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 24px;
   align-items: center;
 }
-.many .rim {
+:is(.n1, .n2, .many) .rim {
   grid-row: 1 / 3;
 }
-.many .dish-facts {
+:is(.n1, .n2, .many) .dish-facts {
   align-self: end;
   margin: 0;
 }
-.many .dish-choice button {
+:is(.n1, .n2, .many) .dish-choice button {
   align-self: start;
   justify-self: start;
 }
 .table-title {
   padding: 18px 0 0;
-}
-#served:has(.table-title) .plates {
-  min-height: calc(100% - 50px);
 }
 
 /* The written record of a set of picks stays in the conversation. */
@@ -510,21 +543,33 @@
   #location i {
     display: none;
   }
+  .table > header #editPrefs {
+    min-width: 36px;
+    padding: 6px;
+    border: 0;
+  }
   #location {
+    min-width: 0;
+    overflow: hidden;
     margin-left: 6px;
     font-size: 15px;
   }
-  #plates {
+  #stage {
     flex: none;
-    container-type: inline-size;
-    padding: 0;
     overflow: visible;
+  }
+  .browsing #stage {
+    flex: 1;
+    overflow: auto;
+  }
+  #plates {
+    padding: 0;
   }
   .plates,
   .n1,
   .n2,
+  .n3,
   .many {
-    --big: 152px;
     --small: 152px;
     display: flex;
     gap: 26px;
@@ -547,8 +592,7 @@
   .n1 > * {
     width: 100%;
   }
-  .n1 .dish-choice,
-  .many .dish-choice {
+  :is(.n1, .n2, .many) .dish-choice {
     display: flex;
   }
   .plates .dish-choice:nth-child(n),
@@ -579,7 +623,7 @@
   .dish-facts strong {
     font-size: 19px;
   }
-  .many .dish-facts {
+  :is(.n1, .n2, .many) .dish-facts {
     align-self: auto;
     margin-top: 16px;
   }

@@ -9,6 +9,7 @@ export function groupUI({
   profile,
   diets,
   preferences,
+  switchCity,
   chat,
 }) {
   const $ = (id) => document.getElementById(id);
@@ -81,9 +82,10 @@ export function groupUI({
   <div id="venueCount" role="status"></div>
   <select id="groupVenue" size="3" required aria-label="Choose a restaurant"></select>`
   }
-  <label>Your display name<input id="groupName" required maxlength="24" placeholder="First name or nickname" autocomplete="off" value="${h((profile().name ?? "").split(" ")[0].slice(0, 24))}"></label>
+  <label>Your display name<input id="groupName" required maxlength="24" placeholder="First name or nickname" autocomplete="off" value="${h((profile().name ?? "").split(" ")[0].slice(0, 24) || (joining ? "" : "Host"))}"></label>
   <div><div class="row"><strong>Your food preferences</strong><span class="spacer"></span><button type="button" data-g="profile">Edit</button></div>${tags()}</div>
-  <p>${mismatch ? "Switch your profile to " + h(venue.city) + " before joining. " : !joining && !choices.length ? "No eligible restaurants. Check your preferences. " : ""}Everyone sees names, items and the group budget. Set preferences before joining. They lock while ordering. We exclude listed allergens for the whole group. The host’s diet and spice limits apply to every dish. Their budget covers the full order. Cross-contact is unverified.</p>
+  ${mismatch ? `<div class="g-switch"><p>This order is in ${h(venue.city)} and you’re set to ${h(profile().city)}. Switching clears your own cart and chat.</p><button type="button" class="action" data-g="city" data-city="${h(venue.city)}">Switch to ${h(venue.city)}</button></div>` : ""}
+  <p>${!joining && !choices.length ? "No eligible restaurants. Check your preferences. " : ""}Everyone sees names, items and the group budget. Set preferences before joining. They lock while ordering. We exclude listed allergens for the whole group. The host’s diet and spice limits apply to every dish. Their budget covers the full order. Cross-contact is unverified.</p>
   <button class="primary" type="submit" ${mismatch || (!joining && !choices.length) ? "disabled" : ""}>${joining ? "Join order" : "Create & invite"}</button>
   ${joining ? '<button type="button" data-g="dismiss">Decline invite</button>' : ""}</form>`,
     );
@@ -109,13 +111,16 @@ export function groupUI({
               new Option(r.name + ", " + r.cuisine + ", ★ " + r.rating, r.id),
           ),
         );
-        select.value = visible.length === 1 ? visible[0].id : previous;
+        // Something is always chosen, so Create never stops on an empty list.
+        select.value = previous;
+        if (select.selectedIndex < 0 && visible.length)
+          select.value = visible[0].id;
         select.hidden = !visible.length;
         select.classList.toggle("single", visible.length === 1);
         $("venueCount").textContent = visible.length
           ? visible.length === 1
             ? "1 matching restaurant selected"
-            : visible.length + " eligible. Select a restaurant"
+            : visible.length + " restaurants. The highlighted one is selected"
           : "No results. Try a different name, cuisine or dish.";
         $("groupSetup").querySelector("[type=submit]").disabled =
           !visible.length;
@@ -275,8 +280,11 @@ export function groupUI({
       approval = null;
       if (err.code === "INVITE") pending = null;
       if (group) await refresh().catch(() => {});
-      if (dialog.open && !root.childElementCount)
-        launch("Group order", '<button data-g="dismiss">Close</button>');
+      if (dialog.open && root.querySelector(".g-empty[role=status]"))
+        launch(
+          "Group order",
+          '<div class="g-intro"><p>Group orders didn’t load.</p><button class="primary" data-g="retry">Try again</button></div>',
+        );
       message(err.message);
     } finally {
       busy = false;
@@ -293,7 +301,8 @@ export function groupUI({
     approval = null;
     confirmAction = null;
     message();
-    root.replaceChildren();
+    $("groupHeading").textContent = "Group order";
+    root.innerHTML = '<p class="g-empty" role="status">Opening…</p>';
     dialog.classList.remove("wide");
     if (!dialog.open) dialog.showModal();
     void run(refresh);
@@ -347,10 +356,18 @@ export function groupUI({
       close();
       return;
     }
+    if (action === "retry") return open();
     if (action === "profile") {
       close();
       $("dialog").addEventListener("close", open, { once: true });
       preferences();
+      return;
+    }
+    if (action === "city") {
+      void run(async () => {
+        await switchCity(button.dataset.city);
+        await setup();
+      });
       return;
     }
     if (action === "chat") {

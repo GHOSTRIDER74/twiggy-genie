@@ -16,6 +16,7 @@ export function resetContext(state) {
     "party",
     "spiceEdit",
     "choices",
+    "shown",
     "preview",
     "discovery",
   ])

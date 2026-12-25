@@ -1,5 +1,6 @@
 import {
   disc,
+  homePlates,
   listPicks,
   serveDishes,
   servePicks,
@@ -11,7 +12,7 @@ import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
 import { createForYou } from "./foryou.js";
 import { talkMode } from "./talk.js";
-import { dictation, speaker, spokenReply } from "./voice.js";
+import { dictation, OWN, speaker, spokenReply } from "./voice.js";
 import { createGate } from "./gate.js";
 import {
   diets,
@@ -44,7 +45,15 @@ let signed = false,
   trip,
   stream,
   noticeTimer;
-const speech = speaker(notice);
+const speech = speaker(notice, async (text, signal) => {
+  const r = await fetch("/api/speech", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Twiggy-Web": "1" },
+    body: JSON.stringify({ text: text.slice(0, 700) }),
+    signal,
+  });
+  return r.status === 200 ? r.blob() : undefined;
+});
 const mic = dictation({
   input: $("input"),
   button: $("mic"),
@@ -71,6 +80,7 @@ const groups = groupUI({
   profile: () => profile,
   diets,
   preferences,
+  switchCity: (city) => saveProfile({ ...profile, city }),
   chat: () => send("Show group cart"),
 });
 function notice(message) {
@@ -153,6 +163,16 @@ function showProfile() {
     "Budget per order <strong>" +
     (profile.budget == null ? "No limit" : money(profile.budget)) +
     "</strong>";
+}
+// Opening plates come from menus this diner can order from right now.
+let platesFor = 0;
+async function showPlates() {
+  const request = ++platesFor;
+  const { picks } = await api("for-you?conversation=" + conversation).catch(
+    () => ({ picks: [] }),
+  );
+  if (request === platesFor)
+    $("prompts").innerHTML = homePlates(picks, escapeHTML);
 }
 async function showWeather() {
   const { weather } = await api("weather").catch(() => ({}));
@@ -431,7 +451,7 @@ async function listen() {
           const e = JSON.parse(line.slice(6));
           const changed = cart && cart.revision < e.cart.revision;
           showCart(e.cart);
-          if (changed && !$("explore").hidden) explore.load();
+          if (changed && !busy) explore.load();
           showOrders(e.orders);
           groups.update(e.group);
           syncGroup(e.group);
@@ -539,6 +559,8 @@ function reset() {
   trip = undefined;
   setTable(null);
   if (!$("foryou").hidden) forYou.load();
+  $("stage").scrollTop = 0;
+  showPlates();
   explore.reset();
 }
 const phone = matchMedia("(max-width: 820px)");
@@ -587,14 +609,21 @@ function switchView(view, menu) {
   if (browse && phone.matches) mic.stop();
   document.body.classList.toggle("browsing", browse);
   $("plates").hidden = browse;
-  $("explore").hidden = view !== "explore";
+  // A wide screen keeps the restaurants below Genie's dishes.
+  $("explore").hidden = browse ? view !== "explore" : phone.matches;
   $("foryou").hidden = view !== "foryou";
   $("chatTab").ariaPressed = String(!browse);
   $("exploreTab").ariaPressed = String(view === "explore");
   $("forYouTab").ariaPressed = String(view === "foryou");
+  $("stage").scrollTop = 0;
   if (view === "explore") explore.load(false, menu);
   if (view === "foryou") forYou.load();
 }
+phone.onchange = () => {
+  if ($("chatTab").ariaPressed !== "true" || !profile) return;
+  $("explore").hidden = phone.matches;
+  explore.load();
+};
 $("chatTab").onclick = () => switchView("chat");
 $("exploreTab").onclick = () => {
   if (!busy) switchView("explore");
@@ -610,6 +639,8 @@ async function send(text, exploreTarget, personal, pick) {
   const joining = invite && invite[1] === location.origin;
   if (joining) text = "Join group order";
   busy = true;
+  if ($("speech").ariaPressed === "true") speech.unlock();
+  if (!exploreTarget) explore.home();
   mic.stop();
   speech.stop();
   talk.thinking();
@@ -744,8 +775,11 @@ async function send(text, exploreTarget, personal, pick) {
       buffer.reset();
       receiptText = "";
     }
-    if (talk.on) talk.speak(spokenReply(e));
-    else if ($("speech").ariaPressed === "true") speech.say(spokenReply(e));
+    // Group replies name other people, so they stay with the device's voice.
+    const aloud = { device: !!(e.shared || e.group) };
+    if (talk.on) talk.speak(spokenReply(e), aloud);
+    else if ($("speech").ariaPressed === "true")
+      speech.say(spokenReply(e), undefined, aloud);
     await buffer.finish();
     const pinned = nearBottom();
     receipt.textContent = e.cards?.lead || receiptText || e.text;
@@ -765,6 +799,8 @@ async function send(text, exploreTarget, personal, pick) {
     showBar();
     setTable(e.cards ?? null);
     showScope(e.group);
+    // Limits set in the chat change what can be added from a menu.
+    explore.load();
     if (joining) groups.join(invite[2]);
     if (e.groupInvite) groups.rememberInvite(e.groupInvite);
     if (e.groupInvite || e.copyInvite) {
@@ -930,12 +966,15 @@ function preferences() {
   );
   linkAllergies($("content").querySelector("form"));
   submit(async (f) => {
-    profile = await api("profile", readProfile(f), "PUT");
-    reset();
-    showProfile();
-    showWeather();
-    showCart(await api("cart"));
+    await saveProfile(readProfile(f));
   });
+}
+async function saveProfile(next) {
+  profile = await api("profile", next, "PUT");
+  reset();
+  showProfile();
+  showWeather();
+  showCart(await api("cart"));
 }
 $("account").onclick = () => {
   const joined = $("groupButton").classList.contains("joined");
@@ -968,7 +1007,7 @@ function showSpeech(on) {
   $("voiceSettings").hidden = !on;
   icons();
 }
-if (speech.available && localStorage.voiceReplies === "true") showSpeech(true);
+if (localStorage.voiceReplies === "true") showSpeech(true);
 $("speech").onclick = () => {
   if (!speech.available)
     return notice("Speech playback is unavailable in this browser.");
@@ -976,11 +1015,12 @@ $("speech").onclick = () => {
   localStorage.voiceReplies = on;
   showSpeech(on);
   // Speaking inside the click also unlocks later playback on iOS.
+  speech.unlock();
   if (on) speech.say("Voice replies are on.");
   else speech.stop();
 };
 $("voiceSettings").onclick = () => {
-  const current = speech.voice()?.voiceURI;
+  const current = speech.current();
   const option = (value, text, selected) =>
     '<option value="' +
     escapeHTML(value) +
@@ -989,7 +1029,10 @@ $("voiceSettings").onclick = () => {
     ">" +
     escapeHTML(text) +
     "</option>";
-  const list = speech.voices();
+  const list = [
+    ...(speech.own ? [{ voiceURI: OWN, name: "Genie’s own voice" }] : []),
+    ...speech.voices(),
+  ];
   modal(
     "Genie’s voice",
     '<form id="voiceForm"><label>Voice<select name="voice">' +
@@ -1006,7 +1049,11 @@ $("voiceSettings").onclick = () => {
       ]
         .map(([v, text]) => option(v, text, v === speech.rate()))
         .join("") +
-      '</select></label><p>Voices come from your browser. Edge usually has the most natural ones.</p><button class="primary">Play sample</button></form>',
+      "</select></label><p>" +
+      (speech.own
+        ? "Genie’s own voice is made by Google Gemini. When it’s busy, Genie uses a voice on your device."
+        : "Voices come from your browser. Edge usually has the most natural ones.") +
+      '</p><button class="primary">Play sample</button></form>',
   );
   const form = $("voiceForm");
   const sample = () => {
@@ -1021,6 +1068,7 @@ $("voiceSettings").onclick = () => {
 };
 try {
   options = await api("options");
+  speech.enable(options.voice);
   sessionStorage.removeItem("token");
   const gate = createGate({
     api,
@@ -1031,6 +1079,9 @@ try {
   signed = (await gate.open(await api("auth/session", {}))).signed;
   profile = await api("profile");
   showProfile();
+  showPlates();
+  switchView("chat");
+  explore.load();
   showCart(await api("cart"));
   groups.init();
   sessionStorage.conversation = conversation;

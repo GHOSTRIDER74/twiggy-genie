@@ -19,8 +19,129 @@ const details = new RegExp(
     ordinal +
     "(?: one| option)?$",
 );
+// People point at the list in many ways: "the lowest cost option there", "number
+// two from those", "the last dish". Reduce them to the wording handled below.
+const superlatives = [
+  [
+    "cheapest",
+    /(?:sabse sast[ai]|cheap(?:est|er)|(?:lowest|lower|least|less)[- ](?:cost|costly|priced?|expensive)|(?:most |more )?affordable|budget)/,
+  ],
+  [
+    "most expensive",
+    /(?:(?:most|more) (?:expensive|costly)|costliest|priciest|(?:highest|higher)[- ](?:cost|priced?))/,
+  ],
+  [
+    "fastest",
+    /(?:sabse jaldi|(?:fast|quick|soon)(?:est|er)|(?:shortest|lowest|least) (?:delivery |waiting )?(?:time|eta|wait))/,
+  ],
+  ["slowest", /slow(?:est|er)/],
+  [
+    "mildest",
+    /(?:mild(?:est|er)|(?:least|less) (?:spicy|hot)|lowest (?:spice|heat)(?: level)?)/,
+  ],
+  [
+    "spiciest",
+    /(?:sabse (?:teekha|tikha)|spic(?:iest|ier)|hott(?:est|er)|(?:most|more) spicy|highest (?:spice|heat)(?: level)?)/,
+  ],
+  [
+    "best rated",
+    /(?:(?:best|highest|higher|top|better)(?:[- ](?:rated|rating|reviewed))?)/,
+  ],
+];
+const spots = [
+  /(?:first|1st|1|one|top|pehla)/,
+  /(?:second|2nd|2|two|doosra)/,
+  /(?:third|3rd|3|three|teesra)/,
+];
+const noun = "(?:one|option|dish|item|choice|meal|thing|wala)";
+export function onList(raw, count) {
+  const tail =
+    /(?: (?:over )?(?:add |order )?(?:karo|kar do|kardo|de do|dedo|chahiye)| (?:over )?(?:there|here)| (?:from|of|out of|among|in|on) (?:there|here|these|those|them|that|this|(?:the|that|this|your) (?:list|options|above|three|two|lot))| (?:that )?you (?:just )?(?:showed|suggested|listed|gave|said)(?: me)?| (?:to|in) (?:my |the )?(?:cart|order|bag)| for me| please| thanks)+$/;
+  let s = raw.replace(/[,]/g, "").replace(tail, "");
+  const pointed = s !== raw;
+  // "Is the second one spicy" and "how much does it cost" ask about one dish.
+  const asked =
+    /^(?:is|does|will|how (?:much|spicy|long|fast|many minutes)(?: (?:is|does|will|for))?|what(?:'|’)?s in|when will) (?:the )?((?:option |number )?(?:first|second|third|last|[123])(?: (?:one|option|dish))?)(?: (?:is|be|take|cost|spicy|hot|mild|have|come|arrive|contain|veg|vegetarian)\b.*)?$/.exec(
+      s,
+    );
+  if (asked)
+    s =
+      "tell me about " +
+      /first|second|third|last|\d/.exec(asked[1])[0] +
+      " option";
+  const about =
+    /^(?:tell me (?:more )?about|what about|how about|(?:which|what)(?: (?:one|option|dish))?(?: is| has|(?:'|’)s)?) /.exec(
+      s,
+    );
+  if (about) s = s.slice(about[0].length);
+  const lead =
+    /^(?:(?:ok(?:ay)?|hmm+|um+|so|then|and|alright|please|yeah|just|let(?:'|’)?s|(?:can|could|would|will) you|i think|i (?:want|need|choose|pick)|i(?:'|’)?(?:d| would) (?:like|love|prefer)|i(?:'|’)?ll (?:have|take|go (?:with|for))|i will (?:have|take)|go (?:with|for)|give me|get me|get|put|select|take|pick|choose|add|order|have)(?: to (?:have|order|try|add))? )+/.exec(
+      s,
+    );
+  if (lead) s = s.slice(lead[0].length);
+  s = s.replace(/^the /, "");
+  const ends = " ?" + noun + "?$";
+  const named = new RegExp(" ?" + noun + "$").test(s);
+  const verb = about ? "tell me about " : "";
+  const at = /^last\b/.test(s)
+    ? count
+    : /^middle\b/.test(s) && count === 3
+      ? 2
+      : 1 +
+        spots.findIndex((spot) =>
+          new RegExp(
+            "^(?:(?:number|no|option|dish|item|choice|#) ?)?" +
+              spot.source +
+              ends,
+          ).test(s),
+        );
+  // "Add one" is a quantity, and "I want two" could be. Those need more words.
+  const counted = /^(?:one|two|three|1|2|3)$/.test(s) && lead && !pointed;
+  if (at && !counted && (!/^(?:last|middle)/.test(s) || named || pointed))
+    return verb + "option " + at;
+  for (const [word, pattern] of superlatives) {
+    if (!new RegExp("^" + pattern.source + ends).test(s)) continue;
+    // "Cheaper" alone asks for other dishes. "The cheaper one" picks from these.
+    if (!about && !named && !pointed && (!lead || /er$|^(?:more|less)/.test(s)))
+      return raw;
+    return about ? "which is the " + word : "take the " + word + " one";
+  }
+  return raw;
+}
+// "Two of the second one" names a dish on the list and how many to add.
+export function portionsOf(raw, count) {
+  const m =
+    /^((?:(?:please|can you|add|order|get|take|give me|i want|i(?:'|’)ll take) )*)(\d{1,2}|two|three|four|five|six) (?:portions? |plates? |x )?of (.+)$/.exec(
+      raw,
+    );
+  if (!m) return;
+  const said = onList(m[3] + " there", count);
+  if (!/^(?:option \d|take the)/.test(said)) return;
+  const words = { two: 2, three: 3, four: 4, five: 5, six: 6 };
+  return { said, quantity: words[m[2]] ?? Number(m[2]) };
+}
+
+// "The first and the third", or "add all three".
+export function several(raw, count) {
+  if (
+    /^(?:add|order|take|get|i(?:'|’)ll take|i want|give me) (?:me )?(?:both|all|everything)(?: (?:two|three))?(?: of (?:them|these|those))?(?: please)?$/.test(
+      raw,
+    )
+  )
+    return Array.from({ length: count }, (_, i) => i);
+  const parts = raw.split(/,? and |, | & | \+ /);
+  if (parts.length < 2 || parts.length > 3) return;
+  const verb = /^(?:add|order|take|get|i(?:'|’)ll take|i want|give me) /.exec(
+    raw,
+  );
+  const picked = parts.map((part, i) => {
+    const said = onList((i && verb ? verb[0] : "") + part + " there", count);
+    return Number(/^option (\d)$/.exec(said)?.[1]) - 1;
+  });
+  if (picked.every((i) => i >= 0 && i < count)) return [...new Set(picked)];
+}
 const relative =
-  /^(?:(?:i(?:'|’)ll take|take|pick|choose|add|order|get me|go with) (?:the )?|(?:the )?(?=.* (?:one|option|wala)\b))(fastest|quickest|cheapest|mildest|spiciest|highest rated|best rated|sabse sasta|sabse jaldi)(?: one| option| wala)?(?: please)?$/;
+  /^(?:(?:i(?:'|’)ll take|take|pick|choose|add|order|get me|go with) (?:the )?|(?:the )?(?=.* (?:one|option|wala)\b))(fastest|quickest|cheapest|most expensive|slowest|mildest|spiciest|highest rated|best rated|sabse sasta|sabse jaldi)(?: one| option| wala)?(?: please)?$/;
 function rank(items, raw) {
   const metric = /quick|fast|soon|time|arriv|jaldi|delivery|slow/.test(raw)
     ? "eta_minutes"
@@ -132,9 +253,11 @@ export function followUp(raw, choices, cart, cap) {
       kind: "details",
       text:
         summary(i) +
-        "\nThe menu lists these allergens — " +
-        (d.allergens.join(", ") || "none listed") +
-        ". The menu cannot verify cross-contact.",
+        (d.allergens.length
+          ? "\nThe menu lists these allergens: " +
+            d.allergens.join(", ").replaceAll("_", " ")
+          : "\nThe menu lists no allergens") +
+        ". It can’t verify cross-contact.",
       options,
     };
   }

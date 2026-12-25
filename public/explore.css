@@ -1,13 +1,7 @@
 #explore {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
   container-type: inline-size;
 }
 .explore-inner {
-  max-width: 1120px;
-  margin: auto;
   padding: 10px 34px 50px;
 }
 .explore-title {
@@ -358,6 +352,11 @@
 .reason {
   color: var(--chilli);
   font-weight: 600;
+}
+@container (min-width: 1080px) {
+  .venue-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @container (max-width: 760px) {
   .venue-grid,

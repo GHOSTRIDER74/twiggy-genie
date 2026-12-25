@@ -7,6 +7,7 @@ import { googleProvider } from "./identity.js";
 import { createModel } from "./models.js";
 import { configuration } from "./config.js";
 import { weatherService } from "./weather.js";
+import { speechService } from "./speech.js";
 
 export async function start(env, local = false) {
   const config = configuration(env);
@@ -42,6 +43,7 @@ export async function start(env, local = false) {
       config,
     );
     if (env.WEATHER !== "off") app.locals.weather = weatherService();
+    if (!local) app.locals.speech = speechService(env);
     server = await new Promise((resolve, reject) => {
       const listener = app.listen(config.port, config.host, (err) =>
         err ? reject(err) : resolve(listener),

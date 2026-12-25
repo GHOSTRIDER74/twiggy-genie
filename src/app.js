@@ -2,6 +2,7 @@ import { groupRoutes, currentRoom } from "./groups.js";
 import { exploreCity } from "./explore.js";
 import { memoryFor } from "./memory.js";
 import { forYou } from "./foryou.js";
+import { withoutAddress } from "./speech.js";
 import express from "express";
 import helmet from "helmet";
 import { randomUUID } from "node:crypto";
@@ -52,6 +53,7 @@ export function appFor(
       contentSecurityPolicy: {
         directives: {
           upgradeInsecureRequests: config.production ? [] : null,
+          mediaSrc: ["'self'", "blob:", "data:"],
           ...(google
             ? {
                 scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
@@ -76,7 +78,12 @@ export function appFor(
     res.status(ok ? 200 : 503).json({ ok });
   });
   app.get("/api/options", (_, res) =>
-    res.json({ cities, allergens, google: !!google }),
+    res.json({
+      cities,
+      allergens,
+      google: !!google,
+      voice: !!app.locals.speech,
+    }),
   );
   const assets = express.static("public");
   app.use((req, res, next) =>
@@ -186,6 +193,18 @@ export function appFor(
   app.get("/api/weather", async (req, res) => {
     const { city } = db.user(req.uid).profile;
     res.json({ city, weather: (await app.locals.weather?.(city)) ?? null });
+  });
+  app.post("/api/speech", async (req, res) => {
+    const { text } = z
+      .strictObject({ text: z.string().trim().min(1).max(700) })
+      .parse(req.body);
+    const clip = await app.locals.speech?.(
+      withoutAddress(text, db.user(req.uid).profile.address),
+    );
+    if (!clip) return res.sendStatus(204);
+    res
+      .set({ "Content-Type": "audio/wav", "X-Voice-Model": clip.model })
+      .send(clip.audio);
   });
   app.get("/api/for-you", async (req, res) => {
     const user = db.user(req.uid).profile;

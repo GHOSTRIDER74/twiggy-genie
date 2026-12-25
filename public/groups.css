@@ -402,3 +402,11 @@
 #groupSetup #groupVenue {
   margin-top: 0;
 }
+.g-switch {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #fbeec2;
+}

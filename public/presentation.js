@@ -69,7 +69,7 @@ const tiles = [
 export function dishTile(name) {
   return tiles.indexOf(base(name));
 }
-// These dishes also have a large picture. The rest look soft above 215 pixels.
+// These dishes also have a sharper, larger picture.
 const large = {
   "Kadai Paneer": '<span class="photo"></span>',
   "Masala Dosa": '<span class="photo dosa"></span>',
@@ -132,7 +132,6 @@ export function timeline(status) {
 }
 
 const layout = (n) => "plates " + (n > 3 ? "many" : "n" + n);
-const size = (d, i) => (i === 0 && large[base(d.name)] ? " big" : "");
 const diet = (d) =>
   d.veg_type === "veg"
     ? d.jain_friendly
@@ -141,6 +140,20 @@ const diet = (d) =>
     : d.veg_type === "egg"
       ? "Contains egg"
       : "Non-veg";
+
+// Four dishes to open with. A dish with a large picture takes the first plate.
+export function homePlates(picks, h) {
+  const order = picks.toSorted(
+    (a, b) => Number(!!large[base(b.name)]) - Number(!!large[base(a.name)]),
+  );
+  return order
+    .slice(0, 4)
+    .map(
+      (d) =>
+        `<button data-prompt="Show me ${h(base(d.name))}">${disc(d)}${h(base(d.name))}</button>`,
+    )
+    .join("");
+}
 
 // Picks go on the table. The conversation keeps a numbered record of them.
 export function servePicks(root, cards, { money, h }) {
@@ -157,7 +170,7 @@ export function servePicks(root, cards, { money, h }) {
         const allergens = d.allergens.length
           ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
           : "No listed allergens";
-        return `<article class="dish-choice${size(d, i)}">
+        return `<article class="dish-choice">
       <div class="rim">${disc(d)}<b>${i + 1}</b><span class="dish-stars">★ ${d.rating.toFixed(1)}</span></div>
       <div class="dish-facts"><strong>${h(d.name)}</strong>
       <div>${price}${count > 1 ? " for " + count : ""}, ${h(d.restaurant)}, ${d.eta_minutes} min</div>
@@ -179,8 +192,8 @@ export function serveDishes(root, title, items, { h }) {
     '">' +
     items
       .map(
-        (d, i) =>
-          `<article class="dish-choice${size(d, i)}"><div class="rim">${disc(d)}</div>
+        (d) =>
+          `<article class="dish-choice"><div class="rim">${disc(d)}</div>
       <div class="dish-facts"><strong>${h(d.name)}</strong><div>${d.quantity > 1 ? d.quantity + " portions" : "1 portion"}</div></div></article>`,
       )
       .join("") +

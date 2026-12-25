@@ -60,6 +60,27 @@ try {
   await host.click("#dialog button[type=submit]");
   await host.waitForSelector("#dialog", { state: "hidden" });
   await host.click("#groupButton");
+  // One click is enough, because a restaurant and a name are already chosen.
+  await host.waitForSelector("#groupSetup");
+  assert.ok(await host.inputValue("#groupVenue"));
+  await host.click("#groupSetup button[type=submit]");
+  await host.waitForSelector("#gListings");
+  const away = await page(1366);
+  const invited = await host.inputValue("#inviteLink");
+  await enter(away, server.base, { city: "Mumbai" });
+  await away.goto(invited);
+  await away.waitForSelector("#groupSetup");
+  assert.ok(await away.isDisabled("#groupSetup [type=submit]"));
+  // A friend in another city can switch and join without leaving the panel.
+  await away.click("[data-g=city]");
+  await away.waitForSelector("#groupSetup [type=submit]:enabled");
+  assert.equal(await away.textContent("#city"), "Bengaluru");
+  await fill(away, "Visitor");
+  await away.close();
+  await press(host, "leave");
+  await host.click("#confirmGroup");
+  await host.waitForSelector("#groupDialog", { state: "hidden" });
+  await host.click("#groupButton");
   await host.selectOption("#groupVenue", "R085");
   await fill(host, "Akarsh");
   const invite = await host.inputValue("#inviteLink");

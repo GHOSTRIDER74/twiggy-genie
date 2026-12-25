@@ -38,6 +38,10 @@ Set the budget to no limit and start a new chat. Say “Order two masala dosas, 
 
 Say “do masala dosa mangwa do 600 tak”, then “ek aur”. The third dosa is refused because the first message set ₹600. Say “theek hai” and point out that nothing is ordered until “haan”. Explain why [phrases.js](../src/phrases.js) uses rules and not a model. Before 26 December, “chinese 200 tak” ignored the ₹200. A set of made-up messages found it, and [120 random requests](../test/phrases.test.js) now check limits, allergies and diet against the raw data.
 
+### Show a bug found by using it
+
+Say “Suggest something for me”, then “Add the lowest cost option there”. The first live version asked which dish was meant, because it only knew the word “cheapest” and dropped the list when a sentence didn’t match. [choices.js](../src/choices.js) now reduces many ways of pointing to one numbered dish, and an unclear reply keeps the list. Then ask “I want biryani, which is the best restaurant?” in Bengaluru, where no menu sells it. [These tests](../test/pointing.test.js) cover both.
+
 ## 8–12 minutes · An external client
 
 Run the PowerShell snippet in the [README](../README.md#connect-an-mcp-client). Inspect the input and output schemas. Explain why every HTTP request binds its own authenticated user. Run `node --test test/mcp.test.js` to show concurrent confirmation attempts, owner isolation, tracking and cancellation.

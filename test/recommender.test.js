@@ -59,3 +59,45 @@ test("model advice is allowlisted and read-only until the user selects a dish", 
   args = searchIntent("place_order");
   assert.equal(await recommend("savoury crepe"), undefined);
 });
+
+test("a plain suggestion never talks about the cheapest or the dearest dish", async () => {
+  const facts = [];
+  let line = "";
+  const model = recommender(
+    { CHAT_COMPLETIONS_URL: "https://model.example/v1", CHAT_MODEL: "m" },
+    async (_, { body }) => {
+      facts.push(JSON.parse(JSON.parse(body).messages[1].content));
+      return new Response(
+        "data: " +
+          JSON.stringify({
+            choices: [{ delta: { content: line }, finish_reason: "stop" }],
+          }) +
+          "\n\n",
+      );
+    },
+  );
+  const dish = (name, price) => ({
+    name,
+    price,
+    spice_level: 1,
+    eta_minutes: price,
+    rating: 4,
+  });
+  const ask = (text) =>
+    model.stream({
+      text,
+      result: { kind: "options" },
+      state: {
+        choices: { items: [dish("Dal Makhani", 286), dish("Brownie", 124)] },
+      },
+      onToken() {},
+    });
+  line = "Dal Makhani is a mild, comforting choice.";
+  assert.equal(await ask("Suggest something for me"), line);
+  assert.deepEqual(Object.keys(facts[0].items[0]), ["name", "heat"]);
+  line =
+    "Choose the cheapest Brownie or the most expensive dish on your budget.";
+  await assert.rejects(ask("Suggest something for me"), /verified details/);
+  line = "Brownie is the cheapest here.";
+  assert.equal(await ask("What is cheap?"), line);
+});
