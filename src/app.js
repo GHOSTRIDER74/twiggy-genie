@@ -1,6 +1,7 @@
 import { groupRoutes, currentRoom } from "./groups.js";
 import { exploreCity } from "./explore.js";
 import { memoryFor } from "./memory.js";
+import { forYou } from "./foryou.js";
 import express from "express";
 import helmet from "helmet";
 import { randomUUID } from "node:crypto";
@@ -8,7 +9,14 @@ import { configuration } from "./config.js";
 import { beforeAuth, afterAuth } from "./limits.js";
 import { handleError } from "./errors.js";
 import { z } from "zod";
-import { cities, allergens, profile, Problem, ensure } from "./catalog.js";
+import {
+  cities,
+  allergens,
+  byRestaurant,
+  profile,
+  Problem,
+  ensure,
+} from "./catalog.js";
 import { invoke } from "./commerce.js";
 import {
   googleProvider,
@@ -77,11 +85,12 @@ export function appFor(
       : assets(req, res, next),
   );
   app.use("/icons", express.static("node_modules/lucide-static/icons"));
-  for (const name of ["fraunces", "plus-jakarta-sans"])
-    app.use(
-      "/fonts",
-      express.static("node_modules/@fontsource-variable/" + name + "/files"),
-    );
+  app.use(
+    "/fonts",
+    express.static(
+      "node_modules/@fontsource-variable/bricolage-grotesque/files",
+    ),
+  );
   app.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
     const origin = req.get("origin");
@@ -170,8 +179,54 @@ export function appFor(
         filters,
         memoryFor(db, req.uid).preferences(),
         db.clock(),
+        memoryFor(db, req.uid).favourites(),
       ),
     );
+  });
+  app.get("/api/weather", async (req, res) => {
+    const { city } = db.user(req.uid).profile;
+    res.json({ city, weather: (await app.locals.weather?.(city)) ?? null });
+  });
+  app.get("/api/for-you", async (req, res) => {
+    const user = db.user(req.uid).profile;
+    const conversation = z
+      .string()
+      .max(80)
+      .parse(req.query.conversation ?? "main");
+    const weather = await app.locals.weather?.(user.city);
+    const memory = memoryFor(db, req.uid);
+    const signals = memory.signals();
+    const card = (id) => {
+      const { name, cuisine, city } = byRestaurant.get(id);
+      return { id, name, cuisine, city };
+    };
+    res.json({
+      ...forYou({
+        profile: user,
+        filters: db.conversation(req.uid, conversation).filters,
+        signals,
+        weather,
+        now: db.clock(),
+      }),
+      weather: weather ?? null,
+      favourites: memory.favourites().map(card),
+      learned: {
+        tastes: Object.values(signals.prefs).filter(Boolean),
+        orders: [...signals.past.venues.values()].reduce((a, b) => a + b, 0),
+      },
+    });
+  });
+  app.put("/api/favourites/:id", (req, res) => {
+    const { on } = z.strictObject({ on: z.boolean() }).parse(req.body);
+    ensure(
+      byRestaurant.has(req.params.id),
+      "RESTAURANT",
+      "Restaurant not found",
+      404,
+    );
+    const memory = memoryFor(db, req.uid);
+    memory.favourite(req.params.id, on);
+    res.json({ favourites: memory.favourites() });
   });
   app.get("/api/orders", (req, res) => res.json(db.history(req.uid)));
   app.get("/api/cart", (req, res) =>

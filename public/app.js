@@ -1,8 +1,17 @@
-import { renderCards, timeline } from "./presentation.js";
+import {
+  disc,
+  listPicks,
+  serveDishes,
+  servePicks,
+  serveTrip,
+  timeline,
+} from "./presentation.js";
 import { groupUI } from "./groups.js";
 import { createExplore, heatLabels } from "./explore.js";
 import { proseBuffer } from "./stream.js";
-import { dictation, speaker } from "./voice.js";
+import { createForYou } from "./foryou.js";
+import { talkMode } from "./talk.js";
+import { dictation, speaker, spokenReply } from "./voice.js";
 import { createGate } from "./gate.js";
 import {
   diets,
@@ -31,6 +40,8 @@ let signed = false,
   profile,
   cart,
   orders = [],
+  picks = null,
+  trip,
   stream,
   noticeTimer;
 const speech = speaker(notice);
@@ -42,6 +53,14 @@ const mic = dictation({
   notice,
   // Stop talking first, or the microphone hears Genie.
   onStart: () => speech.stop(),
+});
+const talk = talkMode({
+  bar: $("talkBar"),
+  button: $("talk"),
+  mic,
+  speech,
+  send: (text) => send(text),
+  notice,
 });
 const groups = groupUI({
   api,
@@ -105,20 +124,27 @@ async function lines(response, handle) {
 }
 function showProfile() {
   $("city").textContent = profile.city;
+  const avoid = profile.allergens.map((a) => "no " + label(a).toLowerCase());
+  $("diet").textContent = [diets[profile.diet], ...avoid].join(", ");
+  $("promise").textContent =
+    "Tell me what sounds good. I only suggest dishes that fit " +
+    (avoid.length
+      ? "your diet and list none of your allergens."
+      : "your diet.");
   $("account").querySelector("span").textContent = signed
     ? profile.name?.split(" ")[0] || "Account"
     : "Guest";
   $("account").ariaLabel = signed ? "Account" : "Guest session";
   $("tags").innerHTML =
-    '<span class="pill veg">' +
+    '<span class="pill">' +
     diets[profile.diet] +
     "</span>" +
     (profile.max_spice == null
       ? ""
       : '<span class="pill">' +
         (profile.max_spice === 0
-          ? "No heat · 0/5"
-          : "Spice ≤ " + profile.max_spice + "/5") +
+          ? "No heat"
+          : "Spice up to " + profile.max_spice + "/5") +
         "</span>") +
     profile.allergens
       .map((a) => '<span class="pill">No ' + label(a) + "</span>")
@@ -127,6 +153,13 @@ function showProfile() {
     "Budget per order <strong>" +
     (profile.budget == null ? "No limit" : money(profile.budget)) +
     "</strong>";
+}
+async function showWeather() {
+  const { weather } = await api("weather").catch(() => ({}));
+  $("weather").hidden = !weather;
+  if (weather)
+    $("weather").innerHTML =
+      weather.temp + "°C<span>, " + escapeHTML(weather.sky) + "</span>";
 }
 function showCart(c) {
   // Chat and the event stream can deliver the same revision. Keep focus and
@@ -139,15 +172,15 @@ function showCart(c) {
   }
   cart = c;
   const count = c.items.reduce((n, d) => n + d.quantity, 0);
-  $("mobileCount").textContent = $("count").textContent = count;
+  $("count").textContent = count;
   $("clear").hidden = !count;
   $("cart").innerHTML = !count
-    ? '<div class="empty"><img src="/bag.svg" alt=""><h3>Your cart is empty</h3><p>Ask Genie for a recommendation or pick a dish to get started.</p></div>'
+    ? '<div class="empty"><img src="/bag.svg" alt=""><h3>Your cart is empty</h3><p>Ask Genie for a meal, or add a dish from Explore.</p></div>'
     : "<h3>" +
       escapeHTML(c.restaurant.name) +
       '</h3><div class="subtle">' +
       c.eta_minutes +
-      " min · " +
+      " min to " +
       escapeHTML(profile.address) +
       "</div>" +
       c.items
@@ -157,11 +190,11 @@ function showCart(c) {
             escapeHTML(d.name) +
             "</strong><p>" +
             label(d.veg_type) +
-            " · Spice " +
+            ", spice " +
             d.spice_level +
-            "/5 · " +
+            "/5. " +
             (d.allergens.length
-              ? "Contains " + d.allergens.join(", ")
+              ? "Contains " + d.allergens.map(label).join(", ").toLowerCase()
               : "No listed allergens") +
             '</p><div class="row"><span class="qty"><button aria-label="Decrease quantity" data-step="-1" data-id="' +
             d.id +
@@ -177,6 +210,101 @@ function showCart(c) {
       '<div class="row total">Total<span>' +
       money(c.total) +
       '</span></div><button class="primary" data-prompt="Review my cart">Review order</button>';
+  showBar();
+  setTable();
+}
+function showBar() {
+  const count = cart?.items.length;
+  $("orderBar").hidden = !count;
+  document.body.classList.toggle("has-order", !!count);
+  const waiting = trip?.stops.filter((s) => s.status === "next") ?? [];
+  $("nextOrders").hidden = !waiting.length;
+  $("nextOrders").innerHTML =
+    "<h3>Next orders</h3>" +
+    waiting
+      .map(
+        (s) =>
+          '<div class="row"><span><strong>' +
+          escapeHTML(s.label) +
+          "</strong><span>" +
+          (s.restaurant
+            ? escapeHTML(s.restaurant) + ", " + money(s.total)
+            : "You choose the dish") +
+          '</span></span><button data-prompt="Drop the ' +
+          escapeHTML(s.label) +
+          ' order">Drop</button></div>',
+      )
+      .join("");
+  if (!count) return;
+  $("orderBar").innerHTML =
+    '<button class="open" aria-controls="side" aria-label="Open cart"><span class="stack">' +
+    cart.items.slice(0, 3).map(disc).join("") +
+    "</span><span><strong>" +
+    cart.items
+      .map(
+        (d) => (d.quantity > 1 ? d.quantity + " × " : "") + escapeHTML(d.name),
+      )
+      .join(", ") +
+    "</strong>" +
+    escapeHTML(cart.restaurant.name) +
+    ", " +
+    cart.eta_minutes +
+    " min" +
+    (waiting.length
+      ? ". Then " +
+        waiting.map((s) => escapeHTML(s.restaurant ?? s.label)).join(", ")
+      : "") +
+    '</span></button><span class="sum">' +
+    money(cart.total) +
+    '</span><button class="primary" data-prompt="Review my cart">Review order</button>';
+  $("orderBar").querySelector(".open").onclick = openSide;
+}
+// The table shows Genie's picks first, then the cart, then what is on its way.
+function setTable(next = picks) {
+  picks = next;
+  const tools = { money, h: escapeHTML };
+  const talking = $("welcome").hidden;
+  const coming = orders
+    .filter((o) => tracked.has(o.order_id))
+    .slice(0, 3)
+    .flatMap((o) => o.items);
+  const items = cart?.items.length ? cart.items : coming.length ? coming : null;
+  // Linked orders stay on the table until the last one is placed.
+  const linked =
+    trip &&
+    talking &&
+    trip.stops.some((s) => s.status === "next" || s.status === "now")
+      ? trip
+      : null;
+  const key = JSON.stringify(picks ?? linked ?? [talking, items]);
+  if ($("served").dataset.key === key) return;
+  $("served").dataset.key = key;
+  const plated = picks || linked || (talking && items);
+  $("prompts").hidden = !!plated;
+  $("served").hidden = !plated;
+  $("plates").classList.toggle("serving", !!picks);
+  document.body.classList.toggle("talking", talking);
+  if (picks) servePicks($("served"), picks, tools);
+  else if (linked) serveTrip($("served"), linked, tools);
+  else if (plated)
+    serveDishes(
+      $("served"),
+      cart?.items.length ? "In your cart" : "",
+      merged(items),
+      tools,
+    );
+}
+// Group orders can list one dish under several diners.
+function merged(items) {
+  const dishes = new Map();
+  for (const d of items) {
+    const same = dishes.get(d.name);
+    dishes.set(d.name, {
+      ...d,
+      quantity: d.quantity + (same?.quantity ?? 0),
+    });
+  }
+  return [...dishes.values()].slice(0, 6);
 }
 function orderHTML(o) {
   return (
@@ -186,13 +314,13 @@ function orderHTML(o) {
     escapeHTML(o.status) +
     '"><strong>' +
     escapeHTML(o.restaurant.name) +
-    " · " +
+    ", " +
     money(o.total) +
     "</strong><p>" +
     o.items
       .map(
         (d) =>
-          (d.diner ? escapeHTML(d.diner) + " · " : "") +
+          (d.diner ? escapeHTML(d.diner) + ": " : "") +
           d.quantity +
           " × " +
           escapeHTML(d.name),
@@ -200,73 +328,95 @@ function orderHTML(o) {
       .join(", ") +
     "</p>" +
     label(o.status.toLowerCase()) +
-    " · " +
-    new Date(o.placed_at).toLocaleTimeString() +
+    ", placed " +
+    new Date(o.placed_at).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    }) +
     timeline(o.status) +
     "</div>"
   );
 }
+const finished = (o) => ["DELIVERED", "CANCELLED"].includes(o.status);
+// Orders on the table: everything on its way, plus those that just finished.
+const tracked = new Map();
 function showOrders(list) {
-  const o = list[0],
-    prev = orders[0];
   orders = list;
   const recent = orders.some((o) => !o.group_id && o.status !== "CANCELLED");
   $("usual").dataset.prompt = recent
     ? "My usual"
     : "What should I eat right now?";
-  $("usual").innerHTML =
-    icon(recent ? "history" : "sparkles") +
-    (recent ? "My usual" : "Picks for now");
-  icons();
-  if (!o) {
-    $("tracking").replaceChildren();
-    return;
+  $("usual").textContent = recent ? "My usual" : "Picks for now";
+  const changed = [];
+  for (const o of list) {
+    const known = tracked.get(o.order_id);
+    if (known === o.status || (!known && finished(o))) continue;
+    tracked.set(o.order_id, o.status);
+    changed.push({ o, known });
   }
+  if (!changed.length) return;
   if ($("dialog").open && $("content").querySelector(".order-history")) {
     const rows = $("content").querySelector(".order-history");
-    const existing = Array.from(rows.children);
-    for (const order of list) {
-      const element = existing.find(
-        (node) => node.dataset.order === order.order_id,
-      );
-      if (element && element.dataset.status !== order.status)
+    for (const element of [...rows.children]) {
+      const order = list.find((o) => o.order_id === element.dataset.order);
+      if (order && element.dataset.status !== order.status)
         element.outerHTML = orderHTML(order);
     }
-    icons();
   }
-  if (prev?.order_id === o.order_id && prev.status === o.status) return;
-  const status = label(o.status.toLowerCase());
-  $("tracking").innerHTML =
-    '<div class="track order-progress ' +
-    (o.status === "CANCELLED" ? "cancelled" : "") +
-    '"><div class="status-title"><strong>' +
-    status +
-    "</strong><span>Simulated delivery</span></div><p>" +
-    escapeHTML(o.restaurant.name) +
-    " · " +
-    money(o.total) +
-    "</p>" +
-    timeline(o.status) +
-    (["PLACED", "ACCEPTED"].includes(o.status)
-      ? '<button class="action" data-prompt="Cancel my order">Cancel order</button>'
-      : "") +
-    "</div>";
+  showTracking();
+  for (const { o, known } of changed) if (known) announce(o);
   icons();
-  if (prev?.order_id === o.order_id && prev.status !== o.status) {
-    const update = document.createElement("div");
-    update.className = "track";
-    const scroll = $("scroll");
-    const pinned =
-      scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 140;
-    update.textContent = o.restaurant.name + " · " + status;
-    const prior = $("messages").lastElementChild;
-    if (prior?.dataset.order === o.order_id) prior.remove();
-    update.dataset.order = o.order_id;
-    update.insertAdjacentHTML("beforeend", timeline(o.status));
-    $("messages").append(update);
-    icons();
-    if (pinned) bottom();
-  }
+}
+function showTracking() {
+  $("tracking").innerHTML = orders
+    .filter((o) => tracked.has(o.order_id))
+    .slice(0, 3)
+    .map(
+      (o) =>
+        '<div class="track order-progress ' +
+        (o.status === "CANCELLED" ? "cancelled" : "") +
+        '"><div><div class="status-title">' +
+        label(o.status.toLowerCase()) +
+        "</div><p>" +
+        escapeHTML(o.restaurant.name) +
+        ", " +
+        money(o.total) +
+        ". Simulated delivery.</p></div>" +
+        timeline(o.status) +
+        (["PLACED", "ACCEPTED"].includes(o.status)
+          ? '<button class="action" data-prompt="Cancel my order from ' +
+            escapeHTML(o.restaurant.name) +
+            '">Cancel order</button>'
+          : "") +
+        "</div>",
+    )
+    .join("");
+  icons();
+  setTable();
+}
+function clearFinished() {
+  let any = false;
+  for (const o of orders)
+    if (finished(o) && tracked.delete(o.order_id)) any = true;
+  if (any) showTracking();
+}
+function announce(o) {
+  const update = document.createElement("div");
+  update.className = "track";
+  const scroll = $("scroll");
+  const pinned =
+    scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 140;
+  update.textContent =
+    o.restaurant.name + ": " + label(o.status.toLowerCase()).toLowerCase();
+  $("messages")
+    .querySelector('[data-order="' + o.order_id + '"]')
+    ?.remove();
+  update.dataset.order = o.order_id;
+  update.insertAdjacentHTML("beforeend", timeline(o.status));
+  $("messages").append(update);
+  if (pinned) bottom();
 }
 async function listen() {
   stream?.abort();
@@ -294,7 +444,16 @@ async function listen() {
     await new Promise((r) => setTimeout(r, delay * 1000));
   }
 }
+// A long reply starts at its question, also after the table changes height.
+let anchor;
+function settle() {
+  const box = $("scroll");
+  box.scrollTop = anchor?.isConnected
+    ? Math.min(box.scrollHeight, anchor.offsetTop - box.offsetTop - 12)
+    : box.scrollHeight;
+}
 function bottom() {
+  anchor = undefined;
   $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 let chatGroup,
@@ -320,7 +479,7 @@ async function syncGroup(marker) {
       "</span></div>" +
       "<p>" +
       escapeHTML(g.restaurant.name) +
-      " · " +
+      ", " +
       g.members.length +
       " joined</p>" +
       g.cart.items
@@ -328,7 +487,7 @@ async function syncGroup(marker) {
           (d) =>
             '<div class="row"><span>' +
             escapeHTML(d.diner) +
-            " · " +
+            ": " +
             d.quantity +
             " × " +
             escapeHTML(d.name) +
@@ -337,7 +496,7 @@ async function syncGroup(marker) {
             "</b></div>",
         )
         .join("") +
-      '<button class="action">Open group · ' +
+      '<button class="action">Open group, ' +
       money(g.cart.total) +
       "</button>";
     box.querySelector("button").onclick = groups.open;
@@ -363,8 +522,8 @@ function showScope(group) {
   $("seeShared").hidden = !group?.id;
   $("openShared").querySelector("span").textContent = group?.name ?? "";
   $("input").placeholder = group
-    ? "Ask Genie about your group…"
-    : "Ask Genie for a meal…";
+    ? "Ask Genie about your group"
+    : "Ask Genie for a meal";
 }
 $("openShared").onclick = groups.open;
 function reset() {
@@ -376,10 +535,22 @@ function reset() {
   $("welcome").hidden = false;
   $("input").value = "";
   $("scroll").scrollTop = 0;
+  talk.stop();
+  trip = undefined;
+  setTable(null);
+  if (!$("foryou").hidden) forYou.load();
   explore.reset();
 }
+const phone = matchMedia("(max-width: 820px)");
+function openSide() {
+  $("side").classList.add("open");
+  $("closeCart").focus();
+}
 function closeSide() {
+  if (!$("side").classList.contains("open")) return;
+  const inside = $("side").contains(document.activeElement);
   $("side").classList.remove("open");
+  if (inside) $("openCart").focus();
 }
 function promptButton(text, prompt, style = "action") {
   const button = document.createElement("button");
@@ -397,18 +568,39 @@ const explore = createExplore({
   money,
   getState: () => ({ profile, conversation, cities: options.cities }),
 });
-function switchView(browse) {
-  closeSide();
-  if (browse) mic.stop();
-  $("chat").hidden = browse;
-  $("explore").hidden = !browse;
+const forYou = createForYou({
+  api,
+  send,
+  icons,
+  icon,
+  money,
+  h: escapeHTML,
+  notice,
+  conversation: () => conversation,
+  openMenu(id) {
+    switchView("explore", id);
+  },
+});
+function switchView(view, menu) {
+  const browse = view !== "chat";
+  if (browse || phone.matches) closeSide();
+  if (browse && phone.matches) mic.stop();
+  document.body.classList.toggle("browsing", browse);
+  $("plates").hidden = browse;
+  $("explore").hidden = view !== "explore";
+  $("foryou").hidden = view !== "foryou";
   $("chatTab").ariaPressed = String(!browse);
-  $("exploreTab").ariaPressed = String(browse);
-  if (browse) explore.load();
+  $("exploreTab").ariaPressed = String(view === "explore");
+  $("forYouTab").ariaPressed = String(view === "foryou");
+  if (view === "explore") explore.load(false, menu);
+  if (view === "foryou") forYou.load();
 }
-$("chatTab").onclick = () => switchView(false);
+$("chatTab").onclick = () => switchView("chat");
 $("exploreTab").onclick = () => {
-  if (!busy) switchView(true);
+  if (!busy) switchView("explore");
+};
+$("forYouTab").onclick = () => {
+  if (!busy) switchView("foryou");
 };
 async function send(text, exploreTarget, personal, pick) {
   if (busy || !text.trim() || !profile) return;
@@ -420,31 +612,35 @@ async function send(text, exploreTarget, personal, pick) {
   busy = true;
   mic.stop();
   speech.stop();
-  switchView(false);
-  $("exploreTab").disabled = true;
+  talk.thinking();
+  switchView("chat");
+  $("exploreTab").disabled = $("forYouTab").disabled = true;
   $("send").disabled = $("reset").disabled = true;
   $("input").value = "";
   $("input").style.height = "auto";
   $("welcome").hidden = true;
   $("messages")
     .querySelectorAll("button")
-    .forEach((b) => {
-      if (b.dataset.pick) b.disabled = true;
-      else b.remove();
-    });
+    .forEach((b) => b.remove());
+  $("served")
+    .querySelectorAll("button")
+    .forEach((b) => (b.disabled = true));
+  clearFinished();
   const sent = document.createElement("div"),
     reply = document.createElement("div");
   sent.className = "sent";
   sent.textContent = /#join=/i.test(text) ? "Group invitation" : text;
   reply.className = "reply generating";
   reply.innerHTML =
-    '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><details><summary>Checking your preferences…</summary><div class="trace"></div></details><div class="text"></div><div class="row"></div>';
+    '<div class="text"></div><div class="row"></div><details><summary>Checking your preferences</summary><div class="trace"></div></details>';
   const output = reply.querySelector(".text"),
     actions = reply.querySelector(".row"),
     summary = reply.querySelector("summary");
   $("messages").append(sent, reply);
+  document.body.classList.add("talking");
   bottom();
-  let count = 0;
+  let count = 0,
+    source = "";
   let finished,
     receiptText = "";
   const prose = document.createElement("div"),
@@ -471,7 +667,7 @@ async function send(text, exploreTarget, personal, pick) {
       }),
       (line) => {
         const e = JSON.parse(line);
-        if (e.type === "tool") summary.textContent = label(e.name) + "…";
+        if (e.type === "tool") summary.textContent = label(e.name);
         if (e.type === "result") {
           count++;
           const step = document.createElement("div");
@@ -522,12 +718,12 @@ async function send(text, exploreTarget, personal, pick) {
           reply.querySelector(".trace").append(step);
           summary.textContent =
             e.phase === "matching"
-              ? "Understanding your request…"
-              : "Writing with " + e.model + "…";
+              ? "Understanding your request"
+              : "Writing with " + e.model;
         }
         if (e.type === "fallback") {
           buffer.reset();
-          reply.querySelector(".bubble-head").append(" · Menu only");
+          source = "Menu only";
         }
         if (e.type === "delta") {
           if (e.source === "model") {
@@ -548,23 +744,26 @@ async function send(text, exploreTarget, personal, pick) {
       buffer.reset();
       receiptText = "";
     }
-    if ($("speech").ariaPressed === "true") speech.say(e.text);
+    if (talk.on) talk.speak(spokenReply(e));
+    else if ($("speech").ariaPressed === "true") speech.say(spokenReply(e));
     await buffer.finish();
     const pinned = nearBottom();
     receipt.textContent = e.cards?.lead || receiptText || e.text;
     if (e.cards) {
-      renderCards(receipt, e.cards, { money, h: escapeHTML });
-      icons();
+      listPicks(receipt, e.cards, { money, h: escapeHTML });
+      closeSide();
     }
-    summary.textContent = count + " tool call" + (count === 1 ? "" : "s");
-    reply.querySelector("details").hidden = !count;
-    if (e.model) {
-      const source = document.createElement("span");
-      source.className = "model";
-      source.textContent = e.model;
-      reply.querySelector(".bubble-head").append(source);
-    }
+    summary.textContent = [
+      count + " tool call" + (count === 1 ? "" : "s"),
+      e.model || source,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    reply.querySelector("details").hidden = !count && !e.model;
+    trip = e.trip;
     showCart(e.cart);
+    showBar();
+    setTable(e.cards ?? null);
     showScope(e.group);
     if (joining) groups.join(invite[2]);
     if (e.groupInvite) groups.rememberInvite(e.groupInvite);
@@ -581,11 +780,13 @@ async function send(text, exploreTarget, personal, pick) {
         actions.append(button);
       }
     }
-    if (e.order)
+    if (e.order) {
+      closeSide();
       showOrders([
         e.order,
         ...orders.filter((o) => o.order_id !== e.order.order_id),
       ]);
+    }
     if (e.kind === "preview" || e.kind === "challenge")
       actions.append(
         promptButton(
@@ -618,14 +819,18 @@ async function send(text, exploreTarget, personal, pick) {
       actions.append(promptButton("Track order", "Track my order"));
     if (!e.shared && e.kind === "refuse" && cart.items.length)
       actions.append(promptButton("Clear cart", "Clear cart"));
-    if (pinned) bottom();
+    if (pinned) {
+      anchor = sent;
+      settle();
+    }
   } catch (e) {
     output.textContent = e.message;
+    if (talk.on) talk.speak(e.message);
   } finally {
     buffer.dispose();
     reply.classList.remove("generating", "streaming");
     busy = false;
-    $("exploreTab").disabled = false;
+    $("exploreTab").disabled = $("forYouTab").disabled = false;
     $("send").disabled = $("reset").disabled = false;
   }
 }
@@ -644,8 +849,12 @@ $("input").oninput = (e) => {
   e.target.style.height = e.target.scrollHeight + "px";
 };
 $("reset").onclick = reset;
-$("openCart").onclick = () => $("side").classList.add("open");
+$("openCart").onclick = () =>
+  $("side").classList.contains("open") ? closeSide() : openSide();
 $("closeCart").onclick = closeSide;
+$("side").onkeydown = (e) => {
+  if (e.key === "Escape") closeSide();
+};
 $("clear").onclick = () => send("Clear cart", undefined, true);
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -659,7 +868,7 @@ document.addEventListener("click", (e) => {
     send(
       b.dataset.prompt,
       undefined,
-      b.closest("#side,#tracking") ? true : undefined,
+      b.closest("#side,#tracking,#orderBar") ? true : undefined,
     );
   if (b.dataset.profile !== undefined) preferences();
   if (b.dataset.step) {
@@ -724,6 +933,7 @@ function preferences() {
     profile = await api("profile", readProfile(f), "PUT");
     reset();
     showProfile();
+    showWeather();
     showCart(await api("cart"));
   });
 }
@@ -824,7 +1034,11 @@ try {
   showCart(await api("cart"));
   groups.init();
   sessionStorage.conversation = conversation;
-  const { turns, group } = await api(
+  const {
+    turns,
+    group,
+    trip: linked,
+  } = await api(
     "chat/history?conversation=" + encodeURIComponent(conversation),
   );
   showScope(group);
@@ -835,8 +1049,7 @@ try {
     sent.className = "sent";
     sent.textContent = turn.user;
     reply.className = "reply";
-    reply.innerHTML =
-      '<div class="bubble-head"><img src="/genie.svg" alt="">Genie</div><div class="text"></div>';
+    reply.innerHTML = '<div class="text"></div>';
     const output = reply.querySelector(".text");
     const parts = turn.cards
       ? [
@@ -854,19 +1067,22 @@ try {
       }
     } else output.textContent = turn.reply;
     if (turn.cards)
-      renderCards(output.lastElementChild, turn.cards, {
+      listPicks(output.lastElementChild, turn.cards, {
         money,
         h: escapeHTML,
-        active: turn === turns.at(-1),
       });
     $("messages").append(sent, reply);
   }
+  trip = linked;
+  showBar();
+  setTable(turns.at(-1)?.cards ?? null);
   // Revealed only now, so a quick first message cannot land above the old ones.
   document.body.classList.remove("gated");
   icons();
   bottom();
-  new ResizeObserver(() => bottom()).observe($("scroll"));
-  $("exploreTab").disabled = false;
+  new ResizeObserver(settle).observe($("scroll"));
+  $("exploreTab").disabled = $("forYouTab").disabled = false;
+  showWeather();
   listen();
 } catch (e) {
   if (profile) document.body.classList.remove("gated");

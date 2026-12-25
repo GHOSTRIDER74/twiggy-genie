@@ -73,7 +73,7 @@ test("questions about two dishes and conditional approvals have no side effects"
   assert.deepEqual(await get("cart"), preview.cart);
   assert.equal((await send("yes")).kind, "clarify");
 });
-test("foods no single restaurant sells start with the first and name the rest", async (t) => {
+test("foods no single restaurant sells become linked orders with a yes each", async (t) => {
   const api = await harness();
   t.after(api.close);
   const fresh = () => api.session({ ...profile, allergens: [], budget: 500 });
@@ -89,11 +89,20 @@ test("foods no single restaurant sells start with the first and name the rest", 
     assert.match(r.cart.items[0].name, /idli/i);
     assert.match(
       r.text,
-      /(?:sweets|gulab jamun) needs? a separate order because no restaurant sells them together/i,
+      /takes 2 orders.*\n1\. Idli.*\n2\. (?:sweets|gulab jamun)/i,
     );
+    assert.equal(r.trip.stops.length, 2);
     assert.equal((await get("orders")).length, 0);
-    assert.equal((await send("yes")).kind, "placed");
-    assert.match((await send("some sweets please")).text, /₹/);
+    let next = await send("yes");
+    assert.ok(next.order, next.text);
+    assert.equal((await get("orders")).length, 1);
+    if (next.kind === "options") next = await send("the first one");
+    assert.equal(next.kind, "preview", next.text);
+    assert.match(next.text, /Order 2 of 2/);
+    const last = await send("yes");
+    assert.equal(last.kind, "placed", last.text);
+    assert.match(last.text, /all 2 orders/);
+    assert.equal((await get("orders")).length, 2);
   }
 });
 test("splitting a request keeps its limits, exclusions and same-restaurant dishes", async (t) => {
@@ -111,14 +120,14 @@ test("splitting a request keeps its limits, exclusions and same-restaurant dishe
   ).send("I would like idli and medu vada");
   assert.equal(together.kind, "preview", together.text);
   assert.equal(together.cart.items.length, 2);
-  assert.doesNotMatch(together.text, /separate order/);
+  assert.doesNotMatch(together.text, /takes \d orders/);
   const either = await (await session()).send("order dosa or sweets");
   assert.equal(either.kind, "clarify", either.text);
   const three = await (
     await session()
   ).send("order idli and medu vada and some sweets");
   assert.equal(three.cart.items.length, 2, three.text);
-  assert.match(three.text, /Sweets need a separate order/);
+  assert.match(three.text, /takes 2 orders[^]*2\. sweets/);
   for (const text of [
     "order idli and no sweets",
     "masala dosa with no nuts and seafood",
@@ -127,7 +136,7 @@ test("splitting a request keeps its limits, exclusions and same-restaurant dishe
   ])
     assert.doesNotMatch(
       (await (await session()).send(text)).text,
-      /separate order/,
+      /takes \d orders/,
       text,
     );
 });

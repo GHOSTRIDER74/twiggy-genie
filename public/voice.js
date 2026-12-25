@@ -32,6 +32,40 @@ export function speakable(text) {
   );
 }
 
+// A listener needs less than a reader: what, where, how much, how long, then a
+// question. Prices and dishes come from the same verified result as the screen.
+const spokenVenue = (name) => name.replace(/ \d+$/, "");
+const numbers = ["One", "Two", "Three", "Four", "Five"];
+export function spokenReply(e) {
+  const notes = e.text.split("\n\n").slice(0, -1).join("\n");
+  if (e.cards) {
+    const { items, quantity } = e.cards;
+    const lead = e.cards.lead?.replace(/\n?Which .*\?$/s, "") ?? "";
+    return [
+      lead,
+      ...items.map(
+        (d, i) =>
+          `${numbers[i]}: ${d.name.split(" (")[0]} from ${spokenVenue(d.restaurant)}, ₹${d.price * quantity}, ${d.eta_minutes} min.${d.why ? " " + d.why + "." : ""}`,
+      ),
+      "Which one would you like?",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (e.kind === "preview" && e.cart?.items.length) {
+    const { items, restaurant, total, eta_minutes } = e.cart;
+    const place = /Order \d of \d\./.exec(e.text)?.[0] ?? "";
+    return [
+      notes.replace(/₹\d+ total.*$/gm, ""),
+      `${place} ${items.map((d) => d.quantity + " " + d.name.split(" (")[0]).join(" and ")} from ${spokenVenue(restaurant.name)}. ₹${total} in total, about ${eta_minutes} min.`,
+      "Shall I place it?",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  return e.text;
+}
+
 const score = (v) =>
   (/natural|neural|premium|enhanced/i.test(v.name) ? 10 : 0) +
   (/^google/i.test(v.name) ? 5 : 0) +
@@ -66,7 +100,9 @@ export function dictation({
     before = "",
     base = "",
     from = 0,
-    seen = 0;
+    seen = 0,
+    // Hands-free turns hand their words over instead of leaving them in the box.
+    deliver;
   const idle = button.title;
   function show(on) {
     composer.classList.toggle("listening", on);
@@ -90,10 +126,11 @@ export function dictation({
     clearTimeout(timer);
     const voice = active;
     active = undefined;
+    deliver = undefined;
     voice?.abort();
     show(false);
   }
-  function start() {
+  function start(done, failed) {
     const Recognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition)
@@ -106,6 +143,8 @@ export function dictation({
     voice.interimResults = true;
     // Android repeats earlier phrases in continuous mode.
     voice.continuous = !/Android/i.test(navigator.userAgent);
+    deliver = done;
+    if (done) input.value = "";
     before = base = input.value;
     from = seen = 0;
     voice.onresult = (e) => {
@@ -115,22 +154,31 @@ export function dictation({
         heard = joinSpeech(heard, result[0].transcript);
       seen = e.results.length;
       write(joinSpeech(base, heard));
-      pause(3500);
+      pause(deliver ? 1800 : 3500);
     };
     voice.onspeechstart = () =>
       active === voice && composer.classList.add("hearing");
     voice.onspeechend = () => composer.classList.remove("hearing");
     voice.onerror = (e) => {
-      if (active === voice && e.error !== "aborted")
-        notice(
-          problems[e.error] ?? "Dictation stopped. Try again or type instead.",
-        );
+      if (active !== voice || e.error === "aborted") return;
+      // Silence is normal between hands-free turns.
+      if (deliver && e.error === "no-speech") return;
+      deliver = undefined;
+      notice(
+        problems[e.error] ?? "Dictation stopped. Try again or type instead.",
+      );
+      failed?.();
     };
     voice.onend = () => {
       if (active !== voice) return;
       clearTimeout(timer);
       active = undefined;
       show(false);
+      if (deliver) {
+        const finish = deliver;
+        deliver = undefined;
+        return finish(input.value);
+      }
       // Keep the on-screen keyboard closed on touch devices.
       if (!matchMedia("(pointer: coarse)").matches) input.focus();
     };
@@ -156,7 +204,12 @@ export function dictation({
     drop();
     write(before);
   });
-  return { stop: drop };
+  return {
+    available: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+    stop: drop,
+    listen: start,
+    finish: () => active?.stop(),
+  };
 }
 
 export function speaker(notice) {
@@ -165,7 +218,8 @@ export function speaker(notice) {
   synth?.getVoices();
   // Chrome can drop the end event of an utterance nobody references.
   let queue = [],
-    timer;
+    timer,
+    finished;
   const failed = new Set();
   const voices = () => rankVoices(synth?.getVoices() ?? []);
   function voice() {
@@ -175,6 +229,10 @@ export function speaker(notice) {
   const rate = () => Number(localStorage.voiceRate) || 1.2;
   function stop() {
     clearTimeout(timer);
+    finished = undefined;
+    halt();
+  }
+  function halt() {
     queue = [];
     // An idle cancel can swallow the next speak call in some browsers.
     if (synth?.speaking || synth?.pending) synth.cancel();
@@ -190,7 +248,10 @@ export function speaker(notice) {
       u.onend = () => {
         if (queue !== current) return;
         left--;
-        if (left) watch();
+        if (left) return watch();
+        const done = finished;
+        finished = undefined;
+        done?.();
       };
       u.onerror = (e) => {
         if (!["interrupted", "canceled"].includes(e.error)) recover();
@@ -205,11 +266,16 @@ export function speaker(notice) {
     // Finish the reply in a voice installed on this device, then the default.
     function recover() {
       if (queue !== current) return;
+      const done = finished;
       stop();
-      if (!chosen)
-        return notice(
+      if (!chosen) {
+        notice(
           "Your browser couldn’t play Genie’s voice. Check the sound, then try another voice in Voice settings.",
         );
+        // The reply is still on screen, so a hands-free chat carries on.
+        return done?.();
+      }
+      finished = done;
       failed.add(chosen.voiceURI);
       const next = voices().find(
         (v) => v.localService && !failed.has(v.voiceURI),
@@ -242,12 +308,13 @@ export function speaker(notice) {
       localStorage.voice = uri;
       localStorage.voiceRate = speed;
     },
-    say(text) {
+    say(text, done) {
       const busy = synth.speaking || synth.pending;
       stop();
       // Short utterances start sooner and avoid Chrome's cutoff on long ones.
       const sentences = speakable(text);
-      if (!sentences.length) return;
+      if (!sentences.length) return done?.();
+      finished = done;
       if (busy) later(sentences, voice());
       else start(sentences, voice());
     },

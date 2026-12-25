@@ -85,7 +85,7 @@ try {
     await page.click("[data-clear]");
     await snap("menu");
     await page.click('[data-ask="D0013"]');
-    await page.waitForSelector(".reply .action");
+    await page.waitForSelector("#served [data-pick]");
     assert.match(await page.textContent(".receipt"), /spice 0\/5/);
     assert.equal(await page.textContent("#count"), "0");
     await page.click("#exploreTab");

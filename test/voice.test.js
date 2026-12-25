@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { joinSpeech, speakable, rankVoices } from "../public/voice.js";
+import {
+  joinSpeech,
+  rankVoices,
+  speakable,
+  spokenReply,
+} from "../public/voice.js";
 import { parse } from "../src/intent.js";
 
 test("a second dictation adds to the first instead of replacing it", () => {
@@ -44,4 +49,44 @@ test("natural Indian English voices rank first and other languages are left out"
 
 test("the browser's spelling of idli finds the same dish", () => {
   assert.deepEqual(parse("order idly", {}), parse("order idli", {}));
+});
+
+test("a spoken preview names the dish, place, total and time before asking", () => {
+  const said = spokenReply({
+    kind: "preview",
+    text: "Order placed at Sweet Corner 85 for ₹272. I’ll keep you updated here.\n\nOrder 2 of 2. 1 × Pani Puri (Special) (₹92) from Urban Junction 109. ₹92 total · 25 min to 12 Demo Street. Say “yes” to place this order, or tell me what to change.",
+    cart: {
+      items: [{ name: "Pani Puri (Special)", quantity: 1 }],
+      restaurant: { name: "Urban Junction 109" },
+      total: 92,
+      eta_minutes: 25,
+    },
+  });
+  assert.match(said, /Order placed at Sweet Corner/);
+  assert.match(
+    said,
+    /Order 2 of 2\. 1 Pani Puri from Urban Junction\. ₹92 in total, about 25 min\.\nShall I place it\?$/,
+  );
+  assert.doesNotMatch(said, /Demo Street/);
+});
+
+test("spoken picks are numbered so “the second one” works", () => {
+  const dish = (name, price) => ({
+    name,
+    price,
+    restaurant: "Chaat Hub 1",
+    eta_minutes: 20,
+  });
+  const said = spokenReply({
+    kind: "options",
+    text: "…",
+    cards: {
+      quantity: 2,
+      lead: "Hot-day ideas.",
+      items: [dish("Idli Sambar (Combo)", 100), dish("Rasmalai", 50)],
+    },
+  });
+  assert.match(said, /^Hot-day ideas\.\nOne: Idli Sambar from Chaat Hub, ₹200/);
+  assert.match(said, /\nTwo: Rasmalai .*₹100.*\nWhich one would you like\?$/);
+  assert.equal(spokenReply({ kind: "refuse", text: "No." }), "No.");
 });

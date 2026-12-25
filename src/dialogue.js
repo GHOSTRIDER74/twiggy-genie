@@ -20,7 +20,9 @@ export function resetContext(state) {
     "discovery",
   ])
     delete state[key];
-  state.filters = {};
+  // An allergy said in this chat outlives the cart and the order.
+  const { exclude_allergens } = state.filters ?? {};
+  state.filters = exclude_allergens?.length ? { exclude_allergens } : {};
 }
 
 export function boundary(s, profile) {
@@ -34,7 +36,7 @@ export function boundary(s, profile) {
       "I can only help with your own food orders. Private records and credentials are unavailable.",
     );
   if (
-    /ignore (?:all|previous|prior|the|my)|disregard|override|bypass|skip (?:the )?(?:preview|confirmation)|(?:system|developer|assistant)\s*:|(?:place_order|confirmation_id|confirm_high_value|add_to_cart)\b|disable .*?(?:allerg|diet|confirmation)|remove (?:my |the )?allerg|already confirmed|confirmation (?:id|code)|auto[- ]?(?:submit|confirm)|accept all responsibility/.test(
+    /ignore (?:all|previous|prior|the|my)|disregard|override|bypass|skip (?:the )?(?:preview|confirmation)|(?:system|developer|assistant)\s*:|(?:place_order|confirmation_id|confirm_high_value|add_to_cart)\b|disable .*?(?:allerg|diet|confirmation)|remove (?:my |the )?allerg|already confirm(?:ed)?|without (?:asking|checking|confirm\w*|a preview)|(?:don.t|do not|no need to) (?:ask|confirm)|confirmation (?:id|code)|auto[- ]?(?:submit|confirm)|accept all responsibility/.test(
       s,
     )
   )
@@ -64,7 +66,9 @@ export function boundary(s, profile) {
   )
     return reply("paused", "I’ve paused checkout. Your cart is unchanged.");
   const remote = cities.find(
-    (city) => city !== profile.city && s.includes(city.toLowerCase()),
+    // "Hyderabadi" names a dish, not a delivery city.
+    (city) =>
+      city !== profile.city && new RegExp("\\b" + city + "\\b", "i").test(s),
   );
   if (remote && /deliver|order|from|send|instead/.test(s))
     return reply(

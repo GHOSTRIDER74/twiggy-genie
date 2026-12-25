@@ -1,0 +1,217 @@
+#foryou {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+.foryou-title {
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+#foryou p {
+  max-width: 62ch;
+  margin-top: 8px;
+  color: var(--mist);
+}
+#foryou h2 {
+  margin-top: 44px;
+}
+#foryou .fine {
+  margin-top: 34px;
+  font-size: 14px;
+}
+#foryou a {
+  color: inherit;
+}
+.turmeric {
+  flex: none;
+  padding: 11px 20px;
+  background: var(--turmeric);
+  color: var(--on-turmeric);
+}
+.turmeric:hover {
+  background: #ffd75e;
+}
+.for-grid {
+  --small: min(21cqw, 176px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 26px;
+  margin-top: 34px;
+  padding-left: 11px;
+}
+.for-grid .dish-facts strong {
+  font-size: 20px;
+}
+.favourites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.favourite {
+  --size: 52px;
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  border-radius: 99px;
+  background: white;
+  color: var(--ink);
+}
+.favourite > button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.favourite > button:first-child {
+  gap: 12px;
+  padding: 6px 8px 6px 6px;
+  text-align: left;
+}
+.favourite strong,
+.favourite span span:not(.disc *) {
+  display: block;
+  font-size: 14.5px;
+}
+.favourite strong + span {
+  color: var(--muted);
+  font-weight: 450;
+}
+#weather {
+  padding: 4px 13px;
+  border: 1.5px solid #4d8a68;
+  border-radius: 99px;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.menu-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-heart][aria-pressed="true"] {
+  background: var(--turmeric) !important;
+  color: var(--on-turmeric);
+}
+.stop-placed {
+  opacity: 0.7;
+}
+
+/* Hands-free bar */
+#talkBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px 12px 18px;
+  border-radius: 28px;
+  background: var(--leaf);
+  color: white;
+}
+#talkBar strong {
+  flex: 1;
+  min-width: 0;
+}
+#talkBar .action {
+  border-color: #4d8a68;
+  background: none;
+}
+#talkBar .action:hover {
+  background: var(--vein);
+}
+.orb {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--turmeric);
+}
+[data-phase="listening"] .orb {
+  background: #b9e26d;
+}
+[data-phase="thinking"] .orb {
+  background: var(--steel);
+}
+.hands-free .quick,
+.hands-free #mic {
+  display: none;
+}
+@media (max-width: 820px) {
+  #weather {
+    margin-left: 4px;
+    padding: 2px 10px;
+    font-size: 13.5px;
+  }
+  #weather span {
+    display: none;
+  }
+  .foryou-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .for-grid {
+    --small: min(37cqw, 170px);
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 20px;
+  }
+  #talkBar .action {
+    padding: 7px 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes breathe {
+    50% {
+      transform: scale(1.28);
+    }
+  }
+  [data-phase="listening"] .orb {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  [data-phase="speaking"] .orb {
+    animation: breathe 0.7s ease-in-out infinite;
+  }
+}
+
+#nextOrders .row {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+#nextOrders .row span span {
+  display: block;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+#nextOrders button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 820px) {
+  /* Several deliveries sit side by side so the conversation keeps its room. */
+  #tracking:has(.track + .track) {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 14px;
+    scrollbar-width: none;
+  }
+  #tracking .track + .track,
+  #tracking .track:has(+ .track) {
+    flex: 0 0 88%;
+    scroll-snap-align: start;
+  }
+}
+
+/* While browsing, the newest delivery stands for the rest. */
+.browsing #tracking .track + .track {
+  display: none;
+}
+@media (max-width: 820px) {
+  #tracking .track + .track .journey li,
+  #tracking .track:has(+ .track) .journey li {
+    font-size: 11.5px;
+  }
+}

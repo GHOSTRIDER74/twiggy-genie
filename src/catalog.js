@@ -43,7 +43,7 @@ export const menus = new Map(
     dishes.filter((d) => d.restaurant_id === r.id),
   ]),
 );
-const centers = Object.fromEntries(
+export const centers = Object.fromEntries(
   cities.map((city) => {
     const rs = restaurants.filter((r) => r.city === city);
     const mean = (k) => rs.reduce((sum, r) => sum + r[k], 0) / rs.length;
@@ -103,11 +103,28 @@ export const allergyList = z
   ]);
 export const diet = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
 export const spice = z.number().int().min(0).max(5);
+// Testers and forms write "bangalore", "Vegetarian" or "non-veg".
+const renamed = {
+  bangalore: "Bengaluru",
+  bombay: "Mumbai",
+  madras: "Chennai",
+  "new delhi": "Delhi",
+  vegetarian: "veg",
+  "non-veg": "nonveg",
+  "non veg": "nonveg",
+  "non-vegetarian": "nonveg",
+  eggitarian: "eggetarian",
+};
+const spelled = (values) => (raw) => {
+  if (typeof raw !== "string") return raw;
+  const s = raw.trim().toLowerCase();
+  return renamed[s] ?? values.find((v) => v.toLowerCase() === s) ?? raw;
+};
 export const profile = z
   .strictObject({
     name: z.string().trim().min(1).max(60).optional(),
-    city: z.enum(cities),
-    diet,
+    city: z.preprocess(spelled(cities), z.enum(cities)),
+    diet: z.preprocess(spelled(diet.options), diet),
     max_spice: spice.optional(),
     allergens: allergyList.default([]),
     // null means the diner chose no limit. Inside the server that is Infinity,

@@ -24,6 +24,7 @@ export function recommendationCards(result, state) {
       veg_type: dish.veg_type,
       jain_friendly: dish.jain_friendly,
       allergens: dish.allergens,
+      ...(item.why ? { why: item.why } : {}),
     };
   });
   if (items.some((item) => !item)) return;

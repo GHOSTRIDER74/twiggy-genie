@@ -6,6 +6,7 @@ import { mount } from "./chat.js";
 import { googleProvider } from "./identity.js";
 import { createModel } from "./models.js";
 import { configuration } from "./config.js";
+import { weatherService } from "./weather.js";
 
 export async function start(env, local = false) {
   const config = configuration(env);
@@ -40,6 +41,7 @@ export async function start(env, local = false) {
       googleProvider(env.GOOGLE_CLIENT_ID) ?? null,
       config,
     );
+    if (env.WEATHER !== "off") app.locals.weather = weatherService();
     server = await new Promise((resolve, reject) => {
       const listener = app.listen(config.port, config.host, (err) =>
         err ? reject(err) : resolve(listener),

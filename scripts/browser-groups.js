@@ -54,7 +54,7 @@ try {
     );
   await enter(host, server.base);
   await host.goto(server.base);
-  await host.click("#side [data-profile]");
+  await host.click("#location");
   await host.fill('[name="budget"]', "3000");
   await host.fill('[name="address"]', "Private host address");
   await host.click("#dialog button[type=submit]");

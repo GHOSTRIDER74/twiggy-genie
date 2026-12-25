@@ -1,0 +1,397 @@
+// Puts everyday wording into the plain English that the parser reads: limits
+// written after the number, Roman Hinglish and misspelt dishes. It never adds a
+// "yes" that the diner did not say.
+import { dishes, restaurants } from "./catalog.js";
+
+const menuWords = new Set(
+  [...dishes.map((d) => d.name), ...restaurants.map((r) => r.cuisine)]
+    .join(" ")
+    .toLowerCase()
+    .match(/[a-z]+/g),
+);
+const foods = [...menuWords]
+  .filter((w) => !["large", "regular", "special", "combo"].includes(w))
+  .concat("plate", "portion", "pizza", "burger", "samosa", "momos", "thali")
+  .join("|");
+
+const digits = {
+  ek: 1,
+  do: 2,
+  teen: 3,
+  char: 4,
+  chaar: 4,
+  paanch: 5,
+  panch: 5,
+  chhe: 6,
+  che: 6,
+  saat: 7,
+  aath: 8,
+  nau: 9,
+  das: 10,
+};
+const english = {
+  one: 1,
+  a: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+};
+const any = (words) => "(" + Object.keys(words).join("|") + ")";
+const rule = (pattern, value) => [new RegExp(pattern, "g"), value];
+const money = "(?:₹|rs\\.?|inr|rupees?|rupa(?:y|ye|ya|iye|iya)|bucks)";
+const give =
+  "(?:mangwa ?(?:do|dijiye|dena)|mangwao|mang(?:a|wa) lo|mangao|bhej ?(?:do|dijiye|dena)|bhejo|de ?(?:do|dijiye|dena)|khila ?(?:do|de)|la ?do|order kar(?:na hai|ni hai))";
+const dairy =
+  "(?:cheese|butter|curd|yogh?urt|ghee|cream|malai|dahi|makhan|lactose)";
+
+const amounts = [
+  rule("\\b(?:half (?:an )?(?:hour|hr)|aadh[ae] ghant[ae])\\b", "30 minutes"),
+  rule("\\b(?:a )?quarter (?:of )?an hour\\b", "15 minutes"),
+  rule("(\\d+(?:\\.\\d+)?) ?k\\b(?! ?cal)", (_, n) => String(n * 1000)),
+  rule(any(english) + " (?:hundred and|hundred) fifty\\b", (_, n) =>
+    String(english[n] * 100 + 50),
+  ),
+  rule(any(english) + " hundred\\b", (_, n) => String(english[n] * 100)),
+  rule(any(english) + " thousand\\b", (_, n) => String(english[n] * 1000)),
+  rule("\\bdedh sau\\b", "150"),
+  rule("\\b(?:dhai|adhai) sau\\b", "250"),
+  rule("\\b" + any(digits) + " sau\\b", (_, n) => String(digits[n] * 100)),
+  rule("\\b" + any(digits) + " (?:hazaa?r|hajaa?r)\\b", (_, n) =>
+    String(digits[n] * 1000),
+  ),
+  rule("(\\d) (?:ek )?ghant[ae]\\b|\\bek ghant[ae]\\b", (_, n) =>
+    String((n ?? 1) * 60 + " minutes"),
+  ),
+  rule("\\b(?:an|1|one) (?:hour|hr)\\b", "60 minutes"),
+  rule("\\b(\\d+) (?:hours|hrs)\\b", (_, n) => n * 60 + " minutes"),
+  // A star rating is not a number of portions.
+  rule(
+    "(?:at least |minimum |min )?([1-5](?:\\.\\d)?) ?\\+? ?-?stars?\\b(?: (?:and|or) (?:above|more|up|higher))?(?: rated)?",
+    "rated $1",
+  ),
+  // A range or a limit after the number still sets the most to spend.
+  rule(
+    "\\b(?:between )?" +
+      money +
+      "? ?(\\d{2,}) ?(?:-|–|to|and) ?" +
+      money +
+      "? ?(\\d{2,})\\b(?! ?(?:min|minute|people|portions?))",
+    (all, low, high) => (Number(high) > Number(low) ? " under " + high : all),
+  ),
+  rule(
+    "\\b(?:not |no |nothing )(?:above|over|more than|higher than|exceeding|beyond) (?=" +
+      money +
+      "? ?\\d)",
+    "under ",
+  ),
+  rule(
+    "\\b(?:max(?:imum)?|budget|cheaper than|limit(?:ed)? to|up ?to|keep it (?:to|at|under))(?: of| is|'s| ?[:=-])? ?(?=" +
+      money +
+      "? ?\\d)",
+    "under ",
+  ),
+  rule(
+    "(?:\\bfor )?(?:₹|\\brs\\.?|\\binr)? ?\\b(\\d+) ?" +
+      money +
+      "? ?(?:tak\\b|max(?:imum)?\\b|or (?:less|under|below)\\b|and (?:under|below)\\b|budget\\b|tops\\b|ke (?:neeche|niche|andar)\\b|(?:se )?andar\\b|se (?:kam|neeche|niche)\\b|se (?:zyada|jyada|jyaada|upar) (?:ka |ki |ke )?(?:nahi|nahin|nai|mat)\\b)(?: hai)?",
+    " under $1",
+  ),
+  rule("\\b(\\d+) ?" + money + " (?:mein|me|main|ka|ki|ke)\\b", "under $1"),
+  rule("\\b(\\d{2,}) (?:mein|me)\\b", "under $1"),
+  // "Dosa for 300" is a price, "for 12" is a headcount.
+  rule(
+    "\\b(?:for|in) (\\d{3,})\\b(?! ?(?:people|guests|portions|min))",
+    "under $1",
+  ),
+  rule("\\bx ?(\\d+)\\b", "$1 portions"),
+  rule("\\bfamily of ", "for "),
+  rule("\\bfor for\\b", "for"),
+  rule(
+    "\\bfor (?:me|myself) and my (?:wife|husband|partner|mom|dad|sister|brother|roommate|flatmate)\\b",
+    "for 2",
+  ),
+];
+
+const allergies = [
+  rule("\\blactose[- ]intoleran(?:t|ce)\\b", "avoid dairy"),
+  rule("\\blactose[- ]free\\b", "dairy-free"),
+  rule(
+    "\\b(milk|dairy|gluten|wheat|egg|soy|nut|peanut)[- ]intoleran(?:t|ce)\\b",
+    "avoid $1",
+  ),
+  rule("\\bc(?:o)?eliac(?: disease)?\\b", "avoid gluten"),
+  rule("\\bkaju\\b", "cashew"),
+  rule("\\bbadaam?\\b", "almond"),
+  rule("\\bjhinga\\b", "prawn"),
+  rule(
+    "\\b(no|without|avoid|bina|skip|allergic to) " +
+      dairy +
+      "(?! (?:chicken|masala|paneer))\\b",
+    "$1 dairy",
+  ),
+  rule("\\b" + dairy + " (?:mat|nahi|nahin)\\b", "no dairy"),
+  rule("\\b" + dairy + "[- ](?:free|allergy)\\b", "dairy-free"),
+];
+
+const spoken = [
+  rule(
+    "\\b(?:zyada |jyada |jyaada |bahut )?(?:teekha|tikha|teekhi|tikhi|mirchi?|spicy) (?:mat|na|nahi|nahin|nai)(?: (?:ho|hona|dena|bhejna|karna|chahiye|dalna|daalna|banana))*\\b",
+    "mild",
+  ),
+  rule("\\b(?:halka phulka|halka sa)\\b", "halka"),
+  rule("\\b(?:do|2) (?:logon?|log|jan[eo]) ke liye\\b", "for 2"),
+  rule(
+    "\\b" + any(digits) + " (?:logon?|log|jan[eo]) ke liye\\b",
+    (_, n) => "for " + digits[n],
+  ),
+  rule("\\b(\\d+) (?:logon?|log|jan[eo]) ke liye\\b", "for $1"),
+  rule(
+    "(?<!\\b(?:how|what|why|where|which|you|we|they|i) )\\b" +
+      any(digits) +
+      " (?=(?:" +
+      foods +
+      ")\\b)",
+    (_, n) => digits[n] + " ",
+  ),
+  rule("^(?:mujhe|muje|humko|hume|hamein|humein|mereko) ", ""),
+  rule(
+    "^(?:bhai|yaar|bhaiya|arre|are),? (?=(?:mera|meri|order|\\d|cart|haan|nahi))",
+    "",
+  ),
+  rule("\\b(\\w+) ki jagah (\\w+)", "swap $1 for $2"),
+  rule("\\bke saath\\b", "and"),
+  rule("\\baur\\b", "and"),
+  rule("\\b(?:sabse )?(?:sasta|sasti|saste)\\b", "cheapest"),
+  rule("\\bsabse (?:accha|acha|achha|badhiya)\\b", "best rated"),
+  rule("\\b(?:sabse )?jaldi(?: se| wala)?\\b", "fastest"),
+  rule("\\bchatpata\\b", "street food"),
+  rule("\\bnamkeen\\b", "snack"),
+  rule("\\braat ka khana\\b", "dinner"),
+  rule("\\b(?:dopahar|dophar) ka khana\\b", "lunch"),
+  rule("\\bsubah ka nashta\\b", "breakfast"),
+  rule(
+    "^(?:please )?(?:give me|get me|order|send|i want|i(?:'|’)?ll have|can i (?:have|get)) (?:my|the) usual\\b",
+    "my usual",
+  ),
+  rule("^(.+?) (?:dikhao|dikha ?do|dikhaiye|batao|bata ?do)$", "show $1"),
+  rule("^(.+?) (?:hata|hatao|nikal|nikaal)(?: ?do)?$", "remove $1"),
+  rule("^(?!order )(.*?\\S) " + give + "$", "order $1"),
+];
+
+// Whole messages only, so a longer sentence can never turn into a "yes".
+const ji = "(?: (?:ji|bhai|yaar|please|na|hai))*";
+const exact = [
+  [
+    "(?:haan|han|haa|ha|ji|ji haan|haan ji|hanji|bilkul)" +
+      ji +
+      "(?:,? (?:order )?(?:kar ?do|kardo|karo|kar ?dijiye|bhej ?do|mangwa ?do))?" +
+      ji,
+    "yes",
+  ],
+  [
+    "(?:theek|thik|teek) hai,? (?:order )?(?:kar ?do|kardo|karo|bhej ?do|mangwa ?do)" +
+      ji,
+    "yes, place the order",
+  ],
+  ["confirm (?:kar ?do|karo|hai)|pakka", "confirm"],
+  ["(?:theek|thik|teek) hai" + ji, "ok"],
+  [
+    "(?:nahi|nahin|nai|na)(?:,? (?:bhai|yaar|chahiye|rehne ?do|rehne de|karo|abhi nahi|mat karo))*|rehne ?do|rehne de|jaane ?do|mat karo|order mat karo",
+    "no",
+  ],
+  [
+    "(?:mera |meri )?(?:last )?order (?:ko )?cancel (?:kar ?do|karo|karna hai|kar dijiye)|cancel (?:mera )?order(?: kar ?do| karo)?",
+    "cancel my order",
+  ],
+  ["cancel (?:kar ?do|karo)", "cancel"],
+  [
+    "(?:mera |meri )?(?:order|khana|delivery) (?:kahan|kaha|kidhar|kab)(?: tak)? .*|(?:mera |meri )?(?:order|khana) (?:kahan|kaha|kidhar)|(?:mera )?order (?:ka )?status(?: kya hai)?|kab tak (?:aayega|ayega|pahunchega)",
+    "track my order",
+  ],
+  [
+    "(?:when|what time) (?:will|does|is) my (?:order|food) (?:arriv|com|get|be ).*|(?:where.?s|where is) my (?:food|delivery)|(?:is|has) my (?:order|food) .*|how long (?:until|till|before) my (?:order|food).*",
+    "track my order",
+  ],
+  [
+    "(?:mera |meri )?cart (?:dikhao|dikha ?do|batao|mein kya hai|me kya hai)",
+    "show my cart",
+  ],
+  ["(?:mera )?cart (?:khali|saaf|clear|empty) (?:kar ?do|karo)", "clear cart"],
+  [
+    "how much is (?:my |the )(?:cart|total|bill|order)|(?:what(?:'s| is) )?(?:the |my )(?:total|bill)|(?:kitne ka hai|kitna hua|total kitna hai|total kitna hua|kitna paisa hua)",
+    "what is my total",
+  ],
+  [
+    "(?:add |get |order )?(2|3|4|5|two|three|four|five) more(?: of (?:it|that|those|them))?(?: please)?",
+    "several",
+  ],
+  [
+    "(?:ek|1|one) (?:aur|or) (?:add |daal |de |bhej |kar )?(?:do|karo|kardo|chahiye|dena)?|ek aur|(?:add |get |order )?(?:one|1) more(?: of (?:it|that|those|them))?(?: please)?|add another(?: one)?(?: please)?|another one(?: please)?",
+    "add 1 more",
+  ],
+  [
+    "(?:ek|1|one) (?:kam (?:kar ?do|karo)|hata ?do|less)|(?:remove|drop|take off) (?:just )?(?:one|1)(?: of (?:it|them|those))?(?: please)?",
+    "remove 1",
+  ],
+  [
+    any(digits) + " (?:aur|or)(?: (?:kar|de|bhej|add kar) ?do| chahiye)?",
+    "more",
+  ],
+  ["order (?:kar ?do|kardo|karo|kar dijiye)" + ji, "place the order"],
+  [any(digits) + " (?:hi )?(?:kar ?do|karo|rakho)", null],
+  [
+    "(pehla|pehle|pahla|doosra|dusra|doosri|dusri|teesra|tisra|teesri)(?: wala| wali| option| number)*(?: (?:do|de ?do|bhej ?do|chahiye|order karo|kar ?do))?",
+    null,
+  ],
+  [
+    "(?:kuch )?(?:aur|dusra|doosra|dusre|doosre) (?:kuch )?(?:dikhao|dikha ?do|options?|batao)(?: dikhao)?|aur kya hai",
+    "show more options",
+  ],
+  [
+    "(?:please )?(?:give me|get me|order|i(?:'|’)?ll have|i want|i(?:'|’)?d like|can i (?:have|get)|repeat|send)? ?(?:my|the) usual(?: order)?(?: please| again)?|(?:hamesha|roz) wala(?: .*)?",
+    "my usual",
+  ],
+  [
+    "same (?:again|as last time|as before|order)(?: please)?|(?:order |get me )?the same(?: thing)?(?: again| as last time)|(?:repeat|reorder) (?:my |the )?(?:last|previous) order|wahi (?:dobara|phir se|firse)(?: .*)?|phir se wahi(?: .*)?",
+    "reorder",
+  ],
+  [
+    "(?:ok |okay |great,? |cool,? )?(?:thanks|thank you|thx|ty|shukriya|dhanyavaad|dhanyawad)(?: so much| a lot| genie| ji| bhai| yaar)*|(?:bye|goodbye|good night|see you)",
+    "thanks",
+  ],
+].map(([pattern, value]) => [new RegExp("^(?:" + pattern + ")$"), value]);
+const nth = { p: "first", d: "second", t: "third" };
+
+// Everyday words that sit one letter away from a menu word.
+const common = new Set(
+  "mustard mutter hyderabad places spice spicy spices price prices prince being bring cheese chilled filter roasted toasted butler batter better bitter button cotton salads salty meals master cream creamy custom customer desert desserts milky chilli chilly grill grilled healthy health indian india northern southern streets stream chinese china south north dishes".split(
+    " ",
+  ),
+);
+const spellings = [
+  rule(
+    "\\bb[iye]?r[iy]?y?an+[iy]s?\\b|\\bbiriyan(?:i|is)\\b|\\bbiriani\\b",
+    "biryani",
+  ),
+  rule("\\bch(?:i|e)c?ke?a?n\\b|\\bchikken\\b|\\bchickn\\b", "chicken"),
+  rule("\\bpan+[ei]+r\\b", "paneer"),
+  rule("\\b(?:doza|dhosa|dosai|dosha)s?\\b", "dosa"),
+  rule("\\b(?:noodels?|nudles?|noodals?)\\b", "noodles"),
+  rule("\\b(?:wada|vadai|wadas|vadas)\\b", "vada"),
+  rule("\\b(?:golgappa|gol gappa|puchka|panipuri)s?\\b", "pani puri"),
+  rule("\\bchilly\\b", "chilli"),
+  rule("\\bdaal\\b(?! do| dijiye)", "dal"),
+  rule("\\bparantha|paratha?s\\b", "paratha"),
+  rule("\\bsandwhich\\b", "sandwich"),
+  rule("\\bvegeterian|vegitarian\\b", "vegetarian"),
+];
+
+// Dishes people ask for by name that this catalogue does not sell. Saying so is
+// more honest than serving "Kadai Paneer" to someone who asked for paneer tikka.
+const families = new Set(
+  dishes.map((d) => d.name.toLowerCase().split(" (")[0]),
+);
+const unlisted = new RegExp(
+  "\\b(?:" +
+    [
+      "(?:paneer|chicken|fish|mushroom|soya) tikka(?: masala)?(?! salad)",
+      "(?:tandoori|chilli|lemon|garlic|honey|afghani|handi) chicken",
+      "chicken (?:65|korma|curry|lollipop|chettinad curry|momos?|soup|wings|sandwich|burger)",
+      "(?:palak|matar|mutter|shahi|malai|tawa|achari) paneer",
+      "paneer (?:65|bhurji|pakoda|roll|kathi roll|korma|dosa|paratha)",
+      "(?:rava|plain|onion|paper|ghee|set|neer|cheese|podi|egg) dosa",
+      "(?:rava|podi|button|fried) idli",
+      "(?:fish|prawn|crab|jackfruit) biryani",
+      "(?:egg|mutton|fish|mushroom) curry",
+      "(?:gobi|paneer|mooli|methi) paratha",
+      "(?:veg|chicken|prawn|singapore) fried rice",
+      "(?:chicken|egg|singapore|schezwan) noodles",
+      "(?:dal tadka|dal fry|curd rice|tomato rice|coconut rice)",
+    ].join("|") +
+    ")\\b",
+);
+export function unlistedDish(text) {
+  const name = unlisted.exec(text)?.[0];
+  if (name && !families.has(name)) return name;
+}
+
+// Phones set to Hindi write speech in Devanagari. Unknown words are kept, so
+// Genie asks instead of guessing.
+const hindi = Object.fromEntries(
+  `मसाला masala|डोसा dosa|दोसा dosa|डोसे dosa|इडली idli|सांभर sambar|सांबर sambar|वड़ा vada|वडा vada|पाव pav|भाजी bhaji|पनीर paneer|चिकन chicken|मटन mutton|बिरयानी biryani|बिरियानी biryani|दाल dal|मखनी makhani|छोले chole|भटूरे bhature|पराठा paratha|आलू aloo|चावल rice|नूडल्स noodles|थाली thali|गुलाब gulab|जामुन jamun|रसमलाई rasmalai|पानी pani|पूरी puri|पुरी puri|चाट chaat|अंडा anda|अंडे anda|मछली fish|मीठा meetha|तीखा teekha|हल्का halka|खाना khana|नाश्ता nashta|कुछ kuch|मुझे mujhe|चाहिए chahiye|चाहिये chahiye|भेज bhej|भेजो bhejo|मंगवा mangwa|दिखाओ dikhao|दो do|एक ek|तीन teen|चार char|पांच paanch|पाँच paanch|और aur|या ya|हाँ haan|हां haan|हा haan|जी ji|नहीं nahi|नही nahi|मत mat|कर kar|करो karo|ऑर्डर order|आर्डर order|मेरा mera|कहाँ kahan|कहां kahan|है hai|हैं hai|कैंसल cancel|कैंसिल cancel|रुपये rupaye|रुपए rupaye|तक tak|के ke|का ka|की ki|से se|कम kam|ज़्यादा zyada|ज्यादा zyada|अंदर andar|बिना bina|मूंगफली mungfali|दूध doodh|एलर्जी allergy|सस्ता sasta|जल्दी jaldi|सबसे sabse|मिनट minute|में mein|लोगों logon|लिए liye|सौ sau|वाला wala|पहला pehla|दूसरा doosra|तीसरा teesra|थैंक्यू thanks|धन्यवाद thanks`
+    .split("|")
+    .map((pair) => pair.normalize("NFKC").split(" ")),
+);
+const roman = (s) =>
+  /[\u0900-\u097F]/.test(s)
+    ? s
+        .replace(/।/g, ".")
+        .replace(/[\u0966-\u096F]/g, (d) => d.charCodeAt(0) - 0x966)
+        .replace(/[\u0900-\u097F]+/g, (w) => hindi[w] ?? w)
+    : s;
+
+const long = [...menuWords].filter((w) => w.length >= 6);
+// One missing, extra, swapped or wrong letter.
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.slice(i + 1) === b.slice(i + 1)) return true;
+  if (a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i))
+    return true;
+  return (
+    a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)
+  );
+}
+function spell(word) {
+  if (menuWords.has(word) || common.has(word)) return word;
+  // A plural is not a misspelling. Mustard is an allergen, never custard.
+  if (word.endsWith("s") && menuWords.has(word.slice(0, -1))) return word;
+  const found = long.filter((w) => near(word, w));
+  return found.length === 1 ? found[0] : word;
+}
+
+const venues = new RegExp(
+  "\\b(?:" + restaurants.map((r) => r.name.toLowerCase()).join("|") + ")\\b",
+  "g",
+);
+// "Dragon Hub 67" holds a number that is not a price.
+function apply(s, rules) {
+  const names = [];
+  const masked = s.replace(venues, (name) => "\u0001" + (names.push(name), ""));
+  return rules
+    .reduce((text, [pattern, value]) => text.replace(pattern, value), masked)
+    .replace(/\u0001/g, () => names.shift())
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+// Limits and exclusions are read the same way wherever text is parsed.
+export function limits(s) {
+  return apply(apply(s, amounts), allergies);
+}
+
+export function plainly(text) {
+  const s = roman(text.normalize("NFKC"))
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+  const whole = s.replace(/[.!?]+$/, "");
+  for (const [pattern, value] of exact) {
+    const m = pattern.exec(whole);
+    if (!m) continue;
+    if (value === "several") return "add " + (english[m[1]] ?? m[1]) + " more";
+    if (value === "more") return "add " + digits[m[1]] + " more";
+    if (value) return value;
+    if (m[1] in digits) return "make it " + digits[m[1]];
+    return "the " + nth[m[1][0]] + " one";
+  }
+  const spelt = apply(s, spellings).replace(/[a-z]{6,}/g, spell);
+  return apply(limits(spelt), spoken);
+}

@@ -64,10 +64,13 @@ try {
     });
     await page.fill("#input", "Show me spicy options under ₹300 in 30 minutes");
     await page.press("#input", "Enter");
-    await page.waitForSelector(".reply:not(.generating) .model");
+    await page.waitForSelector(".reply:not(.generating) details");
     const updates = await page.evaluate(() => window.framesSeen);
     assert.equal(await page.textContent(".prose"), finalText);
-    assert.equal(await page.textContent(".model"), "openai/gpt-oss-120b");
+    assert.equal(
+      (await page.textContent(".reply summary")).split(", ").at(-1),
+      "openai/gpt-oss-120b",
+    );
     assert.match(await page.textContent(".trace"), /Retry/);
     assert.match(await page.textContent(".receipt"), /₹/);
     assert.ok(

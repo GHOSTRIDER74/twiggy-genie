@@ -12,6 +12,7 @@ const db = store(":memory:");
 const server = appFor(db, mount, null).listen(0, "127.0.0.1");
 await once(server, "listening");
 let browser;
+let orders = 0;
 try {
   mkdirSync(".tmp", { recursive: true });
   browser = await chromium.launch({
@@ -142,8 +143,13 @@ try {
 
     await page.click("#mic");
     await page.click("#exploreTab");
-    assert.equal(await page.getAttribute("#mic", "aria-pressed"), "false");
+    // Desktop keeps the chat beside Explore, so dictation may go on there.
+    assert.equal(
+      await page.getAttribute("#mic", "aria-pressed"),
+      String(width > 820),
+    );
     await page.click("#chatTab");
+    if (width > 820) await page.click("#mic");
 
     await page.click("#mic");
     await page.evaluate(() => window.takes.at(-1).fail("not-allowed"));
@@ -195,6 +201,53 @@ try {
     // Starting the microphone silences Genie.
     await page.click("#mic");
     assert.equal(await page.evaluate(() => window.spoken.at(-1)), "cancel");
+
+    // Hands-free: Genie speaks, then listens, and never does both at once.
+    await page.evaluate(() => {
+      window.broken = {};
+      window.holding = false;
+      window.takes = [];
+      window.spoken = [];
+    });
+    await page.click("#reset");
+    await page.click("#talk");
+    const turn = async (words) => {
+      const n = await page.evaluate(() => window.takes.length);
+      if (words) {
+        const replies = await page.locator(".reply").count();
+        await hear(words);
+        await page.click("#talkBar [data-act]");
+        await page.locator(".reply:not(.generating)").nth(replies).waitFor();
+        await page.waitForFunction((n) => window.takes.length > n, n);
+      } else await page.waitForFunction(() => window.takes.length > 0);
+      return page.evaluate(() => {
+        const text = window.spoken
+          .filter(Array.isArray)
+          .map(([t]) => t)
+          .join(" ");
+        window.spoken = [];
+        return text;
+      });
+    };
+    await turn();
+    assert.match(await turn("Clear cart."), /Cart cleared/);
+    assert.match(
+      await turn("Show me options under 300 rupees."),
+      /One: .* rupees, \d+ minutes.*Which one would you like\?/,
+    );
+    assert.match(
+      await turn("The second one."),
+      /from .* rupees in total, about \d+ minutes\. Shall I place it\?/,
+    );
+    assert.equal(db.all("SELECT id FROM orders").length, orders);
+    assert.match(await turn("Yes."), /Order placed/);
+    assert.equal(db.all("SELECT id FROM orders").length, ++orders);
+    await page.screenshot({ path: ".tmp/talk" + width + ".png" });
+    // Two silences switch the microphone off.
+    await page.click("#talkBar [data-act]");
+    await page.waitForFunction(() => window.takes.length > 5);
+    await page.click("#talkBar [data-act]");
+    await page.waitForSelector("#talkBar", { state: "hidden" });
     assert.deepEqual(errors, []);
     console.log("Voice controls passed at", width);
     await page.close();

@@ -49,7 +49,7 @@ try {
   }
   const host = await windowFor(1366),
     guest = await windowFor(390);
-  await host.click("#side [data-profile]");
+  await host.click("#location");
   await host.fill('[name="budget"]', "3000");
   await host.click("#dialog button[type=submit]");
   for (const page of [host, guest]) {

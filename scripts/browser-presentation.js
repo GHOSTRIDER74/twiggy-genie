@@ -28,6 +28,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(7500);
     const last = page.locator("#messages .reply").last();
+    const plates = page.locator("#served .dish-choice");
     const ready = () => page.waitForSelector("#exploreTab:enabled");
     async function snap(name) {
       await page.evaluate(() => document.fonts.ready);
@@ -36,9 +37,7 @@ try {
           () =>
             document.documentElement.scrollWidth <= innerWidth &&
             Array.from(
-              document.querySelectorAll(
-                ".dish-choice,.journey,.recommendations",
-              ),
+              document.querySelectorAll(".dish-choice,.journey"),
             ).every((el) => el.scrollWidth <= el.clientWidth + 1),
         ),
       );
@@ -61,28 +60,28 @@ try {
     await ready();
     const first = await turn(() => page.click("#usual"));
     assert.match(first, /Breakfast picks/);
-    assert.equal(await last.locator(".dish-choice").count(), 3);
+    assert.equal(await plates.count(), 3);
     assert.ok(
-      await last
-        .locator(".dish-cover")
+      await page
+        .locator("#served .rim")
         .evaluateAll((nodes) =>
           nodes.every(
             (el) =>
-              el.clientHeight > 48 &&
-              getComputedStyle(
-                el.querySelector(".plate"),
-              ).backgroundImage.includes("dishes.jpg"),
+              el.clientHeight > 120 &&
+              /(dishes|food|cuisines)\.jpg/.test(
+                getComputedStyle(el.querySelector(".disc > *")).backgroundImage,
+              ),
           ),
         ),
     );
-    assert.equal(await last.locator(".dish-stars:visible").count(), 3);
+    assert.equal(await page.locator("#served .dish-stars:visible").count(), 3);
     assert.equal(await page.textContent("#count"), "0");
     assert.match(first, /min/);
     assert.match(first, /\/5/);
     if (phone)
       assert.equal(
         await page
-          .locator(".dish-choice")
+          .locator(".dish-choice .rim")
           .first()
           .evaluate((el) => getComputedStyle(el).animationName),
         "none",
@@ -90,29 +89,24 @@ try {
     await snap("picks");
     await page.reload();
     await ready();
-    await last.locator(".dish-choice").first().waitFor();
-    const name = await last.locator(".dish-choice strong").nth(1).innerText();
+    await plates.first().waitFor();
+    const name = await plates.locator("strong").nth(1).innerText();
     const preview = await turn(() =>
-      last.locator("[data-pick]").nth(1).click(),
+      page.locator("[data-pick]").nth(1).click(),
     );
     assert.ok(preview.includes(name) && preview.includes("Say “yes”"), preview);
     assert.equal(await page.textContent("#count"), "1");
-    assert.equal(
-      await page.locator("#messages [data-pick]:enabled").count(),
-      0,
-    );
+    assert.equal(await page.locator("[data-pick]:enabled").count(), 0);
     await turn(() => last.locator(".primary").click());
-    if (phone) await page.click("#openCart");
     const current = page.locator("#tracking [aria-current=step]");
     await current.waitFor();
     assert.equal(await current.innerText(), "Placed");
     assert.equal(await page.locator("#tracking .journey li").count(), 5);
     await turn(() => page.click("#tracking button"));
-    await page.waitForSelector("#tracking .cancel-stop", { state: "attached" });
+    await page.waitForSelector("#tracking .cancel-stop");
     assert.equal(await current.count(), 0);
     await turn("order a masala dosa");
     await turn("yes");
-    if (phone) await page.click("#openCart");
     for (const [i, label] of [
       "Accepted",
       "Cooking",
@@ -132,7 +126,6 @@ try {
       );
       if (i === 1) await snap("journey");
     }
-    if (phone) await page.click("#closeCart");
     await page.click("#history");
     assert.equal(
       await page.locator(".order-history .journey .current").innerText(),

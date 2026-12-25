@@ -25,17 +25,19 @@ export function chatConflict(d, f = {}) {
         : null)
   );
 }
+export const elsewhere = (r, cart) =>
+  !!cart.restaurant && cart.restaurant.id !== r.id;
 function blocked(r, d, p, cart, f) {
   const cap = Math.min(p.budget, f.max_price ?? Infinity);
   if (!r.is_open) return "Restaurant closed";
   if (r.city !== p.city) return "Outside your delivery city";
   const reason = conflict(d, p) || chatConflict(d, f);
   if (reason) return reason;
-  if (cart.restaurant && cart.restaurant.id !== r.id)
-    return "Your cart is with " + cart.restaurant.name;
   if (cart.items.some((x) => chatConflict(x, f)))
     return "Review the restrictions on your current cart";
-  if (cart.total + d.price > cap) return "Over the ₹" + cap + " order limit";
+  // A dish from another restaurant becomes its own order after this one.
+  const held = elsewhere(r, cart) ? 0 : cart.total;
+  if (held + d.price > cap) return "Over the ₹" + cap + " order limit";
   if (cart.items.some((x) => x.id === d.id && x.quantity >= 99))
     return "99 portion limit reached";
   return null;
@@ -63,6 +65,7 @@ export function exploreCity(
   f = {},
   prefs = {},
   now = Date.now(),
+  favourites = [],
 ) {
   const pool = [];
   const rows = restaurants
@@ -75,10 +78,11 @@ export function exploreCity(
           eta_minutes: item.prep_minutes + info.travel_minutes,
         };
         const reason = blocked(r, d, p, cart, f);
-        if (!reason) pool.push({ ...d, cuisine: r.cuisine });
+        if (!reason && !elsewhere(r, cart))
+          pool.push({ ...d, cuisine: r.cuisine });
         return { ...d, reason };
       });
-      return { ...info, dishes };
+      return { ...info, dishes, separate: elsewhere(r, cart) };
     });
   const meal = mealAt(now);
   const shortlist = topPicks(pool, prefs, meal);
@@ -87,6 +91,7 @@ export function exploreCity(
     city,
     restaurants: rows,
     picks,
+    favourites,
     personalized: Object.values(prefs).some(Boolean),
     meal: shortlist.some((d) => meal.dishes.test(d.name))
       ? meal.name
@@ -156,7 +161,7 @@ export async function exploreTurn(ctx, cart, add) {
   const menu = await call("get_menu", { ...f, restaurant_id: r.id });
   const allowed = menu.dishes.filter((x) => !blocked(r, x, p, cart, f));
   const selected = d && allowed.find((x) => x.id === d.id);
-  if (selected && target.action === "add") return add(selected.id);
+  if (selected && target.action === "add") return add(selected);
   const picks = selected
     ? [selected]
     : topPicks(

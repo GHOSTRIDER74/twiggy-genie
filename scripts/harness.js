@@ -1,12 +1,11 @@
 import { appFor } from "../src/app.js";
 import { store } from "../src/store.js";
 import { mount } from "../src/chat.js";
-export async function harness(model) {
+export async function harness(model, setup = () => {}) {
   const db = store(":memory:");
-  const server = appFor(db, (app, db) => mount(app, db, model)).listen(
-    0,
-    "127.0.0.1",
-  );
+  const app = appFor(db, (app, db) => mount(app, db, model));
+  setup(app);
+  const server = app.listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const base = "http://127.0.0.1:" + server.address().port;
   async function session(profile) {

@@ -67,7 +67,7 @@ export function profileFields({ cities, allergens }, profile, h, guest) {
       ? ""
       : text(
           "address",
-          "Delivery address · use a demo address",
+          "Delivery address (use a demo address)",
           'maxlength="240" required',
         )) +
     '<fieldset class="choices diets"><legend>What do you eat?</legend>' +
@@ -107,7 +107,9 @@ function limits(profile, option) {
     '"></label><label>Spice limit<select name="max_spice">' +
     option("", "No limit", profile.max_spice == null) +
     heatLabels
-      .map((text, i) => option(i, i + "/5 · " + text, profile.max_spice === i))
+      .map((text, i) =>
+        option(i, i + "/5, " + text.toLowerCase(), profile.max_spice === i),
+      )
       .join("") +
     "</select></label></div>" +
     '<details><summary>Delivery coordinates (optional)</summary><p>Without coordinates, ETA uses the city centre.</p><div class="pair">' +

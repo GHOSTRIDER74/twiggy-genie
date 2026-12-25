@@ -14,7 +14,7 @@ try {
   page.setDefaultTimeout(75000);
   await enter(page, "http://localhost:" + (process.env.PORT || 3000));
   await page.goto("http://localhost:" + (process.env.PORT || 3000));
-  await page.waitForSelector(".empty");
+  await page.waitForSelector("#plates");
   await page.evaluate(() => {
     window.updates = [];
     const observer = new MutationObserver(() => {
@@ -29,7 +29,7 @@ try {
   const say = async (text) => {
     await page.fill("#input", text);
     await page.press("#input", "Enter");
-    await page.waitForSelector(".reply:last-child:not(.generating) .model");
+    await page.waitForSelector(".reply:last-child:not(.generating) summary");
   };
   await say("Show me spicy options under ₹300 within 30 minutes, no peanuts");
   const updates = await page.evaluate(() => window.updates);

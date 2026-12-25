@@ -10,6 +10,7 @@ import { Problem, ensure } from "./catalog.js";
 import { respond, callTool } from "./genie.js";
 import { mountMcp } from "./mcp.js";
 import { invoke } from "./commerce.js";
+import { tripView } from "./trip.js";
 
 const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
@@ -45,6 +46,7 @@ export function mount(app, db, recommend) {
     const state = db.conversation(req.uid, name);
     res.json({
       turns: state.turns ?? [],
+      trip: tripView(state.trip),
       ...(state.shared ? { group: scope(state) } : {}),
     });
   });
@@ -132,6 +134,7 @@ export function mount(app, db, recommend) {
           call,
           profile,
           memory: memoryFor(db, uid),
+          weather: () => app.locals.weather?.(profile.city),
           explain: (search) => emit({ type: "intent", search }),
           history: () => db.recentOrders(uid),
           recommend: recommend
@@ -204,6 +207,7 @@ export function mount(app, db, recommend) {
         text: fullText,
         model: introduction ? writer : undefined,
         order: result.order,
+        trip: shared ? undefined : result.trip,
         cart,
       });
     } catch (e) {

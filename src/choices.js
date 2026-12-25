@@ -20,7 +20,7 @@ const details = new RegExp(
     "(?: one| option)?$",
 );
 const relative =
-  /^(?:i(?:'|’)ll take|take|pick|choose|add|order|get me|go with) (?:the )?(fastest|quickest|cheapest|mildest|spiciest|highest rated|best rated|sabse sasta|sabse jaldi)(?: one| option| wala)?(?: please)?$/;
+  /^(?:(?:i(?:'|’)ll take|take|pick|choose|add|order|get me|go with) (?:the )?|(?:the )?(?=.* (?:one|option|wala)\b))(fastest|quickest|cheapest|mildest|spiciest|highest rated|best rated|sabse sasta|sabse jaldi)(?: one| option| wala)?(?: please)?$/;
 function rank(items, raw) {
   const metric = /quick|fast|soon|time|arriv|jaldi|delivery|slow/.test(raw)
     ? "eta_minutes"

@@ -1,4 +1,4 @@
-import { art, heatLabels } from "./explore.js";
+import { art } from "./explore.js";
 // Rows follow the generated sheet. Two unused tiles have no menu mapping.
 const tiles = [
   [
@@ -67,17 +67,33 @@ const tiles = [
   ],
 ].flat();
 export function dishTile(name) {
-  return tiles.indexOf(name.split(" (")[0]);
+  return tiles.indexOf(base(name));
 }
-function illustration(d) {
+// These dishes also have a large picture. The rest look soft above 215 pixels.
+const large = {
+  "Kadai Paneer": '<span class="photo"></span>',
+  "Masala Dosa": '<span class="photo dosa"></span>',
+  "Veg Hakka Noodles": '<span class="photo noodles"></span>',
+  "Gulab Jamun": '<span class="photo sweet"></span>',
+  "Pani Puri": '<span class="cuisine-art art-3"></span>',
+  "Hyderabadi Chicken Biryani": '<span class="cuisine-art art-2"></span>',
+  "Paneer Butter Masala": '<span class="cuisine-art art-6"></span>',
+  "Prawn Curry": '<span class="cuisine-art art-7"></span>',
+};
+const base = (name) => name.split(" (")[0];
+export function disc(d) {
   const tile = dishTile(d.name);
-  if (tile < 0) return art(d);
   return (
-    '<span class="plate col-' +
-    (tile % 6) +
-    " row-" +
-    Math.floor(tile / 6) +
-    '" aria-hidden="true"></span>'
+    '<span class="disc" aria-hidden="true">' +
+    (large[base(d.name)] ??
+      (tile < 0
+        ? art(d)
+        : '<span class="plate col-' +
+          (tile % 6) +
+          " row-" +
+          Math.floor(tile / 6) +
+          '"></span>')) +
+    "</span>"
   );
 }
 const stages = [
@@ -115,42 +131,93 @@ export function timeline(status) {
   );
 }
 
-export function renderCards(root, cards, { money, h, active = true }) {
-  const wrap = document.createElement("div");
-  wrap.className =
-    "recommendations" + (cards.items.length > 3 ? " vertical" : "");
+const layout = (n) => "plates " + (n > 3 ? "many" : "n" + n);
+const size = (d, i) => (i === 0 && large[base(d.name)] ? " big" : "");
+const diet = (d) =>
+  d.veg_type === "veg"
+    ? d.jain_friendly
+      ? "Jain-friendly"
+      : "Vegetarian"
+    : d.veg_type === "egg"
+      ? "Contains egg"
+      : "Non-veg";
+
+// Picks go on the table. The conversation keeps a numbered record of them.
+export function servePicks(root, cards, { money, h }) {
   const count = cards.quantity;
-  wrap.innerHTML = cards.items
-    .map((d, i) => {
-      const diet =
-        d.veg_type === "veg"
-          ? d.jain_friendly
-            ? "Veg · Jain-friendly"
-            : "Veg"
-          : d.veg_type === "egg"
-            ? "Egg"
-            : "Non-veg";
-      const allergens = d.allergens.length
-        ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
-        : "No listed allergens";
-      const price = money(d.price * count);
-      const action =
-        (cards.swap ? "Swap" : "Add") + (count > 1 ? " " + count : "");
-      return `<article class="dish-choice">
-      <div class="dish-cover" title="${h(d.name)} illustration">${illustration(d)}<b>${i + 1}</b><span class="dish-stars">★ ${d.rating.toFixed(1)}</span></div>
-      <div class="dish-facts"><div class="choice-meta"><span class="diet-${d.veg_type}">${diet}</span><span>${icon("clock-3")}${d.eta_minutes} min</span></div>
-      <strong>${h(d.name)}</strong><div>${h(d.restaurant)}</div>
-      <div class="dish-spice">${icon("flame")}${heatLabels[d.spice_level]} · ${d.spice_level}/5</div>
+  root.innerHTML =
+    '<div class="' +
+    layout(cards.items.length) +
+    '">' +
+    cards.items
+      .map((d, i) => {
+        const price = money(d.price * count);
+        const action =
+          (cards.swap ? "Swap" : "Add") + (count > 1 ? " " + count : "");
+        const allergens = d.allergens.length
+          ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
+          : "No listed allergens";
+        return `<article class="dish-choice${size(d, i)}">
+      <div class="rim">${disc(d)}<b>${i + 1}</b><span class="dish-stars">★ ${d.rating.toFixed(1)}</span></div>
+      <div class="dish-facts"><strong>${h(d.name)}</strong>
+      <div>${price}${count > 1 ? " for " + count : ""}, ${h(d.restaurant)}, ${d.eta_minutes} min</div>
+      ${d.why ? `<div class="why">${h(d.why)}</div>` : ""}
+      <div>${diet(d)}, spice ${d.spice_level}/5</div>
       <div class="dish-allergens">${h(allergens)}</div></div>
-      <div class="dish-footer"><b>${price}${count > 1 ? "<small>" + count + " × " + money(d.price) + "</small>" : ""}</b>
-      <button class="action" type="button" data-pick="${i + 1}" data-set="${h(cards.setId)}" aria-label="${action} · ${h(d.name)} · ${price}" ${active ? "" : "disabled"}>${action}${icon("plus")}</button></div>
+      <button type="button" data-pick="${i + 1}" data-set="${h(cards.setId)}" aria-label="${action} ${h(d.name)}, ${price}">${action}</button>
     </article>`;
-    })
+      })
+      .join("") +
+    "</div>";
+}
+
+export function serveDishes(root, title, items, { h }) {
+  root.innerHTML =
+    (title ? '<h2 class="table-title">' + title + "</h2>" : "") +
+    '<div class="' +
+    layout(items.length) +
+    '">' +
+    items
+      .map(
+        (d, i) =>
+          `<article class="dish-choice${size(d, i)}"><div class="rim">${disc(d)}</div>
+      <div class="dish-facts"><strong>${h(d.name)}</strong><div>${d.quantity > 1 ? d.quantity + " portions" : "1 portion"}</div></div></article>`,
+      )
+      .join("") +
+    "</div>";
+}
+
+// Linked orders share the table: one plate per dish, grouped by its order.
+export function serveTrip(root, trip, { money, h }) {
+  const kept = trip.stops.filter((s) => s.status !== "skipped");
+  const said = { placed: "Ordered", now: "Waiting for your yes", next: "Next" };
+  const plates = kept.flatMap((s, i) =>
+    (s.items ?? [{ name: s.label, cuisine: s.cuisine }]).map((d) => {
+      const name = d.quantity > 1 ? d.quantity + " × " + d.name : d.name;
+      return `<article class="dish-choice stop-${s.status}">
+      <div class="rim">${disc(d)}<b>${s.status === "placed" ? "✓" : i + 1}</b></div>
+      <div class="dish-facts"><strong>${h(name[0].toUpperCase() + name.slice(1))}</strong>
+      <div>${s.restaurant ? h(s.restaurant) + ", " + money(d.price * d.quantity) : "You choose the dish"}</div>
+      <div class="why">${said[s.status]}</div></div></article>`;
+    }),
+  );
+  root.innerHTML = `<h2 class="table-title">${kept.length} orders${trip.partial ? "" : ", " + money(trip.total) + " together"}</h2>
+    <div class="${layout(plates.length)} trip">${plates.slice(0, 6).join("")}</div>`;
+}
+
+export function listPicks(root, cards, { money, h }) {
+  const list = document.createElement("ol");
+  list.className = "served";
+  list.innerHTML = cards.items
+    .map(
+      (d, i) =>
+        `<li><b>${i + 1}</b><span>${h(d.name)}</span><span>${money(d.price * cards.quantity)}</span>
+    <small>${h(d.restaurant)}, ${d.eta_minutes} min, spice ${d.spice_level}/5</small></li>`,
+    )
     .join("");
-  root.append(wrap);
   const note = document.createElement("div");
   note.className = "dish-note";
   note.textContent =
-    "Dish illustrations · Kitchen cross-contact is unverified.";
-  root.append(note);
+    "Pictures are illustrations. Kitchens may share equipment, so cross-contact isn’t verified.";
+  root.append(list, note);
 }

@@ -1,5 +1,7 @@
 import { byRestaurant, dishes, restaurants } from "./catalog.js";
 
+import { limits } from "./phrases.js";
+
 const names = [
   ...new Set(dishes.map((d) => d.name.toLowerCase().split(" (")[0])),
 ].sort((a, b) => b.length - a.length);
@@ -45,11 +47,13 @@ const allergyGroup = new RegExp(
   "g",
 );
 export function parse(text, prior = {}) {
-  const s = text
-    .normalize("NFKC")
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
-    .toLowerCase()
-    .replace(/(\d),(\d{3})/g, "$1$2")
+  const s = limits(
+    text
+      .normalize("NFKC")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .toLowerCase()
+      .replace(/(\d),(\d{3})/g, "$1$2"),
+  )
     .replace(/\bbiryanis\b/g, "biryani")
     // Browsers transcribe a spoken "idli" as the English word.
     .replace(/\bidl(?:y|ys|ies)\b/g, "idli")
@@ -290,33 +294,38 @@ export function parse(text, prior = {}) {
 const exclusion = /\b(?:no|not|without|avoid|exclude|skip|allerg\w*|don.t)\b/;
 
 // One order comes from one restaurant, and each dish belongs to one cuisine.
-// Requests that cross cuisines can never share a cart, so separate the first
-// food and anything that can join it from the rest.
-export function separateOrders(text) {
-  const wants = text
+// Read each food in a request with its own quantity and restaurant.
+export function splitWants(text) {
+  return text
     .split(/[.!?;\n]+\s+/)
     .flatMap((sentence) => {
       // "No nuts and seafood" excludes both unless the second part asks for food.
       let excluding = false;
-      return sentence.split(/,?\s+(?:and|plus|aur|\+)\s+/).filter((clause) => {
-        const listed = excluding;
-        excluding ||= exclusion.test(clause);
-        return (
-          !listed ||
-          /\b(?:some|also|order|add|get|want|like|recommend|suggest)\b/.test(
-            clause,
-          )
-        );
-      });
+      return sentence
+        .split(/,?\s+(?:and|plus|aur|\+|&|along with)\s+|,\s+/)
+        .filter((clause) => {
+          const listed = excluding;
+          excluding ||= exclusion.test(clause);
+          return (
+            !listed ||
+            /\b(?:some|also|order|add|get|want|like|recommend|suggest)\b/.test(
+              clause,
+            )
+          );
+        });
     })
     .map((clause) => {
       // Ignore foods named after an exclusion, such as "no sweets".
       const wanted = clause.split(exclusion)[0];
-      const { query, cuisine } = parse(wanted);
+      const { query, cuisine, quantity, restaurant } = parse(wanted);
       // "Healthy" also describes a dish from another kitchen.
       if (!query && (!cuisine || cuisine === "healthy")) return;
       return {
         clause,
+        query,
+        cuisine,
+        quantity,
+        restaurant,
         name:
           query ??
           (cuisine === "desserts"
@@ -338,15 +347,53 @@ export function separateOrders(text) {
       };
     })
     .filter(Boolean);
+}
+// Names what the diner wants when no single restaurant can cover it.
+export function separateOrders(text) {
+  const wants = splitWants(text);
   if (wants.length < 2) return;
+  const venues = new Set(wants.map((w) => w.restaurant).filter(Boolean));
   const fits = (want) => !want.kitchens.isDisjointFrom(wants[0].kitchens);
   const rest = wants.filter((want) => !fits(want));
-  if (!rest.length) return;
-  return {
-    first: wants
-      .filter(fits)
-      .map((want) => want.clause)
-      .join(" and "),
-    rest: [...new Set(rest.map((want) => want.name))],
-  };
+  if (rest.length || venues.size > 1) return wants;
+}
+
+const food = (text) => parse(text).query ?? parse(text).cuisine;
+const turn =
+  /[,.;!?…\s—-]+(?:oh |uh |um |oops )?(?:(?:(?:no|sorry|wait|actually|scratch that|i mean(?:t)?|rather)[,.\s]+)+(?:(?:can you |please |just )*(?:change|make|switch) (?:it|that|them) (?:to )?|i (?:want|meant?|need) |i(?:.d| would) (?:like|prefer|rather have) |(?:let.s )?(?:go with|do|get) )?|(?:change|switch) (?:it|that|them) to )(?:a |an |the |some )?/i;
+// Speech arrives with its corrections: "a dosa, no, change it to idli".
+export function settle(text) {
+  const m = turn.exec(text);
+  if (!m) return text;
+  const before = text.slice(0, m.index);
+  const after = text.slice(m.index + m[0].length).trim();
+  const had = parse(before).query;
+  if (!before.trim() || !after || !food(before)) return text;
+  // "Biryani, no paneer" is an exclusion, not a change of mind.
+  if (/^\W*(?:no)[,\s]*$/i.test(m[0].trim()) && !/no\s*,/i.test(m[0]))
+    return text;
+  if (
+    /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(
+      after.replace(/[.!?]+$/, ""),
+    )
+  )
+    return had ? "order " + after.replace(/[.!?]+$/, "") + " " + had : text;
+  if (!food(after)) return text;
+  const at = had ? before.toLowerCase().lastIndexOf(had) : -1;
+  if (at < 0 || parse(after).explicitQuantity) return "order " + after;
+  return before.slice(0, at) + after;
+}
+
+// "From Dosa Express" is enough when the city has only one.
+export function expandVenue(text, city) {
+  for (const r of restaurants) {
+    if (r.city !== city) continue;
+    const base = r.name.replace(/ \d+$/, "").toLowerCase();
+    if (!text.includes(base) || new RegExp(base + " \\d").test(text)) continue;
+    const twins = restaurants.filter(
+      (x) => x.city === city && x.name.toLowerCase().startsWith(base + " "),
+    );
+    if (twins.length === 1) return text.replace(base, r.name.toLowerCase());
+  }
+  return text;
 }

@@ -71,7 +71,7 @@ export function groupUI({
       `
   <div class="g-intro">${joining ? art(venue) : `<div class="g-symbol">${icon("utensils")}</div>`}
    <h3>${joining ? h(venue.name) : "One order for the whole table"}</h3>
-   <p>${joining ? h(venue.cuisine) + " · " + h(venue.city) + " · The host will review and place the order." : "Choose a restaurant, then share a link with up to nine friends. Your personal cart stays separate."}</p>
+   <p>${joining ? h(venue.cuisine) + " in " + h(venue.city) + ". The host will review and place the order." : "Choose a restaurant, then share a link with up to nine friends. Your personal cart stays separate."}</p>
   </div>
   <form id="groupSetup">
   ${
@@ -106,7 +106,7 @@ export function groupUI({
         select.replaceChildren(
           ...visible.map(
             (r) =>
-              new Option(r.name + " · " + r.cuisine + " · ★ " + r.rating, r.id),
+              new Option(r.name + ", " + r.cuisine + ", ★ " + r.rating, r.id),
           ),
         );
         select.value = visible.length === 1 ? visible[0].id : previous;
@@ -115,7 +115,7 @@ export function groupUI({
         $("venueCount").textContent = visible.length
           ? visible.length === 1
             ? "1 matching restaurant selected"
-            : visible.length + " eligible · Select a restaurant"
+            : visible.length + " eligible. Select a restaurant"
           : "No results. Try a different name, cuisine or dish.";
         $("groupSetup").querySelector("[type=submit]").disabled =
           !visible.length;
@@ -151,7 +151,7 @@ export function groupUI({
         .map((d) => {
           const count = mine.find((x) => x.id === d.id)?.quantity;
           return `<article class="g-food"><div><strong>${h(d.name)}</strong>
-    <p>${d.veg_type === "veg" ? "Veg" : d.veg_type === "egg" ? "Egg" : "Non-veg"} · Spice ${d.spice_level}/5 · ${d.eta_minutes} min</p>
+    <p>${d.veg_type === "veg" ? "Veg" : d.veg_type === "egg" ? "Egg" : "Non-veg"}, spice ${d.spice_level}/5, ${d.eta_minutes} min</p>
     <p>${d.allergens.length ? "Contains " + h(d.allergens.join(", ").replaceAll("_", " ")) : "No listed allergens"}</p></div>
     <div class="g-price">${money(d.price)}${count ? stepper(d, count) : `<button data-g="edit" data-id="${d.id}" data-q="1" ${d.price > left ? "disabled" : ""}>${d.price > left ? "Over limit" : "+ Add"}</button>`}</div></article>`;
         })
@@ -170,7 +170,7 @@ export function groupUI({
       .map(
         (d) => `<div class="g-line">
     <div class="row"><strong>${d.quantity} × ${h(d.name)}</strong><span class="spacer"></span><b>${money(d.price * d.quantity)}</b></div>
-    <div class="row"><span>${h(d.diner)}${d.seat === g.seat ? " · You" : ""}</span><span class="spacer"></span>${open && !approval && d.seat === g.seat ? stepper(d, d.quantity) : ""}</div>
+    <div class="row"><span>${h(d.diner)}${d.seat === g.seat ? " (you)" : ""}</span><span class="spacer"></span>${open && !approval && d.seat === g.seat ? stepper(d, d.quantity) : ""}</div>
    </div>`,
       )
       .join("");
@@ -190,11 +190,11 @@ export function groupUI({
     launch(
       open
         ? "Group order"
-        : "Group order · " + g.status.toLowerCase().replaceAll("_", " "),
+        : "Group order " + g.status.toLowerCase().replaceAll("_", " "),
       `
-  <div class="g-banner">${art(r)}<div><h3>${h(r.name)}</h3><p>${h(r.cuisine)} · ${h(r.city)} · ★ ${r.rating}</p>
-  <div class="g-live">${open ? `Live · ${g.members.length}/10 joined · Ends ${new Date(g.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : g.status.replaceAll("_", " ")}</div></div>
-  ${open ? `<button data-g="jump" class="action">Cart · ${money(c.total)}</button>` : ""}</div>
+  <div class="g-banner">${art(r)}<div><h3>${h(r.name)}</h3><p>${h(r.cuisine)}, ${h(r.city)}, ★ ${r.rating}</p>
+  <div class="g-live">${open ? `Live, ${g.members.length} of 10 joined, ends ${new Date(g.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : g.status.replaceAll("_", " ")}</div></div>
+  ${open ? `<button data-g="jump" class="action">Cart ${money(c.total)}</button>` : ""}</div>
   <div class="g-members">${members}<button class="action g-genie" data-g="chat">${icon("sparkles")}Chat with Genie</button></div>
   <div class="g-columns"><section id="gMenu">
   ${
@@ -210,7 +210,7 @@ export function groupUI({
   ${invitation}
   ${lines || '<p class="g-empty">Add a dish to get started. Everyone’s picks will appear here.</p>'}
   <div class="row g-total">Total<span class="spacer"></span><strong>${money(c.total)}</strong></div>
-  ${open ? `<p>${[c.budget == null ? "No budget limit" : money(c.budget - c.total) + " left of " + money(c.budget), c.total && c.eta_minutes + " min"].filter(Boolean).join(" · ")}</p>` : ""}
+  ${open ? `<p>${[c.budget == null ? "No budget limit" : money(c.budget - c.total) + " left of " + money(c.budget), c.total && c.eta_minutes + " min"].filter(Boolean).join(", ")}</p>` : ""}
   ${open && g.host ? (approval ? `<div class="g-review"><strong>Deliver to ${h(approval.address)}</strong><p>${approval.second ? "Above ₹2,000. Please confirm the total a second time." : "Check each diner’s items. Any group edit cancels this review."}</p><button class="primary" data-g="place">${approval.second ? "Confirm again" : "Yes, place order"} · ${money(c.total)}</button><button data-g="back">Back to cart</button></div>` : `<button class="primary" data-g="review" ${c.total ? "" : "disabled"}>Review group order</button>`) : open ? "<p>Only the host can review and place this order.</p>" : ""}
   ${!approval ? `<button class="g-exit" data-g="leave">${end}</button>` : ""}
   </section></div>`,

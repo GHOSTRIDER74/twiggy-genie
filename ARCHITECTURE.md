@@ -109,8 +109,14 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 | [stream.js](public/stream.js) | Browser buffering, cancellation and reduced motion |
 | [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions |
 | [memory.js](src/memory.js) | Saved tastes, recurring orders and ranking |
+| [phrases.js](src/phrases.js) | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads |
+| [venues.js](src/venues.js) | Lists restaurants and opens the one the diner picks |
+| [trip.js](src/trip.js) | Splits one request over up to three restaurants and tracks the linked orders |
+| [weather.js](src/weather.js) | Cached city forecast and dish-name hints |
+| [foryou.js](src/foryou.js) | Ranks the For you page and explains each pick |
 | [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
 | [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                          |
+| [public/talk.js](public/talk.js) | Hands-free turns between the microphone and the speaker |
 | [public/voice.js](public/voice.js)                      | Dictation, spoken replies and voice choice                       |
 
 ## Identity and isolation
@@ -125,7 +131,7 @@ The authenticated request supplies the owner. A tool cannot supply a user ID. Da
 
 The source ZIP is checked against a pinned digest. Restaurant objects cross an explicit field allowlist. Descriptions are omitted entirely, including all eight injection strings. They never enter tool results, instructions, the optional model or the browser. Dish names are data. The UI escapes catalogue and user strings.
 
-MCP search and ordering stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. Website accounts start without one. The API sends that as `null` and the server compares against Infinity. Evaluation tokens default to ₹500 when the field is omitted. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order.
+MCP search and ordering stay within the profile city. The profile and optional filters must both accept a dish. Jain requires vegetarian and Jain-friendly labels. Eggetarian permits vegetables and egg. Declared allergens veto every diet. The budget is a hard ceiling on the entire cart. Website accounts start without one. The API sends that as `null` and the server compares against Infinity. Evaluation tokens default to ₹500 when the field is omitted. A chat budget can make the ceiling lower. Closed venues use the supplied is_open flag, independently of wall time. The app permits a single restaurant per order. A request that needs more becomes linked orders.
 
 Travel time is the ceiling of great-circle distance in kilometres multiplied by 60/25. The default origin is the arithmetic mean of restaurant coordinates in the selected city. A pair of profile coordinates overrides it. Text addresses are delivery labels. A single dish ETA is prep plus travel. Parallel kitchen preparation makes a cart ETA the longest prep plus one trip. No extra fees are simulated.
 
@@ -163,6 +169,28 @@ Almost all actions flow through the same MCP client. Genie uses the authenticate
 
 [Card data](src/cards.js) comes from the numbered choices and the pinned catalogue, independently of model prose. The final chat event contains the plain response for text clients and a structured list for the browser. A click sends the list ID and position with the same “Option N” turn as a typed choice. The server checks the list against the authenticated conversation before resolving the number. This prevents a stale tab from choosing a different dish at the same position. The personal and group paths still verify cart revisions, quantities and permission to write. The list ID cannot authorize checkout.
 
+## Everyday wording
+
+[phrases.js](src/phrases.js) runs before the parser. It turns “300 tak”, “300 max” and “for 300 or less” into “under 300”, reads an intolerance as an exclusion and maps Hinglish, common Hindi words and misspellings to menu words. Restaurant names are masked first, so “Dragon Hub 67” is never read as a price.
+
+It is plain rules and not a model for one reason. A limit or an allergy must survive when the model is slow, wrong or out of quota. Three rules keep it safe. A phrase becomes “yes” only when it is the whole message, so “haan but no peanuts” is never an approval. “Ok” and “theek hai” ask again. A spelling is corrected only when one menu word is a single letter away, and “mustard” is protected because it is an allergen and “custard” is a dessert.
+
+The rules cover the phrasings in [the tests](test/phrases.test.js). Anything else goes to the model for a read-only search, or Genie asks.
+
+## Linked orders
+
+The cart invariant stays: one user, one cart, one restaurant. A trip is conversation state on top of it. [trip.js](src/trip.js) reads eligible dishes for every requested food through `search_restaurants`, then repeatedly takes the restaurant that covers the most remaining foods. Ties go to the restaurant already in the cart, then to the ranker. If the total passes a limit in the message, it plans again with the cheapest dishes and refuses if that still does not fit.
+
+Only the current stop enters the cart. It gets a normal preview, so placement keeps the same revision, expiry and approval checks. After an order is placed the next stop is added to the empty cart and previewed again, which catches anything that changed. One yes can never place two orders. Commerce challenges each order above ₹2,000. Genie adds a challenge when the orders pass that amount together. That second check is a courtesy of the agent, because an MCP client places independent orders.
+
+## Weather, favourites and For you
+
+Weather is a ranking hint like the time of day. The server asks for a forecast by city centre rounded to two decimals, waits at most two seconds and caches the answer for 30 minutes, or five after a failure. What the diner says about the weather wins over the forecast. Favourites are restaurant IDs in the preferences row and are validated against the catalogue. The For you page and chat use one ranking function. The reason shown for a dish comes from the signals that ranked it, never from a model.
+
+## Hands-free voice
+
+The browser recognizes and speaks. The server sees ordinary chat text, so voice adds no new authority: a spoken yes goes through the same preview check as a typed one. [talk.js](public/talk.js) is a small state machine that never has the microphone and the speaker open together. Spoken replies are built from the structured cart and cards in the response.
+
 ## Model routing and streaming
 
 Each matching or writing phase starts with Gemini. A failed request, invalid tool response, disallowed prose or broken stream can trigger one Groq attempt. A valid abstention ends the search. Cancelling the browser request stops failover. The router only retries inference. All cart writes, preview IDs, high-value challenges and order placement stay in the commerce path. Local mode has its own loopback-only transport and uses no cloud credentials.
@@ -183,7 +211,7 @@ Combined orders use one add_to_cart call with additional_items. The service comp
 
 ## Persistent taste memory
 
-The SQLite preferences table is keyed by authenticated user ID. It contains only validated dish, cuisine, spice and ranking values plus an order-history cutoff. The command parser accepts complete vocabulary matches. It has no field for addresses, diet, budget, allergy overrides, instructions or authorization. Only explicit preferences are saved to this table. Ordinary chat text follows the separate conversation retention policy.
+The SQLite preferences table is keyed by authenticated user ID. It contains only validated dish, cuisine, spice, ranking and favourite restaurant values plus an order-history cutoff. The command parser accepts complete vocabulary matches. It has no field for addresses, diet, budget, allergy overrides, instructions or authorization. Only explicit preferences are saved to this table. Ordinary chat text follows the separate conversation retention policy.
 
 Genie derives a recurring dish from up to 20 recent orders placed after the cutoff. Cancelled orders are ignored, each order contributes at most one vote per dish family and a family needs two votes. An explicit favorite takes precedence. Forgetting clears the saved values and advances the cutoff. It keeps the user's orders, profile and cart.
 
@@ -206,7 +234,7 @@ sequenceDiagram
   opt Total above ₹2,000
     C-->>G: CONFIRM_AGAIN
     G-->>U: Display amount again
-    U->>G: yes
+  U->>G: yes
     G->>C: place_order(ID, confirm_high_value=true)
   end
   C-->>G: PLACED

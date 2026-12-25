@@ -24,11 +24,19 @@ For the live model demo, show “spicy options under ₹300 in 30 minutes, no pe
 
 After a tied comparison, try “take that one”. Genie should ask which option. Then try “Kaunsa sabse jaldi aayega?” followed by “wahi wala”. Show the unique winner and the fresh preview. For a fallback demo run `npm run test:groq` with a Groq key. It simulates an unavailable Gemini endpoint and verifies that the real backup completes both inference phases without creating an order. Run `npm run browser:stream` for the offline browser test of a broken primary stream.
 
-Open Genie memory. Save “Remember I prefer spicy South Indian food”, start a new chat and ask “Suggest something for me”. Show how the server ranks verified menu items. Clear preferences and ask again. For a structured search, try “I fancy a crispy potato crepe for two under ₹700” and expand the trace. Explain why a model response with an extra confirmation flag fails validation.
+Open What Genie remembers in the cart. Save “Remember I prefer spicy South Indian food”, start a new chat and ask “Suggest something for me”. Show how the server ranks verified menu items. Clear preferences and ask again. For a structured search, try “I fancy a crispy potato crepe for two under ₹700” and expand the trace. Explain why a model response with an extra confirmation flag fails validation.
 
 ### Demonstrate a missing measurement
 
 Start a fresh Bengaluru vegetarian chat with an empty cart and ₹500 budget. Ask “I want something high in protein”, then “no dairy please” and “which has the most protein?” Open the trace to show the search. Point out that Genie can explain the name clues but cannot compare grams. Type “I need at least 30g of protein” and then “yes”. The cart stays empty. Choose **Show unverified ideas** to resume discovery without the gram target. [See the first response](protein.png).
+
+### Show several restaurants and the weather
+
+Set the budget to no limit and start a new chat. Say “Order two masala dosas, pani puri and gulab jamun”. Explain that the cart still holds one restaurant and that [trip.js](../src/trip.js) queues the rest. Say yes once and show that a single order exists while the next preview waits. Then ask “What suits this weather?” and open **For you**. Point out that filters run before ranking and that each reason comes from code. If there is time, press **Talk** and order one dish by voice.
+
+### Show that wording can't break a limit
+
+Say “do masala dosa mangwa do 600 tak”, then “ek aur”. The third dosa is refused because the first message set ₹600. Say “theek hai” and point out that nothing is ordered until “haan”. Explain why [phrases.js](../src/phrases.js) uses rules and not a model. Before 26 December, “chinese 200 tak” ignored the ₹200. A set of made-up messages found it, and [120 random requests](../test/phrases.test.js) now check limits, allergies and diet against the raw data.
 
 ## 8–12 minutes · An external client
 

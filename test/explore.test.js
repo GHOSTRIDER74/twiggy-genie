@@ -199,8 +199,9 @@ test("Explore picks use saved tastes but respect eligibility and remaining cart 
   for (const r of data.restaurants)
     for (const d of r.dishes)
       if (!d.reason) {
-        assert.equal(r.id, "R001");
-        assert.ok(d.price + result.cart.total <= 500);
+        // Another restaurant starts a separate order with its own budget.
+        assert.equal(r.separate, r.id !== "R001");
+        assert.ok(d.price + (r.separate ? 0 : result.cart.total) <= 500);
       }
   const denied = await send("Add another", "main", target("D0001"));
   assert.equal(denied.kind, "refuse");

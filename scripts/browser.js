@@ -85,7 +85,7 @@ try {
   await snap("setup-phone");
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.click("#gate [type=submit]");
-  await page.waitForSelector(".empty");
+  await page.waitForSelector("#plates");
   assert.equal(await page.textContent("#budget strong"), "No limit");
   assert.equal(await page.textContent("#tags"), "Vegetarian");
   await snap("desktop");
@@ -101,6 +101,10 @@ try {
   await page.click(".cards button");
   await page.waitForSelector(".reply .primary");
   await page.setViewportSize({ width: 1366, height: 768 });
+  const openCart = async () => {
+    if (!(await page.isVisible("#side"))) await page.click("#openCart");
+  };
+  await openCart();
   await page.click('[data-step="1"]');
   await page.waitForSelector('#count:text("2")');
   await page.waitForSelector(".reply .primary");
@@ -157,6 +161,7 @@ try {
     '.reply:last-child:not(.generating) .receipt:text("remember mild")',
   );
   await page.click("#reset");
+  await openCart();
   await page.click(".prefs [data-prompt]");
   await page.waitForSelector(
     '.reply:last-child:not(.generating) .receipt:text("South Indian")',
@@ -166,6 +171,7 @@ try {
     '.reply:last-child:not(.generating) .receipt:text("cleared")',
   );
   await page.reload();
+  await openCart();
   await page.click(".prefs [data-prompt]");
   await page.waitForSelector(
     '.reply:last-child:not(.generating) .receipt:text("no saved tastes")',

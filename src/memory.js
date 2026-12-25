@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { byRestaurant, restaurants } from "./catalog.js";
+import { conditions } from "./weather.js";
 import { cuisines, families, heat, priorities } from "./food-intent.js";
 
 const vocabulary = {
@@ -7,14 +9,18 @@ const vocabulary = {
   spice: heat,
   priority: priorities,
 };
-const saved = z.strictObject(
-  Object.fromEntries(
+const saved = z.strictObject({
+  ...Object.fromEntries(
     Object.entries(vocabulary).map(([k, values]) => [
       k,
       z.enum(values).optional(),
     ]),
   ),
-);
+  restaurants: z
+    .array(z.string().refine((id) => byRestaurant.has(id)))
+    .max(10)
+    .optional(),
+});
 const canonical = new Map(
   Object.entries(vocabulary).flatMap(([k, values]) =>
     values.map((v) => [v.toLowerCase(), [k, v]]),
@@ -43,19 +49,78 @@ function frequent(orders) {
 }
 
 export function memoryFor(db, uid) {
-  const prefs = saved.parse(db.preferences(uid));
+  const { restaurants: ids = [], ...prefs } = saved.parse(db.preferences(uid));
+  let liked = ids;
+  const city = db.user(uid).profile.city;
+  const names = () =>
+    liked.map((id) => byRestaurant.get(id).name).join(" and ");
   let cached;
   const recurring = () => (cached ??= frequent(db.recentOrders(uid)) ?? "");
   function update(values, forget = false) {
-    db.setPreferences(uid, saved.parse(values), forget);
+    db.setPreferences(
+      uid,
+      saved.parse({
+        ...values,
+        ...(liked.length && !forget && { restaurants: liked }),
+      }),
+      forget,
+    );
+  }
+  function favourite(id, on) {
+    liked = liked.filter((x) => x !== id);
+    if (on) liked = [...liked, id].slice(-10);
+    update(prefs);
+  }
+  // Chat names a restaurant with or without its number.
+  function restaurantTurn(raw, reply) {
+    const m =
+      raw.match(
+        /^(?:please )?(?:remember(?: that)?[,:]? )?my favou?rite (?:restaurant|place) is (.+)$/,
+      ) ??
+      raw.match(
+        /^(?:please )?(?:remember(?: that)?[,:]? )?(?:i (?:really )?(?:like|love|prefer) (?:ordering |eating )?(?:from |at )?|add |save )(.+?)(?: (?:to|as) (?:a |my )?favou?rites?)?$/,
+      );
+    const drop = raw.match(
+      /^(?:please )?(?:remove|forget) (.+?)(?: from my favou?rites?)?$/,
+    );
+    const name = (m ?? drop)?.[1];
+    if (!name) return;
+    const found = restaurants.filter(
+      (r) =>
+        r.name.toLowerCase() === name ||
+        r.name.toLowerCase().replace(/ \d+$/, "") === name,
+    );
+    const local = found.filter((r) => r.city === city);
+    if (!found.length)
+      return /favou?rite (?:restaurant|place) is/.test(raw)
+        ? reply(
+            "I can’t find a restaurant called that. Open its menu in Explore and tap the heart to save it.",
+          )
+        : undefined;
+    const picks = local.length ? local : found;
+    if (picks.length > 1)
+      return reply(
+        "I know " + picks.map((r) => r.name).join(" and ") + ". Which one?",
+        {
+          prompts: picks.map((r) => "My favourite restaurant is " + r.name),
+        },
+      );
+    favourite(picks[0].id, !drop);
+    return reply(
+      drop
+        ? picks[0].name + " is no longer a favourite."
+        : picks[0].name +
+            " is now a favourite. I’ll put it first when it fits your limits.",
+    );
   }
   function command(raw) {
-    const reply = (text) => ({ kind: "memory", text });
+    const reply = (text, extra) => ({ kind: "memory", text, ...extra });
     if (
       /^(?:forget|clear|reset|delete) (?:all )?(?:my )?(?:preferences|memory|food preferences|favorites|favourites)$/.test(
         raw,
       )
     ) {
+      liked = [];
       update({}, true);
       return reply(
         "I cleared your saved tastes and stopped using earlier orders for suggestions. Your safety profile, order records and cart are unchanged.",
@@ -73,9 +138,19 @@ export function memoryFor(db, uid) {
           ? "You prefer " + values.join(", ") + "."
           : "You have no saved tastes.") +
           (repeated ? " You often order " + repeated + "." : "") +
+          (liked.length
+            ? " Your favourite restaurants are " + names() + "."
+            : "") +
           " Say “remember I prefer mild South Indian food” or “forget my preferences”.",
       );
     }
+    if (
+      /^(?:show |what are )?my favou?rites?(?: restaurants?)?$/.test(raw) &&
+      liked.length
+    )
+      return reply("Your favourite restaurants are " + names() + ".");
+    const venue = restaurantTurn(raw, reply);
+    if (venue) return venue;
     if (
       !/^(?:please )?(?:remember|save |forget |clear my preference|my favou?rite |i prefer |i usually prefer )/.test(
         raw,
@@ -115,13 +190,43 @@ export function memoryFor(db, uid) {
   }
   return {
     command,
+    favourite,
+    favourites: () => liked,
+    // Everything ranking may use. Orders older than a "forget" are left out.
+    signals() {
+      const dishes = new Map();
+      const venues = new Map();
+      for (const order of db.recentOrders(uid)) {
+        if (order.status === "CANCELLED") continue;
+        for (const name of new Set(
+          order.items.map((d) => d.name.split(" (")[0]),
+        ))
+          dishes.set(name, (dishes.get(name) ?? 0) + 1);
+        const id = order.restaurant.id;
+        venues.set(id, (venues.get(id) ?? 0) + 1);
+      }
+      return {
+        prefs: this.preferences(),
+        favourites: new Set(liked),
+        past: { dishes, venues },
+      };
+    },
     preferences: () => ({ ...prefs, dish: prefs.dish || recurring() }),
   };
 }
 
 // Rank only items that passed the live MCP filters.
-export function rankSuggestions(rows, prefs, priority, meal) {
+export function rankSuggestions(rows, prefs, priority, meal, signals = {}) {
+  const { favourites, past, weather } = signals;
+  const mood = conditions[weather?.kind];
+  const learned = (d) =>
+    Number(!!favourites?.has(d.restaurant_id)) * 6 +
+    Math.min(3, past?.dishes.get(d.name.split(" (")[0]) ?? 0) +
+    Math.min(2, past?.venues.get(d.restaurant_id) ?? 0);
+  const fits = (d) =>
+    Number(!!meal?.dishes.test(d.name)) + Number(!!mood?.dishes.test(d.name));
   const score = (d) =>
+    learned(d) +
     Number(d.name.split(" (")[0] === prefs.dish) * 8 +
     Number(d.cuisine === prefs.cuisine) * 4 +
     Number(
@@ -145,9 +250,7 @@ export function rankSuggestions(rows, prefs, priority, meal) {
       by(a, priority) - by(b, priority) ||
       score(b) - score(a) ||
       by(a, prefs.priority) - by(b, prefs.priority) ||
-      (meal
-        ? Number(meal.dishes.test(b.name)) - Number(meal.dishes.test(a.name))
-        : 0) ||
+      fits(b) - fits(a) ||
       b.rating - a.rating ||
       a.eta_minutes - b.eta_minutes ||
       a.price - b.price,

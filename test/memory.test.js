@@ -80,7 +80,7 @@ test("history needs two distinct orders, ignores cancellations and respects forg
   assert.doesNotMatch(await info(), /often order/);
   await order();
   assert.match(await info(), /often order Masala Dosa/);
-  assert.equal((await send("cancel my order")).kind, "cancelled");
+  assert.equal((await send("cancel my last order")).kind, "cancelled");
   assert.doesNotMatch(await info(), /often order/);
   await order();
   assert.match(await info(), /often order Masala Dosa/);

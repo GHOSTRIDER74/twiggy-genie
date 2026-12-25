@@ -6,69 +6,134 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Twiggy · Genie</title>
+    <title>Twiggy Genie</title>
     <link rel="icon" href="/genie.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/table.css" />
     <link rel="stylesheet" href="/explore.css" />
     <link rel="stylesheet" href="/groups.css" />
-    <link rel="stylesheet" href="/presentation.css" />
     <link rel="stylesheet" href="/voice.css" />
     <link rel="stylesheet" href="/gate.css" />
+    <link rel="stylesheet" href="/foryou.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body class="gated">
     <section id="gate" aria-label="Sign in">
-      <div class="gate-art" aria-hidden="true"></div>
+      <div class="gate-art" aria-hidden="true">
+        <span class="disc"><span class="photo dosa"></span></span
+        ><span class="disc"><span class="photo"></span></span
+        ><span class="disc"><span class="photo noodles"></span></span
+        ><span class="disc"><span class="photo sweet"></span></span>
+      </div>
       <div class="gate-side">
         <div class="brand">
-          <span class="logo">twiggy</span><span class="tag">GENIE</span>
+          <span class="logo">twiggy</span>
         </div>
         <div id="gatePanel"></div>
       </div>
     </section>
-    <header>
-      <div class="brand">
-        <span class="logo">twiggy</span><span class="tag">GENIE</span>
-      </div>
-      <button id="location" data-profile>
-        <i data-icon="map-pin"></i><span id="city">Bengaluru</span
-        ><i data-icon="chevron-down"></i>
-      </button>
-      <div class="spacer"></div>
-      <button
-        id="groupButton"
-        aria-label="Group order"
-        title="Group order"
-        disabled
-      >
-        <i data-icon="users-round"></i><span>Group order</span>
-      </button>
-      <button id="history"><i data-icon="receipt-text"></i>Orders</button>
-      <button id="openCart" class="mobile">
-        <i data-icon="shopping-bag"></i><span id="mobileCount">0</span>
-      </button>
-      <button class="account" id="account">
-        <i data-icon="circle-user-round"></i><span>Account</span>
-      </button>
-    </header>
     <main>
-      <div class="workspace">
-        <div class="tools">
-          <button id="reset"><i data-icon="square-pen"></i>New chat</button>
-          <nav aria-label="Workspace">
-            <button id="chatTab" aria-pressed="true" aria-controls="chat">
-              <i data-icon="sparkles"></i>Genie
+      <nav class="talk-head" aria-label="Main">
+        <span class="logo">twiggy</span>
+        <button id="chatTab" aria-pressed="true" aria-controls="chat">
+          <i data-icon="message-circle"></i>Genie
+        </button>
+        <button
+          id="exploreTab"
+          aria-pressed="false"
+          aria-controls="explore"
+          disabled
+        >
+          <i data-icon="compass"></i>Explore
+        </button>
+        <button
+          id="forYouTab"
+          aria-pressed="false"
+          aria-controls="foryou"
+          disabled
+        >
+          <i data-icon="heart"></i>For you
+        </button>
+        <button id="history"><i data-icon="receipt-text"></i>Orders</button>
+      </nav>
+      <section class="chat" id="chat" aria-label="Genie">
+        <div id="scroll">
+          <section id="welcome">
+            <h1>What are you craving?</h1>
+            <p id="promise"></p>
+          </section>
+          <div id="messages" aria-live="polite"></div>
+        </div>
+        <div class="dock">
+          <div id="chatGroup" class="quick" hidden>
+            <button id="openShared" type="button">
+              <i data-icon="users"></i><span></span>
+            </button>
+            <button data-prompt="Show group cart" id="seeShared" type="button">
+              Group cart
+            </button>
+            <button data-prompt="Personal cart" type="button">
+              Back to personal
+            </button>
+          </div>
+          <div id="soloQuick" class="quick">
+            <button id="usual" data-prompt="What should I eat right now?">
+              Picks for now
             </button>
             <button
-              id="exploreTab"
-              aria-pressed="false"
-              aria-controls="explore"
-              disabled
+              data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
             >
-              <i data-icon="compass"></i>Explore
+              Spicy under ₹300
             </button>
-          </nav>
-          <div class="voice-tools">
+            <button data-prompt="Find a meal within 25 minutes">
+              In 25 min
+            </button>
+          </div>
+          <div id="talkBar" hidden>
+            <span class="orb" aria-hidden="true"></span>
+            <strong data-state role="status"></strong>
+            <button type="button" class="action" data-act></button>
+            <button type="button" class="action" data-end>End</button>
+          </div>
+          <form id="composer">
+            <div role="status">
+              <span id="listening" hidden
+                ><span class="pulse" aria-hidden="true"></span
+                ><span class="listening-label">Listening</span></span
+              >
+            </div>
+            <textarea
+              id="input"
+              rows="1"
+              maxlength="600"
+              required
+              aria-label="Message Genie"
+              placeholder="Ask Genie for a meal"
+            ></textarea>
+            <button
+              type="button"
+              id="mic"
+              title="Dictate"
+              aria-label="Dictate"
+              aria-pressed="false"
+            >
+              <i data-icon="mic"></i>
+            </button>
+            <button
+              class="round"
+              id="send"
+              title="Send"
+              aria-label="Send message"
+            >
+              <i data-icon="arrow-up"></i>
+            </button>
+          </form>
+          <div class="tools">
+            <button id="reset"><i data-icon="square-pen"></i>New chat</button>
+            <span class="spacer"></span>
+            <button id="talk" aria-pressed="false" title="Order by voice">
+              <i data-icon="audio-lines"></i>Talk
+            </button>
             <button
               id="voiceSettings"
               title="Voice settings"
@@ -87,121 +152,79 @@
             </button>
           </div>
         </div>
-        <section class="chat" id="chat">
-          <div id="scroll">
-            <section id="welcome">
-              <img class="mascot" alt="" src="/genie.svg" />
-              <h1>What are you <em>craving?</em></h1>
-              <p>I’m Genie, your food assistant. Tell me what sounds good.</p>
-              <div class="cards">
-                <button data-prompt="Find me spicy paneer">
-                  <span class="photo"></span>Spicy paneer
-                </button>
-                <button data-prompt="Order a masala dosa">
-                  <span class="photo dosa"></span>Masala dosa
-                </button>
-                <button data-prompt="I’d like veg noodles">
-                  <span class="photo noodles"></span>Veg noodles
-                </button>
-                <button data-prompt="Find me gulab jamun">
-                  <span class="photo sweet"></span>Gulab jamun
-                </button>
-              </div>
-            </section>
-            <div id="messages" aria-live="polite"></div>
+      </section>
+      <section class="table" aria-label="Table">
+        <header>
+          <span class="logo mobile">twiggy</span>
+          <button id="location" data-profile aria-describedby="diet">
+            <i data-icon="map-pin"></i><span id="city"></span>
+          </button>
+          <span id="weather" hidden></span>
+          <span id="diet"></span>
+          <span class="spacer"></span>
+          <button
+            id="groupButton"
+            aria-label="Group order"
+            title="Group order"
+            disabled
+          >
+            <i data-icon="users-round"></i><span>Group order</span>
+          </button>
+          <button id="openCart" aria-label="Your cart" aria-controls="side">
+            <i data-icon="shopping-bag"></i><span class="wide">Cart</span
+            ><span class="badge" id="count">0</span>
+          </button>
+          <button class="account" id="account">
+            <i data-icon="circle-user-round"></i><span>Account</span>
+          </button>
+        </header>
+        <section id="plates" aria-label="Dishes">
+          <div class="cards plates n4" id="prompts">
+            <button data-prompt="Order a masala dosa">
+              <span class="disc"><span class="photo dosa"></span></span>Masala
+              dosa
+            </button>
+            <button data-prompt="Find me spicy paneer">
+              <span class="disc"><span class="photo"></span></span>Spicy paneer
+            </button>
+            <button data-prompt="I’d like veg noodles">
+              <span class="disc"><span class="photo noodles"></span></span>Veg
+              noodles
+            </button>
+            <button data-prompt="Find me gulab jamun">
+              <span class="disc"><span class="photo sweet"></span></span>Gulab
+              jamun
+            </button>
           </div>
-          <div class="dock">
-            <div id="chatGroup" class="quick" hidden>
-              <button id="openShared" type="button">
-                <i data-icon="users"></i><span></span>
-              </button>
-              <button
-                data-prompt="Show group cart"
-                id="seeShared"
-                type="button"
-              >
-                Group cart
-              </button>
-              <button data-prompt="Personal cart" type="button">
-                Back to personal
-              </button>
-            </div>
-            <div id="soloQuick" class="quick">
-              <button
-                data-prompt="Something spicy under ₹300 in 30 minutes, no peanuts"
-              >
-                <i data-icon="flame"></i>Spicy under ₹300</button
-              ><button data-prompt="Find a meal within 25 minutes">
-                <i data-icon="timer"></i>In 25 min</button
-              ><button id="usual" data-prompt="What should I eat right now?">
-                <i data-icon="sparkles"></i>Picks for now
-              </button>
-            </div>
-            <form id="composer">
-              <div role="status">
-                <span id="listening" hidden
-                  ><span class="pulse" aria-hidden="true"></span
-                  ><span class="listening-label">Listening</span></span
-                >
-              </div>
-              <textarea
-                id="input"
-                rows="1"
-                maxlength="600"
-                required
-                aria-label="Message Genie"
-                placeholder="Ask Genie for a meal…"
-              ></textarea
-              ><button
-                type="button"
-                id="mic"
-                title="Dictate"
-                aria-label="Dictate"
-                aria-pressed="false"
-              >
-                <i data-icon="mic"></i></button
-              ><button
-                class="round"
-                id="send"
-                title="Send"
-                aria-label="Send message"
-              >
-                <i data-icon="arrow-up"></i>
-              </button>
-            </form>
-            <small
-              ><i data-icon="shield-check"></i>You’ll review every order before
-              it’s placed.</small
-            >
-          </div>
+          <div id="served" hidden></div>
         </section>
         <section id="explore" aria-label="Explore restaurants" hidden></section>
-      </div>
-      <aside id="side">
+        <section id="foryou" aria-label="For you" hidden></section>
         <section id="groupMini" hidden aria-live="polite"></section>
+        <div id="tracking" aria-live="polite" aria-atomic="true"></div>
+      </section>
+      <section id="orderBar" aria-label="Current order" hidden></section>
+      <aside id="side" aria-label="Your cart">
         <div class="row sideHead">
-          <i data-icon="shopping-bag"></i>
           <h2>Your cart</h2>
-          <span class="badge" id="count">0</span>
           <div class="spacer"></div>
           <button id="clear" hidden>Clear</button
-          ><button class="mobile" id="closeCart" aria-label="Close cart">
+          ><button id="closeCart" aria-label="Close cart">
             <i data-icon="x"></i>
           </button>
         </div>
         <div id="cart"></div>
-        <div id="tracking" aria-live="polite" aria-atomic="true"></div>
+        <section id="nextOrders" hidden></section>
         <section class="prefs">
           <div class="row">
-            <i data-icon="sliders-horizontal"></i
-            ><strong>Food preferences</strong>
+            <strong>Food preferences</strong>
             <div class="spacer"></div>
             <button data-profile>Edit</button>
           </div>
           <div id="tags"></div>
           <div id="budget"></div>
           <button class="action" data-prompt="What do you remember about me?">
-            Genie memory
+            <i data-icon="history"></i>What Genie remembers
           </button>
         </section>
       </aside>
