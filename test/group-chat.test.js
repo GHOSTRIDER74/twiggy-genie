@@ -244,6 +244,19 @@ test("no consent escalation on qualified yes, prompt injection, negative quantit
   assert.deepEqual((await host.get("cart")).items, []);
 });
 
+test("a clear go-ahead places a reviewed group order, and a question does not", async (t) => {
+  const { say, create, host } = await fixture(t);
+  await create();
+  await say("add masala dosa");
+  await say("review group order");
+  for (const text of ["yes?", "place the group order?"]) {
+    await say(text);
+    assert.deepEqual(await host.get("orders"), [], text);
+  }
+  await say("review group order");
+  assert.equal((await say("Yeah, place the group order.")).kind, "placed");
+});
+
 test("setup never creates a room from interrupted approval or a group bigger than ten", async (t) => {
   const { say, current } = await fixture(t);
   assert.match((await say("start a group order for 12")).text, /ten people/);

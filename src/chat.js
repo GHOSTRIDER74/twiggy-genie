@@ -137,6 +137,7 @@ export function mount(app, db, recommend) {
           weather: () => app.locals.weather?.(profile.city),
           explain: (search) => emit({ type: "intent", search }),
           history: () => db.recentOrders(uid),
+          joined: () => db.joinedOrders(uid),
           ordered: () => db.history(uid).length > 0,
           recommend: recommend
             ? async (input) => {
@@ -253,7 +254,7 @@ export function mount(app, db, recommend) {
       try {
         db.authenticate(req.token);
         if (res.writableNeedDrain) return;
-        const orders = db.history(req.uid).slice(0, 5);
+        const orders = db.followed(req.uid).slice(0, 5);
         const message = JSON.stringify({
           orders,
           group: groupMarker(db, req.uid),

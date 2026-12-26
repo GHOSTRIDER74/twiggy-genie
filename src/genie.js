@@ -28,7 +28,7 @@ import {
 import { compatible, Problem, within } from "./catalog.js";
 import { listVenues, venueNamed } from "./venues.js";
 import { mealAt, mealRequest } from "./meals.js";
-import { plainly, unlistedDish } from "./phrases.js";
+import { agreed, plainly, unlistedDish } from "./phrases.js";
 import { conditions, weatherRequest } from "./weather.js";
 import {
   allergenQuestion,
@@ -99,8 +99,11 @@ export async function respond(text, ctx) {
   }
   let request = settle(plainly(text));
   // "Yes?" asks a question. Only a plain "yes" may spend money.
+  const clear = !ctx.explore && !text.includes("?") && agreed(request);
   if (state.preview && /\?\s*$/.test(text) && approval.test(request))
     request = "ok";
+  else if (clear && state.preview) request = "yes";
+  else if (clear === "order") request = "place the order";
   // "Yes, at 7 pm" approves an order that Genie can't place. Dropping the time
   // here would turn it into a plain "yes".
   const timed = approval.test(request) && timeless(request) !== request;
@@ -112,7 +115,7 @@ export async function respond(text, ctx) {
       : limitsOf(request, ctx.profile);
   request = timed && state.preview ? "ok" : timeless(request) || request;
   const before = state.filters;
-  const { choices: shown } = state;
+  const { choices: shown, preview: held } = state;
   const meaty =
     /\bnon[- ]?veg/.test(parse(request).s) && !/ and |,/.test(request);
   let reply = await turn(request, {
@@ -135,6 +138,25 @@ export async function respond(text, ctx) {
     reply = ask(limited.join(" ") + " What would you like to eat?");
   else if (limited.length && ["preview", "options"].includes(reply.kind)) {
     const lead = limited.join(" ");
+    reply = {
+      ...reply,
+      grounded: true,
+      text: lead + "\n\n" + reply.text,
+      ...(reply.cardLead && { cardLead: lead + "\n" + reply.cardLead }),
+    };
+  }
+  // "No dairy" deserves an answer about dairy, not a line about the heat.
+  const left = noted(
+    { ...state.filters, exclude_allergens: before?.exclude_allergens },
+    state.filters,
+  );
+  if (
+    left.length &&
+    !reply.grounded &&
+    ["preview", "options"].includes(reply.kind)
+  ) {
+    const lead =
+      "I left out " + left.join(" and ") + ", going by the menu’s labels.";
     reply = {
       ...reply,
       grounded: true,
@@ -166,6 +188,20 @@ export async function respond(text, ctx) {
         drink +
         ". I can find meals, snacks and sweets. What would you like to eat?",
     );
+  // Keep an unclear reply from losing the order that is waiting for a "yes".
+  if (reply.lost && held && !ctx.explore) {
+    state.preview = held;
+    if (shown) state.choices = shown;
+    return answer(
+      held.second ? "challenge" : "preview",
+      "I’m not sure what you meant. Nothing is ordered yet. Say “yes” to place the ₹" +
+        held.total +
+        " order from " +
+        held.restaurant.name +
+        ", or tell me what to change.",
+      { cart: held, grounded: true, trip: tripView(state.trip) },
+    );
+  }
   if (reply.lost && shown) {
     ctx.state.choices = shown;
     const names = shown.items.map((d) => d.name);
@@ -643,12 +679,50 @@ async function turn(text, ctx) {
   const reference = raw.match(
     /^(?:please )?(track|cancel) (?:my |the )?orders?(?: (?:from|at|with) (.+?))?(?: please)?$/,
   );
+  const moving = (o) => !["DELIVERED", "CANCELLED"].includes(o.status);
+  const joined = (ctx.joined?.() ?? []).filter(moving);
+  const cancelling = /^(?:please )?cancel\b/.test(raw);
+  // A diner can follow a group order they joined, but only its host can cancel.
+  if (
+    joined.length &&
+    (reference ||
+      /^(?:please )?(?:track|status|where is|where’s|kahan hai|cancel (?:my |the )?(?:last )?order)/.test(
+        raw,
+      ))
+  ) {
+    const at = reference?.[2];
+    const from = (o) => !at || o.restaurant.name.toLowerCase() === at;
+    const own = history().some(
+      (o) =>
+        from(o) &&
+        (cancelling ? ["PLACED", "ACCEPTED"].includes(o.status) : moving(o)),
+    );
+    const order = joined.find(from);
+    if (order && !own)
+      return cancelling
+        ? refuse(
+            "The group order from " +
+              order.restaurant.name +
+              " belongs to its host, so only they can cancel it.",
+          )
+        : answer(
+            "tracking",
+            "Your group order from " +
+              order.restaurant.name +
+              " is " +
+              order.status.replaceAll("_", " ").toLowerCase() +
+              ". The host manages it.",
+            { order },
+          );
+  }
   if (reference) {
     const states =
       reference[1] === "cancel"
         ? ["PLACED", "ACCEPTED"]
         : ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"];
-    const active = history().filter(
+    const mine =
+      reference[1] === "track" ? [...history(), ...joined] : history();
+    const active = mine.filter(
       (o) =>
         states.includes(o.status) &&
         (!reference[2] || o.restaurant.name.toLowerCase() === reference[2]),

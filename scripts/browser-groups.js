@@ -144,7 +144,19 @@ try {
   await friend.waitForSelector('#gMenu:has-text("Order submitted")');
   await host.waitForSelector('#gMenu:has-text("Order submitted")');
   assert.equal(await host.textContent("#count"), "0");
+  // The guest follows it like any other order, outside My group and after it.
   await press(friend, "leave");
+  for (const again of [false, true]) {
+    if (again) await friend.reload();
+    await friend.waitForSelector("#tracking .track .journey");
+    assert.match(
+      await friend.innerText("#tracking"),
+      /Sweet Corner 85 group order/,
+    );
+    assert.equal(await friend.locator("#tracking button").count(), 0);
+    await friend.waitForSelector("#messages .track .journey");
+    assert.equal(await friend.locator("#messages .track").count(), 1);
+  }
   await friend.goto(invite);
   await friend.waitForSelector('#groupMessage:has-text("no longer active")');
   await host.click("#closeGroup");

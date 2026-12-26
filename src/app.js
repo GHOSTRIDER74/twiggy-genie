@@ -247,7 +247,7 @@ export function appFor(
     memory.favourite(req.params.id, on);
     res.json({ favourites: memory.favourites() });
   });
-  app.get("/api/orders", (req, res) => res.json(db.history(req.uid)));
+  app.get("/api/orders", (req, res) => res.json(db.followed(req.uid)));
   app.get("/api/cart", (req, res) =>
     res.json(invoke(db, req.uid, "view_cart", {})),
   );

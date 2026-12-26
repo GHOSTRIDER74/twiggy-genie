@@ -49,7 +49,7 @@ async function fixture(t, hostProfile = {}, venue = "R085") {
     };
     const group = async () => (await request("groups/current")).group;
     const manage = (action, args) => request("groups/" + action, args);
-    return { group, manage, request, tool, headers };
+    return { group, manage, request, tool, headers, base: url };
   }
   const host = await user({ ...hostProfile, address: "Private host home" });
   const { invite, group_id } = await host.manage("create", {
@@ -250,11 +250,23 @@ test("guest cannot view the address, rotate, remove, approve, track or cancel ev
   assert.equal(shared.status, "PLACED");
   assert.ok(!JSON.stringify(shared).includes(order.order_id));
   assert.ok(!JSON.stringify(shared).includes(order.address));
-  assert.deepEqual(await jo.request("orders"), []);
+  // A member follows the order without its real ID, the address or the host.
+  const [followed, ...others] = await jo.request("orders");
+  assert.deepEqual(others, []);
+  assert.equal(followed.status, "PLACED");
+  assert.equal(followed.total, order.total);
+  assert.equal(followed.joined, true);
+  for (const secret of [order.order_id, order.address, "address", '"uid":'])
+    assert.ok(!JSON.stringify(followed).includes(secret), secret);
+  assert.deepEqual(
+    db.recentOrders(db.authenticate(jo.headers.authorization.slice(7))),
+    [],
+  );
   for (const tool of ["track_order", "cancel_order"])
     await denied(jo.tool(tool, { order_id: order.order_id }), "ORDER");
   await host.tool("cancel_order", { order_id: order.order_id });
   assert.equal((await jo.group()).status, "CANCELLED");
+  assert.equal((await jo.request("orders"))[0].status, "CANCELLED");
   await denied(edit(jo, "D2101"), "FINISHED");
   await denied(jo.manage("invite", { invite }), "INVITE");
 });
@@ -381,4 +393,92 @@ test("group membership survives database reopen", async (t) => {
     db.get("SELECT uid FROM group_members WHERE room='test'").uid,
     host,
   );
+});
+
+test("members follow a group order after leaving, in chat too, and strangers never see it", async (t) => {
+  const { host, guest, edit, params, preview, place, user, db } =
+    await fixture(t);
+  const jo = await guest();
+  const gone = await guest({}, "Kim");
+  await edit(jo, "D2102");
+  await gone.manage("leave", await params());
+  const order = await place((await preview()).confirmation_id);
+  const say = async (who, text) => {
+    const r = await fetch(who.base + "/api/chat", {
+      method: "POST",
+      headers: who.headers,
+      body: JSON.stringify({ text, personal: true }),
+    });
+    return JSON.parse((await r.text()).trim().split("\n").at(-1));
+  };
+  await jo.manage("leave", await params());
+  assert.equal(await jo.group(), null);
+  assert.equal((await jo.request("orders")).length, 1);
+  for (const text of [
+    "track my order",
+    "where is my order",
+    "track my order from sweet corner 85",
+  ]) {
+    const r = await say(jo, text);
+    assert.equal(r.kind, "tracking", r.text);
+    assert.match(r.text, /group order from Sweet Corner 85 is placed/);
+  }
+  for (const text of [
+    "cancel my order",
+    "cancel my order from sweet corner 85",
+  ]) {
+    const r = await say(jo, text);
+    assert.equal(r.kind, "refuse", r.text);
+    assert.match(r.text, /only they can cancel/);
+  }
+  assert.equal((await host.request("orders"))[0].status, "PLACED");
+  for (const outsider of [gone, await user()])
+    assert.deepEqual(await outsider.request("orders"), []);
+  // The host sees one entry, with the real order ID.
+  const own = await host.request("orders");
+  assert.deepEqual(
+    own.map((o) => o.order_id),
+    [order.order_id],
+  );
+  // A member's own order is still the one that "cancel my order" means.
+  await say(jo, "order gulab jamun");
+  assert.equal((await say(jo, "yes")).kind, "placed");
+  assert.equal((await say(jo, "track my order")).text.split("\n").length, 3);
+  assert.equal((await say(jo, "cancel my order")).kind, "cancelled");
+  assert.equal((await jo.request("orders")).length, 2);
+  assert.equal(db.get("SELECT count(*) n FROM group_orders").n, 1);
+});
+test("an older database gains progress for group orders already placed", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "twiggy-joined-"));
+  const path = join(folder, "test.sqlite");
+  let db = store(path);
+  t.after(() => {
+    db.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const host = db.authenticate((await db.register(base)).token);
+  const jo = db.authenticate((await db.register(base)).token);
+  db.run(
+    "INSERT INTO orders(id,uid,snapshot,placed) VALUES('o1',?,?,?)",
+    host,
+    JSON.stringify({ group_id: "g", total: 9, address: "Private" }),
+    Date.now(),
+  );
+  db.run(
+    "INSERT INTO group_rooms(id,host,restaurant,expires,order_id) VALUES('g',?,'R085',?,'o1')",
+    host,
+    Date.now() + 300000,
+  );
+  for (const [seat, uid] of [host, jo].entries())
+    db.run(
+      "INSERT INTO group_members(uid,room,seat,label) VALUES(?,'g',?,'x')",
+      uid,
+      seat + 1,
+    );
+  db.run("DROP TABLE group_orders");
+  db.close();
+  db = store(path, Date.now, 30000, { existing: true });
+  assert.equal(db.joinedOrders(jo)[0].total, 9);
+  assert.equal(db.joinedOrders(jo)[0].address, undefined);
+  assert.deepEqual(db.joinedOrders(host), []);
 });

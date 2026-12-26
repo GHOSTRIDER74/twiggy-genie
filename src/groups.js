@@ -167,6 +167,10 @@ export function finishGroup(db, g, orderId) {
     orderId,
     g.id,
   );
+  // Members keep following the order after they close or leave the group.
+  for (const m of members(db, g))
+    if (m.uid !== g.host)
+      db.run("INSERT INTO group_orders VALUES(?,?)", m.uid, orderId);
   change(db, g);
 }
 function lookup(db, token) {

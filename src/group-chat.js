@@ -3,6 +3,7 @@ import { Problem } from "./catalog.js";
 import { mealRequest } from "./meals.js";
 import { parse } from "./intent.js";
 import { boundary } from "./dialogue.js";
+import { agreed, plainly } from "./phrases.js";
 import { chatConflict } from "./explore.js";
 
 const reply = (text, extra = {}) => ({ kind: "group", text, ...extra });
@@ -29,6 +30,9 @@ const exit =
   /^(?:switch (?:back )?to |back to |use |show )?(?:my )?(?:personal|solo)(?: (?:cart|mode|order|chat))?$/;
 const approve =
   /^(?:yes|yes please|yes,? (?:place (?:it|the (?:group )?order)|confirm again)|haan|haan ji)$/;
+const placeIt = (text, pending) =>
+  pending?.action === "place" &&
+  !!agreed(plainly(text.replace(/\bgroup order\b/gi, "order")));
 const stop =
   /^(?:no|nope|stop|never mind|cancel|not now|don't order|don’t order|nahi)$/;
 const pick = (list, raw) => list?.[Number(choice(raw)) - 1];
@@ -222,7 +226,7 @@ async function setup(ctx, s, text) {
   );
 }
 
-async function active(ctx, s, g, raw) {
+async function active(ctx, s, g, raw, text) {
   const { call, db, uid, manage } = ctx;
   const info = groupInfo(db, uid, g);
   const { host, restaurant: r, seat } = info;
@@ -244,13 +248,22 @@ async function active(ctx, s, g, raw) {
     return reply("Paused. No group action was taken.", {
       prompts: ["Show group cart"],
     });
+  // Same rule as a personal order: a clear go-ahead counts in any wording, and a
+  // question never does.
+  if (pending && approve.test(raw) && text.includes("?")) {
+    s.pending = pending;
+    return pending.action === "place"
+      ? review(pending.preview, pending.second)
+      : ask("Nothing has changed yet. Say “" + pending.confirm + "” or “no”.");
+  }
+  const approved = approve.test(raw) || placeIt(text, pending);
   if (
-    approve.test(raw) ||
+    approved ||
     /^confirm (?:removal|leave|end|replacement|cancellation)$/.test(raw)
   ) {
     if (
       !pending ||
-      (!approve.test(raw) && raw !== pending.confirm) ||
+      (!approved && raw !== pending.confirm) ||
       (pending.action !== "place" &&
         raw !== pending.confirm &&
         !/^(?:yes|yes please|haan|haan ji)$/.test(raw))
@@ -751,7 +764,7 @@ export async function groupChat(text, ctx) {
       "Open the private invitation in your browser, check your food preferences and join. Then say “group order” here.",
     );
   }
-  if (!approve.test(raw)) {
+  if (!approve.test(raw) && !placeIt(text, s?.pending)) {
     const blocked = boundary(raw, ctx.profile);
     if (blocked) {
       interrupt();
@@ -797,7 +810,7 @@ export async function groupChat(text, ctx) {
           ["Show group cart"],
         );
     }
-    const result = await active(ctx, s, g, raw);
+    const result = await active(ctx, s, g, raw, text);
     return result;
   } catch (e) {
     delete s?.pending;

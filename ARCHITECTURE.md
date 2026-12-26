@@ -177,6 +177,8 @@ Almost all actions flow through the same MCP client. Genie uses the authenticate
 
 [guard.js](src/guard.js) reads what a diner rules out. It can only narrow a search or stop a turn. It never adds to a cart or approves an order. If a message names an allergen for no clear reason, Genie asks “Should I leave out dairy?” instead of guessing. “I don’t eat meat” and “I don’t eat chicken” last for the whole chat, like an allergy. The menu tools have no filter for a rejected dish, so `guarded` applies it to their results. A “yes” with a question mark or a time, such as “yes at 7 pm”, never places an order.
 
+`agreed` in [phrases.js](src/phrases.js) decides whether a reply to a preview is a clear go-ahead. Every word has to fit, so “yeah, place the order” counts, while a question, a condition, a time or a change does not. An unclear reply keeps the preview and asks again. Group order uses the same check.
+
 It is plain rules and not a model for one reason. A limit or an allergy must survive when the model is slow, wrong or out of quota. Three rules keep it safe. A phrase becomes “yes” only when it is the whole message, so “haan but no peanuts” is never an approval. “Ok” and “theek hai” ask again. A spelling is corrected only when one menu word is a single letter away, and “mustard” is protected because it is an allergen and “custard” is a dessert.
 
 The rules cover the phrasings in [the tests](test/phrases.test.js). Anything else goes to the model for a read-only search, or Genie asks.
@@ -261,6 +263,8 @@ The [commerce tools](src/commerce.js) read the caller's own group lines for edit
 One preview can be active per user. A group preview has a separate scope row linking its token to a room. Placement verifies host ownership, scope, revision, expiry and any high-value challenge. A personal preview with the same revision cannot authorize a group order. Edits, roster changes and invite rotation invalidate the group preview. Placement freezes the order under the host, revokes the invite and preserves personal cart lines. Group orders are excluded from personal reorder suggestions and taste memory.
 
 On a change, the server wakes each affected member's event stream. The group field carries only ID, revision and status. The client fetches a fresh authorized view, which limits profile data and hides the host address and confirmation tokens from guests. The regular 2.5-second stream tick catches missed changes and lifecycle transitions. Immediate notifications are process-local, consistent with this app's single SQLite service.
+
+Placement also writes one `group_orders` row for each guest. Their event stream, order list and “track my order” read the shared order through it, with the items, total and status only. The order ID, address and host account stay out, and the MCP order tools still refuse a guest.
 
 ## Lifecycle and operating limits
 

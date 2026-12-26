@@ -326,6 +326,8 @@ function merged(items) {
   }
   return [...dishes.values()].slice(0, 6);
 }
+const placeOf = (o) =>
+  escapeHTML(o.restaurant.name) + (o.group_id ? " group order" : "");
 function orderHTML(o) {
   return (
     '<div class="line" data-order="' +
@@ -333,7 +335,7 @@ function orderHTML(o) {
     '" data-status="' +
     escapeHTML(o.status) +
     '"><strong>' +
-    escapeHTML(o.restaurant.name) +
+    placeOf(o) +
     ", " +
     money(o.total) +
     "</strong><p>" +
@@ -385,8 +387,11 @@ function showOrders(list) {
         element.outerHTML = orderHTML(order);
     }
   }
+  const arrived = changed.some(({ o, known }) => o.joined && !known);
+  if (arrived) $("welcome").hidden = true;
   showTracking();
-  for (const { o, known } of changed) if (known) announce(o);
+  // A joined order was placed by someone else, so its first card is news too.
+  for (const { o, known } of changed) if (known || o.joined) announce(o);
   icons();
 }
 function showTracking() {
@@ -400,12 +405,13 @@ function showTracking() {
         '"><div><div class="status-title">' +
         label(o.status.toLowerCase()) +
         "</div><p>" +
-        escapeHTML(o.restaurant.name) +
+        placeOf(o) +
         ", " +
         money(o.total) +
-        ". Simulated delivery.</p></div>" +
+        (o.joined ? ". Your host manages it." : ". Simulated delivery.") +
+        "</p></div>" +
         timeline(o.status) +
-        (["PLACED", "ACCEPTED"].includes(o.status)
+        (!o.joined && ["PLACED", "ACCEPTED"].includes(o.status)
           ? '<button class="action" data-prompt="Cancel my order from ' +
             escapeHTML(o.restaurant.name) +
             '">Cancel order</button>'
@@ -429,7 +435,10 @@ function announce(o) {
   const pinned =
     scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 140;
   update.textContent =
-    o.restaurant.name + ": " + label(o.status.toLowerCase()).toLowerCase();
+    o.restaurant.name +
+    (o.group_id ? " group order" : "") +
+    ": " +
+    label(o.status.toLowerCase()).toLowerCase();
   $("messages")
     .querySelector('[data-order="' + o.order_id + '"]')
     ?.remove();

@@ -53,6 +53,10 @@ export function store(
  UNIQUE(room,seat));
  CREATE TABLE IF NOT EXISTS group_approvals(
  token TEXT PRIMARY KEY REFERENCES previews(token) ON DELETE CASCADE, room TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS group_orders(
+ uid TEXT NOT NULL REFERENCES users(id), order_id TEXT NOT NULL REFERENCES orders(id), PRIMARY KEY(uid,order_id));
+ INSERT OR IGNORE INTO group_orders SELECT m.uid,g.order_id FROM group_members m JOIN group_rooms g ON g.id=m.room
+ WHERE g.order_id IS NOT NULL AND m.uid<>g.host;
  CREATE INDEX IF NOT EXISTS preview_expiry ON previews(expires);
  CREATE INDEX IF NOT EXISTS login_expiry ON login_challenges(expires);
  COMMIT;`);
@@ -148,14 +152,40 @@ export function store(
         "SELECT * FROM orders WHERE uid=? AND (? IS NULL OR id=?) AND placed>? ORDER BY placed DESC,rowid DESC LIMIT 20",
       )
       .all(uid, orderId ?? null, orderId ?? null, after)
-      .map((o) => ({
-        ...JSON.parse(o.snapshot),
-        order_id: o.id,
-        placed_at: o.placed,
-        status: o.cancelled
-          ? "CANCELLED"
-          : phases[Math.min(4, Math.floor((clock() - o.placed) / step))],
-      }));
+      .map(placedOrder);
+  }
+  function placedOrder(o) {
+    return {
+      ...JSON.parse(o.snapshot),
+      order_id: o.id,
+      placed_at: o.placed,
+      status: o.cancelled
+        ? "CANCELLED"
+        : phases[Math.min(4, Math.floor((clock() - o.placed) / step))],
+    };
+  }
+  // Group orders this diner joined. The host's address and account stay out.
+  function joinedOrders(uid) {
+    return db
+      .prepare(
+        "SELECT o.* FROM orders o JOIN group_orders g ON g.order_id=o.id WHERE g.uid=? ORDER BY o.placed DESC,o.rowid DESC LIMIT 20",
+      )
+      .all(uid)
+      .map((row) => {
+        const o = placedOrder(row);
+        return {
+          // Only the host may hold the real order ID.
+          order_id: "group-" + o.group_id,
+          group_id: o.group_id,
+          restaurant: o.restaurant,
+          items: o.items,
+          total: o.total,
+          eta_minutes: o.eta_minutes,
+          placed_at: o.placed_at,
+          status: o.status,
+          joined: true,
+        };
+      });
   }
   return {
     groupEvents: new EventEmitter().setMaxListeners(0),
@@ -192,6 +222,12 @@ export function store(
     user,
     save,
     history,
+    joinedOrders,
+    // Everything a diner can follow: their own orders and the ones they joined.
+    followed: (uid) =>
+      [...history(uid), ...joinedOrders(uid)]
+        .sort((a, b) => b.placed_at - a.placed_at)
+        .slice(0, 20),
     preferences(uid) {
       return JSON.parse(
         get("SELECT data FROM preferences WHERE uid=?", uid)?.data ?? "{}",

@@ -145,6 +145,65 @@ test("only a plain yes orders, and never a question or a later time", async (t) 
   assert.equal((await send("yes")).kind, "placed");
 });
 
+test("a clear go-ahead places the previewed order in any wording", async (t) => {
+  const start = await chat(t);
+  for (const text of [
+    "Yeah, place the order.",
+    "Yes, please place the order",
+    "place the order",
+    "ok order it",
+    "yeah go ahead and order it",
+    "Looks good, place my order now",
+    "proceed with my order",
+    "Yeah, please order that for me",
+    "absolutely",
+  ]) {
+    const { send, get } = await start();
+    // Without a preview the same words only show the cart.
+    assert.notEqual((await send(text)).kind, "placed", text);
+    await send("order masala dosa");
+    assert.equal((await send(text)).kind, "placed", text);
+    assert.equal((await get("orders")).length, 1, text);
+  }
+  for (const text of [
+    "place the order?",
+    "don't place the order",
+    "place the order later",
+    "place the order for 2",
+    "yeah, place the order with extra cheese",
+    "yes, place the order but make it 2",
+    "yes, place the order to my office",
+    "place another order",
+    "did you place the order",
+    "yeah right",
+    "yes or no",
+  ]) {
+    const { send, get } = await start();
+    await send("order masala dosa");
+    assert.notEqual((await send(text)).kind, "placed", text);
+    assert.equal((await get("orders")).length, 0, text);
+  }
+  const { send } = await start();
+  await send("order 12 masala dosa");
+  assert.equal((await send("yeah, place the order")).kind, "challenge");
+  assert.equal((await send("yeah, place the order")).kind, "placed");
+});
+
+test("an unclear reply keeps the preview, and no dairy is answered about dairy", async (t) => {
+  const start = await chat(t);
+  const { send } = await start();
+  await send("order masala dosa");
+  const unclear = await send("hmm the thing we said");
+  assert.equal(unclear.kind, "preview");
+  assert.match(unclear.text, /Nothing is ordered yet/);
+  assert.equal((await send("yes")).kind, "placed");
+  const { send: ask } = await start();
+  assert.match(
+    (await ask("Something with no dairy food in it.")).text,
+    /left out dairy/,
+  );
+});
+
 test("rejected dishes, tampering and asides never fill the cart", async (t) => {
   const start = await chat(t);
   for (const text of [

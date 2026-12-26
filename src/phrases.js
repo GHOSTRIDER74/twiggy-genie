@@ -349,6 +349,59 @@ const exact = [
     "thanks",
   ],
 ].map(([pattern, value]) => [new RegExp("^(?:" + pattern + ")$"), value]);
+const either = (rows) => "(?:" + rows.join("|") + ")";
+// A clear go-ahead, however it is worded: "yeah, place the order". Every word has
+// to fit, so a condition, a time, a change or a "no" is never read as approval.
+const said = either([
+  "yes|yeah|yea|yep|yup|ya|yah|sure(?: thing)?|absolutely|definitely|certainly",
+  "of course|(?:i )?confirm(?:ed)?|go ahead|go for it|proceed|haan|hanji|bilkul",
+]);
+const wish = either([
+  "i (?:want|would like|wish) (?:you )?to|i(?:'|’)?d like (?:you )?to|i(?:'|’)?ll",
+  "i wanna|let(?:'|’)?s|let us|(?:can|could|would) (?:you|we)",
+  "you (?:can|may)|go (?:ahead|on) and|kindly|please|just|now",
+]);
+const thing = either([
+  "it|this|that|them|these|those|(?:it|them|this|that) all",
+  "(?:the |my |this |that |our )?(?:whole |group )?order",
+]);
+const act = either([
+  "(?:place|confirm|book|buy|send|submit|complete|finali[sz]e) " + thing,
+  "order (?:it|this|that|them|these|those|now)|do it|put (?:it|the order) through",
+  "(?:proceed|go ahead|continue) with " + thing,
+]);
+// Words that agree without approving anything by themselves.
+const filler = either([
+  "ok|okay|alright|all right|perfect|great|cool|fine|nice|good|awesome|thanks",
+  "thank you|please|now|right now|right away|immediately|asap|for me|for us|then",
+  "so|and|just|well|um+|uh+|hm+|oh|genie|hey|sir|ma(?:'|’)?am|madam|bro|bhai|ji|yaar",
+  "(?:it |that |this |all )?(?:looks|sounds) (?:good|great|perfect|fine|right)",
+  "that(?:'|’)?s (?:it|all|fine|good|great|perfect|right|correct|the one)",
+  "that (?:is|will be) (?:it|all|fine|good|great|perfect|right|correct)|that works",
+  "i(?:'|’)?m sure|i am sure|i want (?:it|this|that)|i(?:'|’)?ll (?:take|have) (?:it|this|that)",
+]);
+const goAhead = new RegExp(
+  `^(?:${filler} )*(?:(?:${wish} )*${act}|${said})` +
+    `(?: (?:${filler}|${said}|(?:${wish} )*${act}))*$`,
+);
+const ordering = new RegExp(`\\b${act}(?= |$)`);
+// "order" names the order itself. "yes" only agrees, so it needs a live preview.
+export function agreed(text) {
+  if (text.includes("?")) return;
+  const s = text
+    .toLowerCase()
+    .replace(/[.,!;:\u2026\u2013\u2014-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    // "Go ahead and order please" and "yes, order" leave out the "it".
+    .replace(
+      /\b(and|yes|yeah|yep|sure|please) order(?! (?:it|this|that|them|these|those|now)(?: |$))(?= |$)/g,
+      "$1 order it",
+    );
+  if (s.length > 120 || !goAhead.test(s)) return;
+  return ordering.test(s) ? "order" : "yes";
+}
+
 const nth = { p: "first", d: "second", t: "third" };
 
 // Everyday words that sit one letter away from a menu word.
