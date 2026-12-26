@@ -157,6 +157,9 @@ test("a clear go-ahead places the previewed order in any wording", async (t) => 
     "proceed with my order",
     "Yeah, please order that for me",
     "absolutely",
+    "Yes, place the place order.",
+    "yes, please the order",
+    "yes yes place place the order",
   ]) {
     const { send, get } = await start();
     // Without a preview the same words only show the cart.
@@ -172,6 +175,7 @@ test("a clear go-ahead places the previewed order in any wording", async (t) => 
     "place the order for 2",
     "yeah, place the order with extra cheese",
     "yes, place the order but make it 2",
+    "placed the order",
     "yes, place the order to my office",
     "place another order",
     "did you place the order",
@@ -187,6 +191,32 @@ test("a clear go-ahead places the previewed order in any wording", async (t) => 
   await send("order 12 masala dosa");
   assert.equal((await send("yeah, place the order")).kind, "challenge");
   assert.equal((await send("yeah, place the order")).kind, "placed");
+});
+
+test("polite commands work, and cancelling means the order on screen", async (t) => {
+  const start = await chat(t);
+  const { send, get } = await start();
+  await send("order masala dosa");
+  const doubled = await send("I would make those double order.");
+  assert.equal(doubled.cart.items[0].quantity, 2);
+  const three = await send("yes, place the order but make it 3");
+  assert.equal(three.kind, "preview");
+  assert.equal(three.cart.items[0].quantity, 3);
+  assert.equal(
+    (await send("I would like to see my cart, please")).kind,
+    "preview",
+  );
+  assert.equal((await send("yes")).kind, "placed");
+  assert.equal(
+    (await send("Can you tell me where my order is?")).kind,
+    "tracking",
+  );
+  await send("order masala dosa");
+  assert.equal((await send("cancel my order")).kind, "paused");
+  assert.equal((await send("can I cancel my order?")).kind, "details");
+  assert.equal((await get("orders"))[0].status, "PLACED");
+  assert.equal((await send("I want to cancel my order")).kind, "cancelled");
+  assert.equal((await send("okay, can you clear my cart")).kind, "empty");
 });
 
 test("an unclear reply keeps the preview, and no dairy is answered about dairy", async (t) => {

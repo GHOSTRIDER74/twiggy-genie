@@ -111,6 +111,15 @@ export async function trackNamed(t) {
 export async function trackLatest(t) {
   const { call, raw } = t;
   if (
+    /^(?:can|could|may) (?:i|we) (?:still )?cancel (?:my|the|this) order$/.test(
+      raw,
+    )
+  )
+    return answer(
+      "details",
+      "You can cancel an order until the kitchen starts on it. Say “cancel my order” to cancel your latest one.",
+    );
+  if (
     /^(?:please )?(?:track|status|where is|where’s|kahan hai|cancel (?:my |the )?(?:last )?order)/.test(
       raw,
     )

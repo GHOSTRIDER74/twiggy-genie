@@ -354,7 +354,7 @@ The [hybrid run](eval-hybrid.json) was repeated on 26 December and scored **35/4
 
 | Command                        | What it verifies                                                                                                                                                                                         |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                     | 254 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
+| `npm test`                     | 256 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
 | `npm run test:groups`          | 25 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout                                                                                   |
 | `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion                                                           |
 | `npm run browser:groups`       | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation                                                                  |

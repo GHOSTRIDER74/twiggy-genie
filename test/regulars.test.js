@@ -99,3 +99,32 @@ test("regulars respect new limits, another city and a cleared memory", async (t)
   assert.match(none.text, /don’t have a regular I can repeat/);
   assert.doesNotMatch(none.text, /first order/);
 });
+
+test("polite and spoken ways of asking for a regular all find it", async (t) => {
+  const { send, get, place } = await setup(t);
+  assert.match(
+    (await send("I would like to order my usual.")).text,
+    /don’t have a regular yet/,
+  );
+  await place("order 2 masala dosa");
+  await place("order 2 masala dosa");
+  for (const text of [
+    "I would like to eat my usual regular.",
+    "I would like to order my regular.",
+    "Okay Genie, can I have my usual please?",
+    "I'll have what I usually order",
+    "same as always",
+    "Do I have any regular orders?",
+    "I'd like my usual from Sweet Corner 85 please",
+  ]) {
+    const r = await send(text);
+    assert.equal(r.kind, "preview", text);
+    assert.match(r.text, /^Here’s your regular/, text);
+    await send("clear my cart");
+  }
+  // The greeting offers the usual, so a "yes" to it earns a preview.
+  assert.match((await send("hi")).text, /Would you like your usual/);
+  assert.equal((await send("yes")).kind, "preview");
+  assert.equal((await get("orders")).length, 2);
+  assert.equal((await send("Yes, place the place order.")).kind, "placed");
+});

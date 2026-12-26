@@ -71,7 +71,7 @@ export async function respond(text, ctx) {
   const clear = !ctx.explore && !text.includes("?") && agreed(request);
   if (state.preview && /\?\s*$/.test(text) && approval.test(request))
     request = "ok";
-  else if (clear && state.preview) request = "yes";
+  else if (clear && (state.preview || state.offered)) request = "yes";
   else if (clear === "order") request = "place the order";
   // "Yes, at 7 pm" approves an order that Genie can't place. Dropping the time
   // here would turn it into a plain "yes".

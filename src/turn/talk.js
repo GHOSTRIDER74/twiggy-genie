@@ -68,7 +68,8 @@ export function greet(t) {
     const usual = usualOrder(
       history().filter((o) => o.restaurant.city === profile.city),
     );
-    if (usual && !/help|what/.test(raw))
+    if (usual && !/help|what/.test(raw)) {
+      state.offered = true;
       return answer(
         "clarify",
         "Welcome back. Would you like your usual " +
@@ -78,6 +79,7 @@ export function greet(t) {
           ", or something new?",
         { prompts: ["My usual", "Suggest something for me"] },
       );
+    }
     return ask(
       "I can find dishes in " +
         profile.city +

@@ -249,12 +249,17 @@ test("a clear go-ahead places a reviewed group order, and a question does not", 
   await create();
   await say("add masala dosa");
   await say("review group order");
-  for (const text of ["yes?", "place the group order?"]) {
+  for (const text of ["yes?", "place the group order?", "confirm it?"]) {
     await say(text);
     assert.deepEqual(await host.get("orders"), [], text);
   }
   await say("review group order");
-  assert.equal((await say("Yeah, place the group order.")).kind, "placed");
+  assert.match((await say("can you show me the cart")).text, /Masala Dosa/);
+  assert.equal((await say("I would like to check out")).kind, "preview");
+  assert.equal(
+    (await say("Yeah, place the place group order.")).kind,
+    "placed",
+  );
 });
 
 test("setup never creates a room from interrupted approval or a group bigger than ten", async (t) => {

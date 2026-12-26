@@ -112,6 +112,7 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 | [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions                                       |
 | [memory.js](src/memory.js)           | Saved tastes, recurring orders and ranking                                                             |
 | [phrases.js](src/phrases.js)         | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads           |
+| [commands.js](src/commands.js)       | Finds a known command inside polite or spoken words, such as “I would like to order my usual”          |
 | [guard.js](src/guard.js)             | Hears allergies, diets and rejected dishes in any wording, and spots tampering and impossible requests |
 | [venues.js](src/venues.js)           | Lists restaurants and opens the one the diner picks                                                    |
 | [trip.js](src/trip.js)               | Splits one request over up to three restaurants and tracks the linked orders                           |
@@ -196,6 +197,8 @@ Almost all actions flow through the same MCP client. Genie uses the authenticate
 [guard.js](src/guard.js) reads what a diner rules out. It can only narrow a search or stop a turn. It never adds to a cart or approves an order. If a message names an allergen for no clear reason, Genie asks “Should I leave out dairy?” instead of guessing. “I don’t eat meat” and “I don’t eat chicken” last for the whole chat, like an allergy. The menu tools have no filter for a rejected dish, so `guarded` applies it to their results. A “yes” with a question mark or a time, such as “yes at 7 pm”, never places an order.
 
 `agreed` in [phrases.js](src/phrases.js) decides whether a reply to a preview is a clear go-ahead. Every word has to fit, so “yeah, place the order” counts, while a question, a condition, a time or a change does not. An unclear reply keeps the preview and asks again. Group order uses the same check.
+
+[commands.js](src/commands.js) does the same for commands like tracking, cancelling, the cart and “my usual”. Polite words may surround a command, but a “not”, an “if” or a dish name may not. If a preview is open, “cancel my order” stops that preview first. An order already on its way needs a second ask.
 
 It is plain rules and not a model for one reason. A limit or an allergy must survive when the model is slow, wrong or out of quota. Three rules keep it safe. A phrase becomes “yes” only when it is the whole message, so “haan but no peanuts” is never an approval. “Ok” and “theek hai” ask again. A spelling is corrected only when one menu word is a single letter away, and “mustard” is protected because it is an allergen and “custard” is a dessert.
 

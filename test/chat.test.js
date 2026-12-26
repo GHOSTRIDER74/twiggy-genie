@@ -20,6 +20,8 @@ test("conversation, swap, approval, memory and cancellation", async (t) => {
   assert.equal((await send("yes")).kind, "placed");
   assert.equal((await send("yes")).kind, "clarify");
   assert.equal((await send("my usual")).kind, "preview");
+  // The preview on screen goes first. The order on its way needs a second ask.
+  assert.equal((await send("cancel my order")).kind, "paused");
   assert.equal((await send("cancel my order")).kind, "cancelled");
   assert.equal((await send("yes")).kind, "clarify");
 });

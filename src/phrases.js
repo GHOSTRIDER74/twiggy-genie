@@ -1,6 +1,7 @@
 // Puts everyday wording into the plain English that the parser reads: limits
 // written after the number, Roman Hinglish and misspelt dishes. It never adds a
 // "yes" that the diner did not say.
+import { command } from "./commands.js";
 import { dishes, restaurants } from "./catalog.js";
 
 const menuWords = new Set(
@@ -324,6 +325,10 @@ const exact = [
   ["order (?:kar ?do|kardo|karo|kar dijiye)" + ji, "place the order"],
   [any(digits) + " (?:hi )?(?:kar ?do|karo|rakho)", null],
   [
+    "(?:please |can you |i (?:would|want to|would like to) |i(?:'|’)?d (?:like to )?)*(?:make (?:it|that|this|those|them|(?:that|the|my) order) (?:a )?double(?: (?:order|portions?|the order))?|double (?:it|that|this|those|them|(?:that|the|my) (?:order|quantity)))(?: please)?",
+    "double it",
+  ],
+  [
     "(pehla|pehle|pahla|doosra|dusra|doosri|dusri|teesra|tisra|teesri)(?: wala| wali| option| number)*(?: (?:do|de ?do|bhej ?do|chahiye|order karo|kar ?do))?",
     null,
   ],
@@ -367,7 +372,8 @@ const thing = either([
 ]);
 const act = either([
   "(?:place|confirm|book|buy|send|submit|complete|finali[sz]e) " + thing,
-  "order (?:it|this|that|them|these|those|now)|do it|put (?:it|the order) through",
+  "order (?:it|this|that|them|these|those|now|(?:the|my) order)|do it",
+  "put (?:it|the order) through",
   "(?:proceed|go ahead|continue) with " + thing,
 ]);
 // Words that agree without approving anything by themselves.
@@ -377,6 +383,7 @@ const filler = either([
   "so|and|just|well|um+|uh+|hm+|oh|genie|hey|sir|ma(?:'|’)?am|madam|bro|bhai|ji|yaar",
   "(?:it |that |this |all )?(?:looks|sounds) (?:good|great|perfect|fine|right)",
   "that(?:'|’)?s (?:it|all|fine|good|great|perfect|right|correct|the one)",
+  "correct|exactly|it is|i do|that one|it(?:'|’)?s (?:ok|okay|fine|good|correct|right|perfect)",
   "that (?:is|will be) (?:it|all|fine|good|great|perfect|right|correct)|that works",
   "i(?:'|’)?m sure|i am sure|i want (?:it|this|that)|i(?:'|’)?ll (?:take|have) (?:it|this|that)",
 ]);
@@ -393,6 +400,17 @@ export function agreed(text) {
     .replace(/[.,!;:\u2026\u2013\u2014-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
+    // Speech repeats or swaps a word: "place the place order", "please the order".
+    .replace(/\b(\w+(?: \w+)?)(?: \1\b)+/g, "$1")
+    .replace(
+      /\b(?:place|plays?|please) (the|my|this|that) (?:place )?order\b/g,
+      "place $1 order",
+    )
+    .replace(/\b(place|confirm) (the|my|this|that|it) \1\b/g, "$1 $2")
+    .replace(
+      /^((?:yes|yeah|yep|yup|sure|haan)(?: (?:please|just|go ahead and))*) placed?(?: (?:an?|the|my))?(?: order)?(?! (?:it|this|that|them|these|those|the|my|our|whole|group|order)(?: |$))(?= |$)/,
+      "$1 place it",
+    )
     // "Go ahead and order please" and "yes, order" leave out the "it".
     .replace(
       /\b(and|yes|yeah|yep|sure|please) order(?! (?:it|this|that|them|these|those|now)(?: |$))(?= |$)/g,
@@ -532,6 +550,8 @@ export function plainly(text) {
     if (m[1] in digits) return "make it " + digits[m[1]];
     return "the " + nth[m[1][0]] + " one";
   }
+  const known = command(whole);
+  if (known) return known;
   const spelt = apply(s, spellings).replace(/[a-z]{6,}/g, spell);
   return apply(limits(spelt), spoken);
 }

@@ -16,18 +16,22 @@ export function takePending(t) {
   delete state.pair;
   const previous = state.preview;
   delete state.preview;
-  Object.assign(t, { choices, venues, regulars, pair, previous });
+  const offered = state.offered;
+  delete state.offered;
+  Object.assign(t, { choices, venues, regulars, pair, previous, offered });
 }
 
 // Place the order. Only a plain “yes” to a preview gets this far.
 export async function approve(t) {
-  const { state, call, raw, choices, previous } = t;
+  const { state, call, raw, choices, previous, offered } = t;
   if (
     /^(?:yes|yes please|yeah|yep|yup|sure|go ahead|yes,? go ahead|confirm|yes,? (?:confirm|do it|order(?: it| now)?)|yes,? place (?:it|the order|them|both|all)|yes(?: to)? (?:both|all)|place (?:it|both|them all)|haan|ha|hanji|haan ji)$/.test(
       raw,
     )
   ) {
     if (!previous) {
+      // "Yes" to "would you like your usual?" earns a preview, not an order.
+      if (offered) return t.again("my usual");
       if (choices?.items.length !== 1)
         return ask(
           "There’s no active approval. What would you like to review?",
@@ -83,7 +87,16 @@ export async function approve(t) {
 
 // Answer “ok”, “thanks” and “no” without spending money.
 export function acknowledge(t) {
-  const { state, raw, choices, previous } = t;
+  const { state, raw, choices, previous, history } = t;
+  // The order on screen is the one meant, not one that is already on its way.
+  if (previous && /^cancel (?:my|the) order$/.test(raw))
+    return answer(
+      "paused",
+      "I’ve stopped checkout, so this one isn’t ordered. Your cart is unchanged." +
+        (history().some((o) => ["PLACED", "ACCEPTED"].includes(o.status))
+          ? " To cancel the order you already placed, say “cancel my order” again."
+          : ""),
+    );
   const polite = raw === "thanks";
   if (
     polite ||

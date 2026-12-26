@@ -2,6 +2,7 @@ import { currentRoom, groupInfo, nickname } from "./groups.js";
 import { Problem } from "./catalog.js";
 import { mealRequest } from "./meals.js";
 import { parse } from "./intent.js";
+import { unwrapped } from "./commands.js";
 import { boundary } from "./dialogue.js";
 import { agreed, plainly } from "./phrases.js";
 import { chatConflict } from "./explore.js";
@@ -32,7 +33,10 @@ const approve =
   /^(?:yes|yes please|yes,? (?:place (?:it|the (?:group )?order)|confirm again)|haan|haan ji)$/;
 const placeIt = (text, pending) =>
   pending?.action === "place" &&
+  !text.includes("?") &&
   !!agreed(plainly(text.replace(/\bgroup order\b/gi, "order")));
+const known =
+  /^(?:(?:checkout|check out|review|preview|place|confirm|show|view|open|track|check|cancel|leave|end|close|disband)(?: (?:the |our |my |this )?(?:shared |group )?(?:order|cart|group|menu|members|status|group order|group cart))?|clear my items)$/;
 const stop =
   /^(?:no|nope|stop|never mind|cancel|not now|don't order|don’t order|nahi)$/;
 const pick = (list, raw) => list?.[Number(choice(raw)) - 1];
@@ -715,7 +719,9 @@ async function dishes(
 export async function groupChat(text, ctx) {
   const { state, uid, db } = ctx;
   let s = state.shared;
-  const raw = norm(text);
+  // "I would like to check out" is still "check out" once a group is open.
+  const bare = s?.id ? unwrapped(norm(text)) : undefined;
+  const raw = known.test(bare) ? bare : norm(text);
   function interrupt() {
     delete state.preview;
     if (s) {

@@ -16,7 +16,7 @@ export function amend(t) {
   const { state, raw, choices } = t;
   // "Yes, but make it 2" is an edit. It earns a new preview, never an order.
   const amended =
-    /^(?:yes|yeah|haan|sure|ok|okay)[, ]+(?:(?:but|and|please|just|first|also)[, ]+)*((?:make it|add|order|remove|swap|replace|change|show|get me|i want|i(?:.d| would) like) .+)$/.exec(
+    /^(?:yes|yeah|haan|sure|ok|okay)[, ]+(?:(?:please[, ]+)?(?:(?:place|confirm) (?:it|(?:the |my )?order)|order it)[, ]+(?=but|and))?(?:(?:but|and|please|just|first|also)[, ]+)*((?:make it|add|order|remove|swap|replace|change|show|get me|i want|i(?:.d| would) like) .+)$/.exec(
       raw,
     )?.[1];
   if (amended && !/\b(?:yes|haan|confirm|place)\b/.test(amended)) {
