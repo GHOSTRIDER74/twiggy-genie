@@ -94,32 +94,50 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 
 ## Where to read the code
 
-| Module                                                  | Responsibility                                                                                         |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [app.js](src/app.js)                                    | Authentication, profile updates, public endpoints and HTTP errors                                      |
-| [catalog.js](src/catalog.js)                            | Field allowlist, user constraints, search and distance                                                 |
-| [store.js](src/store.js)                                | Accounts, sessions, transactions and simulated status                                                  |
-| [commerce.js](src/commerce.js)                          | Input and output schemas, invariants, checkout and cancellation                                        |
-| [mcp.js](src/mcp.js)                                    | Authenticated, stateless Streamable HTTP transport                                                     |
-| [client.js](src/client.js)                              | Official MCP client used by Genie                                                                      |
-| [chat.js](src/chat.js)                                  | Conversation isolation, streamed messages and SSE                                                      |
-| [intent.js](src/intent.js) and [genie.js](src/genie.js) | Intent recognition, decisions, edits and approval                                                      |
-| [models.js](src/models.js)                              | Cloud failover, time limits and local-only selection                                                   |
-| [choices.js](src/choices.js)                            | Follow-up references, option comparisons and quotes                                                    |
-| [stream.js](public/stream.js)                           | Browser buffering, cancellation and reduced motion                                                     |
-| [food-intent.js](src/food-intent.js)                    | Typed discovery requests and intersection with chat restrictions                                       |
-| [memory.js](src/memory.js)                              | Saved tastes, recurring orders and ranking                                                             |
-| [phrases.js](src/phrases.js)                            | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads           |
-| [guard.js](src/guard.js)                                | Hears allergies, diets and rejected dishes in any wording, and spots tampering and impossible requests |
-| [venues.js](src/venues.js)                              | Lists restaurants and opens the one the diner picks                                                    |
-| [trip.js](src/trip.js)                                  | Splits one request over up to three restaurants and tracks the linked orders                           |
-| [weather.js](src/weather.js)                            | Cached city forecast and dish-name hints                                                               |
-| [speech.js](src/speech.js)                              | Turns a reply into audio with Gemini, caches it and rests models that are out of quota                 |
-| [foryou.js](src/foryou.js)                              | Ranks the For you page and explains each pick                                                          |
-| [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                                                                  |
-| [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                                                                |
-| [public/talk.js](public/talk.js)                        | Hands-free turns between the microphone and the speaker                                                |
-| [public/voice.js](public/voice.js)                      | Dictation, spoken replies and voice choice                                                             |
+| Module                               | Responsibility                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [app.js](src/app.js)                 | Authentication, profile updates, public endpoints and HTTP errors                                      |
+| [catalog.js](src/catalog.js)         | Field allowlist, user constraints, search and distance                                                 |
+| [store.js](src/store.js)             | Accounts, sessions, transactions and simulated status                                                  |
+| [commerce.js](src/commerce.js)       | Input and output schemas, invariants, checkout and cancellation                                        |
+| [mcp.js](src/mcp.js)                 | Authenticated, stateless Streamable HTTP transport                                                     |
+| [client.js](src/client.js)           | Official MCP client used by Genie                                                                      |
+| [chat.js](src/chat.js)               | Conversation isolation, streamed messages and SSE                                                      |
+| [intent.js](src/intent.js)           | Reads the dish, limits and quantity from a message                                                     |
+| [genie.js](src/genie.js)             | Runs one chat turn as an ordered list of steps                                                         |
+| [turn/](src/turn)                    | The steps: approval, order tracking, cart edits, picks, limits, search and results                     |
+| [models.js](src/models.js)           | Cloud failover, time limits and local-only selection                                                   |
+| [choices.js](src/choices.js)         | Follow-up references, option comparisons and quotes                                                    |
+| [stream.js](public/stream.js)        | Browser buffering, cancellation and reduced motion                                                     |
+| [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions                                       |
+| [memory.js](src/memory.js)           | Saved tastes, recurring orders and ranking                                                             |
+| [phrases.js](src/phrases.js)         | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads           |
+| [guard.js](src/guard.js)             | Hears allergies, diets and rejected dishes in any wording, and spots tampering and impossible requests |
+| [venues.js](src/venues.js)           | Lists restaurants and opens the one the diner picks                                                    |
+| [trip.js](src/trip.js)               | Splits one request over up to three restaurants and tracks the linked orders                           |
+| [weather.js](src/weather.js)         | Cached city forecast and dish-name hints                                                               |
+| [speech.js](src/speech.js)           | Turns a reply into audio with Gemini, caches it and rests models that are out of quota                 |
+| [foryou.js](src/foryou.js)           | Ranks the For you page and explains each pick                                                          |
+| [recommender.js](src/recommender.js) | Optional, constrained dish suggestion                                                                  |
+| [public/app.js](public/app.js)       | UI, account controls, cart and tracking                                                                |
+| [public/talk.js](public/talk.js)     | Hands-free turns between the microphone and the speaker                                                |
+| [public/voice.js](public/voice.js)   | Dictation, spoken replies and voice choice                                                             |
+
+## One chat turn
+
+`turn` in [genie.js](src/genie.js) runs a fixed list of small steps. Each step either answers the message, which ends the turn, or notes what it learned on a shared turn object and passes the message on. The order carries the safety rules. The saved preview is removed from the chat first, so only the message right after it can approve it. `approve` is the only step that calls `place_order`. Tracking and cancelling come next, then edits, then search.
+
+| File in [turn/](src/turn)                                          | Steps                                                        |
+| ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [approve.js](src/turn/approve.js)                                  | Yes, no, ok and skipping a linked order                      |
+| [orders.js](src/turn/orders.js), [repeat.js](src/turn/repeat.js)   | Tracking, cancelling and ordering a usual again              |
+| [cart.js](src/turn/cart.js), [basket.js](src/turn/basket.js)       | Reading and editing the cart, previews and linked orders     |
+| [picks.js](src/turn/picks.js)                                      | Choices from the last list                                   |
+| [limits.js](src/turn/limits.js), [request.js](src/turn/request.js) | Restrictions, then the dish and quantity asked for           |
+| [several.js](src/turn/several.js), [places.js](src/turn/places.js) | Several foods in one message, comparisons and restaurants    |
+| [mood.js](src/turn/mood.js), [target.js](src/turn/target.js)       | Cravings, weather and what an edit is about                  |
+| [search.js](src/turn/search.js), [results.js](src/turn/results.js) | Menu search, ranking, the numbered list and explained misses |
+| [talk.js](src/turn/talk.js), [replies.js](src/turn/replies.js)     | Greetings, side questions and shared wording                 |
 
 ## Identity and isolation
 

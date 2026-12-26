@@ -1,0 +1,28 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Downloads the original dataset and checks its SHA-256.
+      - run: npm run seed
+      - run: npx prettier --check src test scripts public
+      - run: npm test
+      # Fails on any broken constraint. The five known misses don't fail it.
+      - run: npm run eval
+      - run: npm run simulate
