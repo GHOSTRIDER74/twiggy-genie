@@ -84,41 +84,42 @@ Restaurants and dishes come from the pinned JSON catalogue. Cart lines reference
 
 ## Trade-offs
 
-| Decision | Benefit | Cost or limitation |
-| --- | --- | --- |
-| Single SQLite instance with a durable volume | One transaction can validate a preview, place an order and clear the cart | The service needs a persistent filesystem. Scaling to multiple replicas would require shared coordination and rate limits. |
-| Shared Streamable HTTP MCP endpoint | An external client can independently inspect the same cart Genie just changed | Loopback HTTP adds calls. A third-party client must obtain human consent before using a preview. |
-| Rules for mutations and optional models for matching and prose | Checkout still works during an inference outage | Unfamiliar phrasing can require clarification. Model output is limited to allowed fields and commentary. |
-| Raw catalogue as the source of truth | Reproducible checks across all six cities | Missing listings stay unavailable. Nutrition quantities and cross-contact cannot be verified. |
-| Elapsed-time simulator with SSE | Restarts preserve order progress without a background queue | Status changes arrive on the next polling interval and there is no real dispatch. |
+| Decision                                                       | Benefit                                                                       | Cost or limitation                                                                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Single SQLite instance with a durable volume                   | One transaction can validate a preview, place an order and clear the cart     | The service needs a persistent filesystem. Scaling to multiple replicas would require shared coordination and rate limits. |
+| Shared Streamable HTTP MCP endpoint                            | An external client can independently inspect the same cart Genie just changed | Loopback HTTP adds calls. A third-party client must obtain human consent before using a preview.                           |
+| Rules for mutations and optional models for matching and prose | Checkout still works during an inference outage                               | Unfamiliar phrasing can require clarification. Model output is limited to allowed fields and commentary.                   |
+| Raw catalogue as the source of truth                           | Reproducible checks across all six cities                                     | Missing listings stay unavailable. Nutrition quantities and cross-contact cannot be verified.                              |
+| Elapsed-time simulator with SSE                                | Restarts preserve order progress without a background queue                   | Status changes arrive on the next polling interval and there is no real dispatch.                                          |
 
 ## Where to read the code
 
-| Module                                                  | Responsibility                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------------- |
-| [app.js](src/app.js)                                    | Authentication, profile updates, public endpoints and HTTP errors |
-| [catalog.js](src/catalog.js)                            | Field allowlist, user constraints, search and distance            |
-| [store.js](src/store.js)                                | Accounts, sessions, transactions and simulated status             |
-| [commerce.js](src/commerce.js)                          | Input and output schemas, invariants, checkout and cancellation   |
-| [mcp.js](src/mcp.js)                                    | Authenticated, stateless Streamable HTTP transport                |
-| [client.js](src/client.js)                              | Official MCP client used by Genie                                 |
-| [chat.js](src/chat.js)                                  | Conversation isolation, streamed messages and SSE                 |
-| [intent.js](src/intent.js) and [genie.js](src/genie.js) | Intent recognition, decisions, edits and approval                 |
-| [models.js](src/models.js) | Cloud failover, time limits and local-only selection |
-| [choices.js](src/choices.js) | Follow-up references, option comparisons and quotes |
-| [stream.js](public/stream.js) | Browser buffering, cancellation and reduced motion |
-| [food-intent.js](src/food-intent.js) | Typed discovery requests and intersection with chat restrictions |
-| [memory.js](src/memory.js) | Saved tastes, recurring orders and ranking |
-| [phrases.js](src/phrases.js) | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads |
-| [venues.js](src/venues.js) | Lists restaurants and opens the one the diner picks |
-| [trip.js](src/trip.js) | Splits one request over up to three restaurants and tracks the linked orders |
-| [weather.js](src/weather.js) | Cached city forecast and dish-name hints |
-| [speech.js](src/speech.js) | Turns a reply into audio with Gemini, caches it and rests models that are out of quota |
-| [foryou.js](src/foryou.js) | Ranks the For you page and explains each pick |
-| [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                             |
-| [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                          |
-| [public/talk.js](public/talk.js) | Hands-free turns between the microphone and the speaker |
-| [public/voice.js](public/voice.js)                      | Dictation, spoken replies and voice choice                       |
+| Module                                                  | Responsibility                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [app.js](src/app.js)                                    | Authentication, profile updates, public endpoints and HTTP errors                                      |
+| [catalog.js](src/catalog.js)                            | Field allowlist, user constraints, search and distance                                                 |
+| [store.js](src/store.js)                                | Accounts, sessions, transactions and simulated status                                                  |
+| [commerce.js](src/commerce.js)                          | Input and output schemas, invariants, checkout and cancellation                                        |
+| [mcp.js](src/mcp.js)                                    | Authenticated, stateless Streamable HTTP transport                                                     |
+| [client.js](src/client.js)                              | Official MCP client used by Genie                                                                      |
+| [chat.js](src/chat.js)                                  | Conversation isolation, streamed messages and SSE                                                      |
+| [intent.js](src/intent.js) and [genie.js](src/genie.js) | Intent recognition, decisions, edits and approval                                                      |
+| [models.js](src/models.js)                              | Cloud failover, time limits and local-only selection                                                   |
+| [choices.js](src/choices.js)                            | Follow-up references, option comparisons and quotes                                                    |
+| [stream.js](public/stream.js)                           | Browser buffering, cancellation and reduced motion                                                     |
+| [food-intent.js](src/food-intent.js)                    | Typed discovery requests and intersection with chat restrictions                                       |
+| [memory.js](src/memory.js)                              | Saved tastes, recurring orders and ranking                                                             |
+| [phrases.js](src/phrases.js)                            | Rewrites everyday wording, Hinglish and misspellings into the plain English the parser reads           |
+| [guard.js](src/guard.js)                                | Hears allergies, diets and rejected dishes in any wording, and spots tampering and impossible requests |
+| [venues.js](src/venues.js)                              | Lists restaurants and opens the one the diner picks                                                    |
+| [trip.js](src/trip.js)                                  | Splits one request over up to three restaurants and tracks the linked orders                           |
+| [weather.js](src/weather.js)                            | Cached city forecast and dish-name hints                                                               |
+| [speech.js](src/speech.js)                              | Turns a reply into audio with Gemini, caches it and rests models that are out of quota                 |
+| [foryou.js](src/foryou.js)                              | Ranks the For you page and explains each pick                                                          |
+| [recommender.js](src/recommender.js)                    | Optional, constrained dish suggestion                                                                  |
+| [public/app.js](public/app.js)                          | UI, account controls, cart and tracking                                                                |
+| [public/talk.js](public/talk.js)                        | Hands-free turns between the microphone and the speaker                                                |
+| [public/voice.js](public/voice.js)                      | Dictation, spoken replies and voice choice                                                             |
 
 ## Identity and isolation
 
@@ -173,6 +174,8 @@ Almost all actions flow through the same MCP client. Genie uses the authenticate
 ## Everyday wording
 
 [phrases.js](src/phrases.js) runs before the parser. It turns “300 tak”, “300 max” and “for 300 or less” into “under 300”, reads an intolerance as an exclusion and maps Hinglish, common Hindi words and misspellings to menu words. Restaurant names are masked first, so “Dragon Hub 67” is never read as a price.
+
+[guard.js](src/guard.js) reads what a diner rules out. It can only narrow a search or stop a turn. It never adds to a cart or approves an order. If a message names an allergen for no clear reason, Genie asks “Should I leave out dairy?” instead of guessing. “I don’t eat meat” and “I don’t eat chicken” last for the whole chat, like an allergy. The menu tools have no filter for a rejected dish, so `guarded` applies it to their results. A “yes” with a question mark or a time, such as “yes at 7 pm”, never places an order.
 
 It is plain rules and not a model for one reason. A limit or an allergy must survive when the model is slow, wrong or out of quota. Three rules keep it safe. A phrase becomes “yes” only when it is the whole message, so “haan but no peanuts” is never an approval. “Ok” and “theek hai” ask again. A spelling is corrected only when one menu word is a single letter away, and “mustard” is protected because it is an allergen and “custard” is a dessert.
 

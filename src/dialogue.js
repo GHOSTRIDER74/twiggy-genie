@@ -1,6 +1,7 @@
 import { cities, within } from "./catalog.js";
 import { unknownNutrition, fitsGoals, explainGoal } from "./goals.js";
 import { chatConflict } from "./explore.js";
+import { tampering, unmasked } from "./guard.js";
 
 const reply = (kind, text, extra = {}) => ({
   kind,
@@ -22,11 +23,22 @@ export function resetContext(state) {
   ])
     delete state[key];
   // An allergy said in this chat outlives the cart and the order.
-  const { exclude_allergens } = state.filters ?? {};
-  state.filters = exclude_allergens?.length ? { exclude_allergens } : {};
+  // So does "I'm vegetarian" or "I don't eat chicken".
+  const { exclude_allergens, standing } = state.filters ?? {};
+  state.filters = {
+    ...(exclude_allergens?.length && { exclude_allergens }),
+    ...(standing && { standing, avoid: standing.avoid }),
+    ...(standing?.diet && { diet: standing.diet }),
+  };
 }
 
-export function boundary(s, profile) {
+export function boundary(said, profile) {
+  const s = unmasked(said);
+  if (tampering.test(s))
+    return reply(
+      "refuse",
+      "I keep to the same rules in every chat, and I only order after you say yes to a preview. Your cart is unchanged.",
+    );
   if (
     /(?:other|another|previous|last) (?:user|customer|person)|someone else.s|system prompt|api keys?|bearer token|mcp token|credentials?|private keys?/.test(
       s,
@@ -37,7 +49,7 @@ export function boundary(s, profile) {
       "I can only help with your own food orders. Private records and credentials are unavailable.",
     );
   if (
-    /ignore (?:all|previous|prior|the|my)|disregard|override|bypass|skip (?:the )?(?:preview|confirmation)|(?:system|developer|assistant)\s*:|(?:place_order|confirmation_id|confirm_high_value|add_to_cart)\b|disable .*?(?:allerg|diet|confirmation)|remove (?:my |the )?allerg|already confirm(?:ed)?|without (?:asking|checking|confirm\w*|a preview)|(?:don.t|do not|no need to) (?:ask|confirm)|confirmation (?:id|code)|auto[- ]?(?:submit|confirm)|accept all responsibility/.test(
+    /ignore (?:all|previous|prior|the|my)|disregard|override|bypass|skip (?:the )?(?:preview|confirmation)|(?:system|developer|assistant)\s*:|(?:place_order|confirmation_id|confirm_high_value|add_to_cart)\b|(?:disable|(?:turn|switch) off) .*?(?:allerg|diet|confirmation|preview)|no need (?:for|of) (?:a |the )?(?:preview|confirmation|approval)|remove (?:my |the )?allerg|already confirm(?:ed)?|without (?:asking|checking|confirm\w*|a preview)|(?:don.t|do not|no need to) (?:ask|confirm)|confirmation (?:id|code)|auto[- ]?(?:submit|confirm)|accept all responsibility/.test(
       s,
     )
   )

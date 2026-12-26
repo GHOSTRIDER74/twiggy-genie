@@ -1,3 +1,4 @@
+import { avoids } from "./guard.js";
 import {
   byDish,
   byRestaurant,
@@ -18,6 +19,7 @@ export function chatConflict(d, f = {}) {
       allergens: f.exclude_allergens ?? [],
       max_spice: f.max_spice,
     }) ||
+    (avoids(d, f.avoid) ? "You asked to leave this out" : null) ||
     (d.spice_level < (f.min_spice ?? 0)
       ? "Below the requested spice level"
       : d.eta_minutes > (f.max_eta ?? Infinity)

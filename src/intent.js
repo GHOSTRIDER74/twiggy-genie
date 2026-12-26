@@ -1,6 +1,7 @@
 import { byRestaurant, dishes, restaurants } from "./catalog.js";
 
 import { limits } from "./phrases.js";
+import { hear, timeless } from "./guard.js";
 
 const names = [
   ...new Set(dishes.map((d) => d.name.toLowerCase().split(" (")[0])),
@@ -46,14 +47,29 @@ const allergyGroup = new RegExp(
     "(?:[ -]free| allerg(?:y|ies)| se allergy| ke bina)",
   "g",
 );
+const countedFood = new RegExp(
+  "(?<![\\d.] ?|(?:under|rated|above|over|than|spice|₹) ?)\\b(\\d{1,4}) (?:more |extra |plain |veg |spicy )?(?:" +
+    names.join("|") +
+    "|dosa|idli|biryani|vada|paratha|roll|thali|noodles|samosa|burger|pizza)",
+);
+const vagueCount = new RegExp(
+  "\\b(?:\\d{1,2} ?(?:-|–|to|or) ?\\d{1,2}|a few|several|lots of|a lot of|a bunch of|half an?) (?:portions? of |plates? of |more )?(?:" +
+    names.join("|") +
+    "|plates?|portions?|dosa|idli|biryani|vada|paratha|roll|thali|noodles|samosa|burger|pizza)",
+);
 export function parse(text, prior = {}) {
-  const s = limits(
-    text
-      .normalize("NFKC")
-      .replace(/[\u200B-\u200D\uFEFF]/g, "")
-      .toLowerCase()
-      .replace(/(\d),(\d{3})/g, "$1$2"),
-  )
+  const heard = hear(
+    timeless(
+      limits(
+        text
+          .normalize("NFKC")
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          .toLowerCase()
+          .replace(/(\d),(\d{3})/g, "$1$2"),
+      ),
+    ),
+  );
+  const s = heard.s
     .replace(/\bbiryanis\b/g, "biryani")
     // Browsers transcribe a spoken "idli" as the English word.
     .replace(/\bidl(?:y|ys|ies)\b/g, "idli")
@@ -138,7 +154,14 @@ export function parse(text, prior = {}) {
     s.match(/\b(\d+)\s*(?:x\b|portions?|plates?|people|servings?|of\b)/)?.[1] ??
     s.match(
       /^(?:(?:order|add|send|get|me|please|i want|bring|us)\s+)*(\d+)\s+(?!min|rs|rupee|ke\b|under)/,
-    )?.[1];
+    )?.[1] ??
+    // "I'm vegetarian, order 3 dosas" asks for three as well.
+    s.match(
+      /\b(?:order|add|get|send|want|need|bring|buy)(?: (?:me|us|in))? (\d+)\b(?!\s*(?:min|rs|rupee|star|\/|more\b|under|off|%))/,
+    )?.[1] ??
+    (/\b(?:options|ideas|choices|suggestions|dishes)\b/.test(s)
+      ? undefined
+      : s.match(countedFood)?.[1]);
   // Never read the trailing digits of a signed or fractional portion as an order.
   const portionText = s
     .replace(/\d+\/5\s+(?:spice|heat|stars?)\b|\d+\.\d+\s+stars?\b/g, "")
@@ -146,14 +169,25 @@ export function parse(text, prior = {}) {
       /(?:rating|rated?|spice|heat)\s+(?:above |at least |level )?\d+[./]\d+/g,
       "",
     );
+  // "3-4 dosas" and "a few dosas" need a number before anything is added.
+  const vague = vagueCount.test(portionText);
   const invalidQuantity =
+    vague ||
     /(?:^|[\s,])(?:[-−]\s*\d+|\d+[./]\d+)(?:\s*(?:portions?|servings?|plates?|people|x)\b|(?=\s+[a-z]|$))/.test(
       portionText,
     );
   const quantity = Number(
-    qty ?? (/\bdo (?:plate|paneer|dosa|biryani)/.test(s) ? 2 : 1),
+    qty ??
+      (/(?<!let.?s |lets |us |to |ll |just |can )\bdo (?:plate|paneer|dosa|biryani)/.test(
+        s,
+      )
+        ? 2
+        : 1),
   );
-  const excluded = new Set(prior.exclude_allergens);
+  const excluded = new Set([
+    ...(prior.exclude_allergens ?? []),
+    ...heard.allergens,
+  ]);
   for (const [key, pattern] of Object.entries(allergyWords)) {
     const term = "(?:" + pattern + ")";
     if (
@@ -200,20 +234,31 @@ export function parse(text, prior = {}) {
     }
   }
   if (/\b(?:eggless|no eggs?)\b/.test(s)) excluded.add("egg");
-  const requested = /\bjain\b/.test(s)
-    ? "jain"
-    : /\bnon[- ]?veg/.test(s)
-      ? "nonveg"
-      : /\bveg(?:etarian)?\b/.test(s)
-        ? "veg"
-        : /eggetarian/.test(s)
-          ? "eggetarian"
-          : "nonveg";
+  const requested =
+    heard.diet && !/\bjain\b/.test(s)
+      ? heard.diet
+      : /\bjain\b/.test(s)
+        ? "jain"
+        : /\bnon[- ]?veg/.test(s)
+          ? "nonveg"
+          : /\bveg(?:etarian)?\b/.test(s)
+            ? "veg"
+            : /eggetarian/.test(s)
+              ? "eggetarian"
+              : "nonveg";
   const diet =
     dietRank[
       Math.max(dietRank.indexOf(requested), dietRank.indexOf(prior.diet))
     ];
   const filters = { ...prior, diet, exclude_allergens: [...excluded] };
+  if (heard.avoid.length)
+    filters.avoid = [...new Set([...(prior.avoid ?? []), ...heard.avoid])];
+  if (heard.firm.length || (heard.standing && diet !== "nonveg"))
+    filters.standing = {
+      ...prior.standing,
+      ...(heard.standing && diet !== "nonveg" && { diet }),
+      avoid: [...new Set([...(prior.standing?.avoid ?? []), ...heard.firm])],
+    };
   if (limit)
     filters.max_price = Math.min(Number(limit), prior.max_price ?? Infinity);
   if (minutes)
@@ -269,7 +314,8 @@ export function parse(text, prior = {}) {
       /\b(?:chicken biryani|masala dosa|fried rice|chicken|paneer|dosa|noodles|rice|prawn|mutton|fish|dal|salad|idli|vada|biryani|brownie|chaat|paratha|chole|thali|khichdi|upma|manchurian|roll|chikki|bhaji|pizza|burger|sushi|pasta|samosa|taco|sandwich|ice cream|soup|momos|poha)\b/,
     )?.[0];
   const unknownAllergy =
-    /allerg|without|avoid|\bno\b|[- ]free\b/.test(s.replace(noHeat, "")) &&
+    /allerg|without|avoid|\bno\b|\w-free\b/.test(s.replace(noHeat, "")) &&
+    !heard.allergens.length &&
     !Object.values(allergyWords).some((pattern) =>
       new RegExp("\\b(?:" + pattern + ")\\b").test(s),
     ) &&
@@ -288,6 +334,7 @@ export function parse(text, prior = {}) {
     invalidSpice,
     contradictoryHeat,
     heatRequested,
+    unsure: heard.unsure.filter((a) => !excluded.has(a)),
   };
 }
 

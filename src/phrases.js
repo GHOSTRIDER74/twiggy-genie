@@ -49,7 +49,54 @@ const give =
 const dairy =
   "(?:cheese|butter|curd|yogh?urt|ghee|cream|malai|dahi|makhan|lactose)";
 
+const tens = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+const teens = {
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+};
+const ones = Object.fromEntries(
+  Object.entries(english).filter(([word]) => word !== "a"),
+);
 const amounts = [
+  // Reading "twenty dosas" as one would be a wrong order.
+  rule("\\b" + any(tens) + "[ -]" + any(ones) + "\\b", (_, t, n) =>
+    String(tens[t] + ones[n]),
+  ),
+  rule("(?<!hundred and |hundred )\\b" + any(tens) + "\\b", (_, t) =>
+    String(tens[t]),
+  ),
+  rule("\\b" + any(teens) + "\\b", (_, n) => String(teens[n])),
+  rule(
+    "\\b(?:a )?(?:million|lakh|crore|thousands of|hundreds of)\\b(?: of)?",
+    "1000",
+  ),
+  rule("\\ba (?:couple|pair) (?=(?:" + foods + ")s?\\b)", "2 "),
+  // "Dosa twice" is two portions. "I confirm twice" is not.
+  rule("\\b(" + foods + ") (?:twice|two times)\\b", "$1 2 portions"),
+  rule("\\b(" + foods + ") (?:thrice|three times)\\b", "$1 3 portions"),
+  rule(
+    "\\b(?:don.?t|do not|never|can.?t|cannot|not|without)(?: \\w+){0,4}? (?:spend|spending|go|going|pay|paying|cost|costing)(?: \\w+)? (?:over|above|more than|beyond|past) (?=" +
+      money +
+      "? ?\\d)",
+    "under ",
+  ),
   rule("\\b(?:half (?:an )?(?:hour|hr)|aadh[ae] ghant[ae])\\b", "30 minutes"),
   rule("\\b(?:a )?quarter (?:of )?an hour\\b", "15 minutes"),
   rule("(\\d+(?:\\.\\d+)?) ?k\\b(?! ?cal)", (_, n) => String(n * 1000)),
@@ -58,6 +105,9 @@ const amounts = [
   ),
   rule(any(english) + " hundred\\b", (_, n) => String(english[n] * 100)),
   rule(any(english) + " thousand\\b", (_, n) => String(english[n] * 1000)),
+  rule("(?<!\\d |\\d)\\b(hundred|thousand)\\b(?! percent)", (_, n) =>
+    n === "hundred" ? "100" : "1000",
+  ),
   rule("\\bdedh sau\\b", "150"),
   rule("\\b(?:dhai|adhai) sau\\b", "250"),
   rule("\\b" + any(digits) + " sau\\b", (_, n) => String(digits[n] * 100)),
@@ -139,6 +189,17 @@ const allergies = [
 ];
 
 const spoken = [
+  rule("\\b(?:anything|everything) (?:but|except) veg\\b", "nonveg"),
+  rule("\\b(?:and )?make it (?:fast|quick|quickly|snappy|asap)\\b", "quickly"),
+  rule(
+    "\\b(?:can.?t|cannot|don.?t|do not|doesn.?t|never|hates?|dislikes?|not)(?: (?:really|handle|eat|like|take|tolerate|want|do|a fan of|good with|too|very|much|any|so))+ (?:spic[ey]|heat|chill?i(?:es)?)(?: food| stuff| things)?\\b",
+    "mild",
+  ),
+  rule("\\b(?:hates?|dislikes?) (?:spic[ey]|heat)(?: food)?\\b", "mild"),
+  rule(
+    "\\bspic[ey](?: food| stuff)? (?:upsets?|hurts?|burns?|bothers?|does.?n.t suit|doesn.t agree with)(?: (?:my|me|with|stomach|tummy|mouth|him|her))*",
+    "mild",
+  ),
   rule(
     "\\b(?:zyada |jyada |jyaada |bahut )?(?:teekha|tikha|teekhi|tikhi|mirchi?|spicy) (?:mat|na|nahi|nahin|nai)(?: (?:ho|hona|dena|bhejna|karna|chahiye|dalna|daalna|banana))*\\b",
     "mild",
@@ -151,7 +212,7 @@ const spoken = [
   ),
   rule("\\b(\\d+) (?:logon?|log|jan[eo]) ke liye\\b", "for $1"),
   rule(
-    "(?<!\\b(?:how|what|why|where|which|you|we|they|i) )\\b" +
+    "(?<!\\b(?:how|what|why|where|which|you|we|they|i|let.?s|lets|us|to|i.ll|we.ll|gonna|just|can) )\\b" +
       any(digits) +
       " (?=(?:" +
       foods +
@@ -203,6 +264,20 @@ const exact = [
     "yes, place the order",
   ],
   ["confirm (?:kar ?do|karo|hai)|pakka", "confirm"],
+  // One message is one approval, however often it says yes.
+  [
+    "y|(?:ok|okay),? (?:yes|place it|confirm|go ahead)|sure thing|let.?s go|ye[as]|ya|yess+|yup+|yes(?:,? yes)+|(?:yes|yeah),? (?:sure|thanks|thank you|do it|order it please|please (?:order|do|confirm)(?: it)?)|confirm (?:it|the order|my order|order|this order)(?: please)?",
+    "yes",
+  ],
+  ["👍+|👌+|✅+", "ok"],
+  [
+    "👎+|❌+|🚫+|no,? (?:thanks|thank you)|don.?t|do not|wait|wait a (?:minute|sec|second|moment)|hold on|hang on|one (?:sec|second|minute|moment)|not (?:yet|now)|stop it|later|maybe later|bilkul (?:nahi|nahin|mat)|abhi nahi|ruko|ruk jao",
+    "no",
+  ],
+  [
+    "(?:place|send|make) (?:the |my )?order (?:now|right now|please)|order (?:it|this)(?: now)?",
+    "place the order",
+  ],
   ["(?:theek|thik|teek) hai" + ji, "ok"],
   [
     "(?:nahi|nahin|nai|na)(?:,? (?:bhai|yaar|chahiye|rehne ?do|rehne de|karo|abhi nahi|mat karo))*|rehne ?do|rehne de|jaane ?do|mat karo|order mat karo",
@@ -346,7 +421,7 @@ const roman = (s) =>
 
 const long = [...menuWords].filter((w) => w.length >= 6);
 // One missing, extra, swapped or wrong letter.
-function near(a, b) {
+export function near(a, b) {
   if (Math.abs(a.length - b.length) > 1 || a === b) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
@@ -387,8 +462,11 @@ export function limits(s) {
 
 export function plainly(text) {
   const s = roman(text.normalize("NFKC"))
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u200B-\u200D\uFEFF\uFE0F]|\uD83C[\uDFFB-\uDFFF]/g, "")
     .toLowerCase()
+    // "d a i r y" and "dairyyy" still name an allergen.
+    .replace(/\b(?:[a-z] ){3,}[a-z]\b/g, (w) => w.replaceAll(" ", ""))
+    .replace(/([a-z])\1{2,}/g, "$1")
     .trim()
     .replace(/\s+/g, " ");
   const whole = s.replace(/[.!?]+$/, "");

@@ -30,6 +30,19 @@ import { listVenues, venueNamed } from "./venues.js";
 import { mealAt, mealRequest } from "./meals.js";
 import { plainly, unlistedDish } from "./phrases.js";
 import { conditions, weatherRequest } from "./weather.js";
+import {
+  allergenQuestion,
+  allowAgain,
+  aside,
+  guarded,
+  inCrisis,
+  limitsOf,
+  noted,
+  support,
+  timeless,
+  undecided,
+  unlabelled,
+} from "./guard.js";
 import { whyThis } from "./foryou.js";
 import {
   nextStop,
@@ -76,10 +89,69 @@ function review(p, extra = false, place = "") {
     { cart: p },
   );
 }
+const approval =
+  /^(?:yes|yeah|yep|yup|sure|confirm|go ahead|haan|ha|hanji|place it)\b/;
 export async function respond(text, ctx) {
-  const request = settle(plainly(text));
-  const { choices: shown } = ctx.state;
-  let reply = await turn(request, ctx);
+  const { state } = ctx;
+  if (inCrisis(text)) {
+    delete state.preview;
+    return answer("details", support, { grounded: true });
+  }
+  let request = settle(plainly(text));
+  // "Yes?" asks a question. Only a plain "yes" may spend money.
+  if (state.preview && /\?\s*$/.test(text) && approval.test(request))
+    request = "ok";
+  // "Yes, at 7 pm" approves an order that Genie can't place. Dropping the time
+  // here would turn it into a plain "yes".
+  const timed = approval.test(request) && timeless(request) !== request;
+  if (timed) request = state.preview ? request : timeless(request);
+  const asked = request;
+  const limited =
+    ctx.explore || (!timed && approval.test(request))
+      ? []
+      : limitsOf(request, ctx.profile);
+  request = timed && state.preview ? "ok" : timeless(request) || request;
+  const before = state.filters;
+  const { choices: shown } = state;
+  const meaty =
+    /\bnon[- ]?veg/.test(parse(request).s) && !/ and |,/.test(request);
+  let reply = await turn(request, {
+    ...ctx,
+    call: guarded(ctx.call, meaty && ((d) => d.veg_type !== "veg")),
+  });
+  const unknown = !ctx.explore && unlabelled(asked);
+  if (unknown && !state.cautions?.includes(unknown))
+    state.cautions = [...(state.cautions ?? []), unknown].slice(-5);
+  const changes = noted(before, state.filters);
+  // The list stays up, so picking from it is checked against the new limit.
+  if (reply.lost && changes.length && shown) state.choices = shown;
+  if (reply.lost && changes.length)
+    reply = ask(
+      "Noted. I’ll leave out " +
+        changes.join(" and ") +
+        " in this chat. What would you like to eat?",
+    );
+  if (limited.length && reply.lost)
+    reply = ask(limited.join(" ") + " What would you like to eat?");
+  else if (limited.length && ["preview", "options"].includes(reply.kind)) {
+    const lead = limited.join(" ");
+    reply = {
+      ...reply,
+      grounded: true,
+      text: lead + "\n\n" + reply.text,
+      ...(reply.cardLead && { cardLead: lead + "\n" + reply.cardLead }),
+    };
+  }
+  if (state.cautions?.length && ["preview", "challenge"].includes(reply.kind))
+    reply = {
+      ...reply,
+      grounded: true,
+      text:
+        reply.text +
+        "\n\nThe menu can’t tell me about " +
+        state.cautions.join(" or ") +
+        ". Please check with the restaurant before you say yes.",
+    };
   if (reply.kind === "options" && ctx.state.choices)
     ctx.state.shown = ctx.state.choices;
   // Never answer a question about the list by forgetting the list.
@@ -666,6 +738,53 @@ async function turn(text, ctx) {
     );
   }
   const cart = await call("view_cart");
+  const labels = allergenQuestion(raw, { choices, cart, profile });
+  if (labels) {
+    if (choices) state.choices = choices;
+    return answer(
+      "details",
+      labels +
+        (cart.items.length && !choices
+          ? " Say “review my cart” when you’re ready."
+          : ""),
+    );
+  }
+  const remark = aside(raw, { profile, cart });
+  if (remark) {
+    if (choices) state.choices = choices;
+    return ask(remark);
+  }
+  const allowed = allowAgain(raw, state.filters, profile);
+  if (allowed) {
+    if (allowed.filters) state.filters = allowed.filters;
+    return ask(allowed.text + " What would you like to eat?");
+  }
+  // "Yes, but make it 2" is an edit. It earns a new preview, never an order.
+  const amended =
+    /^(?:yes|yeah|haan|sure|ok|okay)[, ]+(?:(?:but|and|please|just|first|also)[, ]+)*((?:make it|add|order|remove|swap|replace|change|show|get me|i want|i(?:.d| would) like) .+)$/.exec(
+      raw,
+    )?.[1];
+  if (amended && !/\b(?:yes|haan|confirm|place)\b/.test(amended)) {
+    if (choices) state.choices = choices;
+    return turn(amended, ctx);
+  }
+  // "The second one, but no dairy" picks from the list under a new limit.
+  const picking =
+    choices &&
+    /^(.{3,40}?)(?:,? but |, )(?=(?:i.?m |i am |i have |no |without |avoid |nothing ))(.+)$/.exec(
+      raw,
+    );
+  if (
+    picking &&
+    /^(?:option \d|take the)/.test(onList(picking[1], choices.items.length))
+  ) {
+    const { filters, unknownAllergy } = parse(raw, state.filters);
+    if (!unknownAllergy) {
+      state.filters = filters;
+      state.choices = choices;
+      return turn(picking[1], ctx);
+    }
+  }
   // "Also add the second one" still points at the last list.
   let pointed = raw;
   if (
@@ -876,6 +995,11 @@ async function turn(text, ctx) {
       state.filters = {
         ...before,
         exclude_allergens: heard.exclude_allergens,
+        ...(heard.avoid && { avoid: heard.avoid }),
+        ...(heard.standing && {
+          standing: heard.standing,
+          diet: heard.standing.diet ?? before.diet,
+        }),
       };
       return stop;
     }
@@ -888,6 +1012,9 @@ async function turn(text, ctx) {
     );
     const noted = [
       ...added.map((a) => "no " + a.replaceAll("_", " ")),
+      ...(kept.avoid ?? [])
+        .filter((a) => !before.avoid?.includes(a))
+        .map((a) => "no " + a),
       ...(kept.diet !== (before.diet ?? "nonveg") ? [kept.diet + " only"] : []),
       ...(kept.max_price !== before.max_price
         ? ["₹" + kept.max_price + " at most"]
@@ -1058,7 +1185,7 @@ async function turn(text, ctx) {
     );
   }
   if (
-    /^(?:who|what) are you$|^are you (?:a |an )?(?:bot|robot|human|real|ai|person)\b|^what(?:'|’)?s your name$|^introduce yourself$/.test(
+    /^(?:who|what|which|what model|which model|what ai) are you$|^are you (?:a |an )?(?:bot|robot|human|real|ai|person)\b|^what(?:'|’)?s your name$|^introduce yourself$/.test(
       raw,
     )
   )
@@ -1106,6 +1233,7 @@ async function turn(text, ctx) {
     contradictoryHeat,
     heatRequested,
     unknownAllergy,
+    unsure,
   } = parse(raw, state.filters);
   if (
     !literalQuery &&
@@ -1150,9 +1278,28 @@ async function turn(text, ctx) {
       filters.max_spice = priorFilters.max_spice;
   }
   state.filters = filters;
+  if (unsure.length && !undecided.test(s)) {
+    const what = unsure.map((a) => a.replaceAll("_", " ")).join(" and ");
+    return answer("clarify", "Should I leave out " + what + "?", {
+      prompts: [
+        "No " + what,
+        what[0].toUpperCase() + what.slice(1) + " is fine",
+      ],
+    });
+  }
+  // "I can't handle spice" sets a limit. It doesn't ask for a dish yet.
+  if (/^(?:i|we|sorry|sorry i|and i|but i) mild$/.test(s))
+    return ask(
+      "Noted. I’ll keep dishes at spice " +
+        filters.max_spice +
+        "/5 or lower in this chat. What would you like to eat?",
+    );
   if (unknownAllergy || unverifiable.test(s))
     return refuse(
-      "I can’t verify that restriction from the menu. I’ve left your cart unchanged.",
+      "I can’t verify that restriction from the menu. I’ve left your cart unchanged." +
+        (/\bvegan\b/.test(s)
+          ? " In this chat I’ll keep to vegetarian dishes with no dairy or egg listed."
+          : ""),
     );
   if (
     /\bjain\b/.test(s) &&
@@ -1373,6 +1520,7 @@ async function turn(text, ctx) {
     }
   }
   const exploring =
+    undecided.test(s) ||
     /^(?:could you tell|how spicy|how hot|what allergens|is that|is this|tell me|can you tell|would you|do you have|is there|what about|how about|what is|what's|are there|can you show|can you find|could you suggest|which|does |is (?:it|the) )/.test(
       s,
     ) ||
