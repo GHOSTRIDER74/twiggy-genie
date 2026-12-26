@@ -201,10 +201,27 @@ export function appFor(
     const clip = await app.locals.speech?.(
       withoutAddress(text, db.user(req.uid).profile.address),
     );
-    if (!clip) return res.sendStatus(204);
-    res
-      .set({ "Content-Type": "audio/wav", "X-Voice-Model": clip.model })
-      .send(clip.audio);
+    if (!clip) {
+      // The page can skip asking while every model rests.
+      const wait = app.locals.speech?.wait?.() ?? 0;
+      if (wait) res.set("Retry-After", String(Math.ceil(wait / 1000)));
+      return res.sendStatus(204);
+    }
+    res.set({
+      "Content-Type": "audio/l16; rate=24000; channels=1",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+      "X-Voice-Model": clip.model,
+    });
+    try {
+      for await (const part of clip.audio) {
+        if (res.destroyed) return;
+        res.write(part);
+      }
+      res.end();
+    } catch {
+      res.destroy();
+    }
   });
   app.get("/api/for-you", async (req, res) => {
     const user = db.user(req.uid).profile;

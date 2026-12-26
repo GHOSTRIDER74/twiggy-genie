@@ -102,7 +102,9 @@ export function dictation({
     from = 0,
     seen = 0,
     // Hands-free turns hand their words over instead of leaving them in the box.
-    deliver;
+    deliver,
+    // Tells a hands-free turn when the microphone really opens and hears.
+    heed;
   const idle = button.title;
   function show(on) {
     composer.classList.toggle("listening", on);
@@ -130,7 +132,15 @@ export function dictation({
     voice?.abort();
     show(false);
   }
-  function start(done, failed) {
+  // Hand over finished words at once. Waiting for the recognizer to close adds
+  // a noticeable gap to every turn.
+  function hand() {
+    const finish = deliver;
+    const text = input.value;
+    drop();
+    finish(text);
+  }
+  function start(done, failed, notify) {
     const Recognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition)
@@ -144,6 +154,7 @@ export function dictation({
     // Android repeats earlier phrases in continuous mode.
     voice.continuous = !/Android/i.test(navigator.userAgent);
     deliver = done;
+    heed = notify;
     if (done) input.value = "";
     before = base = input.value;
     from = seen = 0;
@@ -154,10 +165,30 @@ export function dictation({
         heard = joinSpeech(heard, result[0].transcript);
       seen = e.results.length;
       write(joinSpeech(base, heard));
-      pause(deliver ? 1800 : 3500);
+      if (!deliver) return pause(3500);
+      heed?.("hearing");
+      // The recognizer closes a phrase after its own pause, so little is left to
+      // wait for. Unfinished words get longer.
+      clearTimeout(timer);
+      timer = e.results[seen - 1].isFinal
+        ? setTimeout(() => active === voice && hand(), 600)
+        : setTimeout(() => active?.stop(), 1500);
     };
-    voice.onspeechstart = () =>
-      active === voice && composer.classList.add("hearing");
+    let open = false;
+    const opened = () => {
+      if (open || active !== voice) return;
+      open = true;
+      heed?.("open");
+    };
+    voice.onaudiostart = opened;
+    // Some browsers never report the audio itself.
+    voice.onstart = () => setTimeout(opened, 800);
+    voice.onspeechstart = () => {
+      if (active !== voice) return;
+      opened();
+      composer.classList.add("hearing");
+      heed?.("hearing");
+    };
     voice.onspeechend = () => composer.classList.remove("hearing");
     voice.onerror = (e) => {
       if (active !== voice || e.error === "aborted") return;
@@ -216,20 +247,100 @@ export function dictation({
 const hush =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 export const OWN = "genie";
+const RATE = 24000;
+const wavHeader = (size) => {
+  const head = new DataView(new ArrayBuffer(44));
+  const word = (at, text) =>
+    [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF");
+  head.setUint32(4, 36 + size, true);
+  word(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, RATE, true);
+  head.setUint32(28, RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  word(36, "data");
+  head.setUint32(40, size, true);
+  return head.buffer;
+};
+
+// Plays samples while they are still arriving, so a reply starts with its first
+// sound. Resolves when the last one has been heard.
+async function playStream(context, body, sources, started) {
+  // Without a tap first, some browsers keep the sound switched off.
+  await Promise.race([
+    context.resume(),
+    new Promise((resolve) => setTimeout(resolve, 400)),
+  ]);
+  if (context.state !== "running") throw Error("Sound is blocked");
+  const reader = body.getReader();
+  let spare = new Uint8Array(),
+    at = 0,
+    last;
+  for (;;) {
+    const { value, done } = await reader.read();
+    // A sample is two bytes, and a piece can end in the middle of one.
+    const bytes = new Uint8Array(spare.length + (value?.length ?? 0));
+    bytes.set(spare);
+    if (value) bytes.set(value, spare.length);
+    // A short cushion hides gaps between bursts.
+    if (!done && bytes.length < (at ? 2 : RATE * 0.24)) {
+      spare = bytes;
+      continue;
+    }
+    const count = bytes.length >> 1;
+    spare = bytes.slice(count * 2);
+    if (count) {
+      const view = new DataView(bytes.buffer);
+      const sound = context.createBuffer(1, count, RATE);
+      const samples = sound.getChannelData(0);
+      for (let i = 0; i < count; i++)
+        samples[i] = view.getInt16(i * 2, true) / 32768;
+      last = context.createBufferSource();
+      last.buffer = sound;
+      last.connect(context.destination);
+      sources.push(last);
+      const first = !at;
+      at = Math.max(at, context.currentTime + 0.03);
+      last.start(at);
+      at += sound.duration;
+      if (first) started?.();
+    }
+    if (done) break;
+  }
+  if (!last) throw Error("No sound");
+  if (at > context.currentTime)
+    await new Promise((resolve) => (last.onended = resolve));
+}
 
 // Genie's own voice comes from the server. The device's voices take over when
 // it is unavailable, or when the diner picks one of them.
 export function speaker(notice, fetchVoice) {
   const synth = window.speechSynthesis;
   const player = new Audio();
+  // Sound already handed to the browser, to silence on an interruption.
+  const sources = [];
   let own = false,
-    asked;
+    asked,
+    context,
+    // No point in asking while the server's voices rest.
+    restUntil = 0;
   // Chrome loads voices in the background after the first request.
   synth?.getVoices();
   // Chrome can drop the end event of an utterance nobody references.
   let queue = [],
     timer,
-    finished;
+    finished,
+    // Called once, when the first sound of a reply plays.
+    begun;
+  const starting = () => {
+    const tell = begun;
+    begun = undefined;
+    tell?.();
+  };
   const failed = new Set();
   const voices = () => rankVoices(synth?.getVoices() ?? []);
   function voice() {
@@ -240,13 +351,14 @@ export function speaker(notice, fetchVoice) {
   const rate = () => Number(localStorage.voiceRate) || (usesOwn() ? 1 : 1.2);
   function stop() {
     clearTimeout(timer);
-    finished = undefined;
+    finished = begun = undefined;
     halt();
   }
   function halt() {
     queue = [];
     asked?.abort();
     asked = undefined;
+    sources.splice(0).forEach((sound) => sound.stop());
     player.pause();
     if (!synth) return;
     // An idle cancel can swallow the next speak call in some browsers.
@@ -259,7 +371,11 @@ export function speaker(notice, fetchVoice) {
       if (chosen) u.voice = chosen;
       u.lang = chosen?.lang ?? "en-IN";
       u.rate = rate();
-      u.onstart = () => queue === current && clearTimeout(timer);
+      u.onstart = () => {
+        if (queue !== current) return;
+        clearTimeout(timer);
+        starting();
+      };
       u.onend = () => {
         if (queue !== current) return;
         left--;
@@ -276,13 +392,15 @@ export function speaker(notice, fetchVoice) {
     // Online voices can stay silent without reporting an error.
     function watch() {
       clearTimeout(timer);
-      timer = setTimeout(recover, 4000);
+      timer = setTimeout(recover, 3000);
     }
     // Finish the reply in a voice installed on this device, then the default.
     function recover() {
       if (queue !== current) return;
       const done = finished;
+      const tell = begun;
       stop();
+      begun = tell;
       if (!chosen) {
         notice(
           "Your browser couldn’t play Genie’s voice. Check the sound, then try another voice in Voice settings.",
@@ -312,37 +430,81 @@ export function speaker(notice, fetchVoice) {
   function later(sentences, chosen) {
     timer = setTimeout(() => start(sentences, chosen), 250);
   }
+  function ready() {
+    if (!window.AudioContext) return;
+    sources.length = 0;
+    context ??= new AudioContext({ sampleRate: RATE });
+    if (context.state === "suspended") context.resume();
+    return context;
+  }
   // One request reads the whole reply, so it sounds like one breath.
   async function speakOwn(sentences, done) {
     const request = (asked = new AbortController());
     const current = () => asked === request;
-    let link;
-    const free = () => link && URL.revokeObjectURL(link);
+    // The server gives up sooner. This covers a slow connection to it.
+    const patience = setTimeout(() => {
+      restUntil = Date.now() + 300000;
+      request.abort();
+    }, 4000);
+    let heard = false;
     try {
-      const clip = await fetchVoice(sentences.join(" "), request.signal);
+      const res = await fetchVoice(sentences.join(" "), request.signal);
       if (!current()) return;
-      if (!clip) throw Error("No voice");
-      link = URL.createObjectURL(clip);
+      if (res.status !== 200) {
+        restUntil =
+          Date.now() +
+          Math.min(600, res.headers.get("Retry-After") ?? 0) * 1000;
+        throw Error("No voice");
+      }
+      const audio = rate() === 1 && ready();
+      if (audio) {
+        await playStream(audio, res.body, sources, () => {
+          if (!current()) return;
+          heard = true;
+          clearTimeout(patience);
+          starting();
+        });
+      } else {
+        const sound = await res.arrayBuffer();
+        clearTimeout(patience);
+        if (current()) await playClip(sound, () => (heard = true));
+      }
+    } catch {
+      // Heard some of it: the whole reply is on screen, so don't start again.
+      if (current() && !heard) {
+        asked = undefined;
+        clearTimeout(patience);
+        if (!synth) return done?.();
+        finished = done;
+        return start(sentences, voice());
+      }
+    }
+    clearTimeout(patience);
+    if (!current()) return;
+    asked = undefined;
+    done?.();
+  }
+  // Only an audio element can change speed without changing the pitch.
+  async function playClip(sound, played) {
+    const link = URL.createObjectURL(
+      new Blob([wavHeader(sound.byteLength), sound], { type: "audio/wav" }),
+    );
+    try {
       player.src = link;
       player.playbackRate = rate();
       await new Promise((resolve, reject) => {
+        player.onplaying = () => {
+          played();
+          starting();
+        };
         player.onended = resolve;
         player.onerror = reject;
         // A pause from elsewhere, such as a headset button, ends the reply.
         player.onpause = () => (player.ended ? undefined : resolve());
         player.play().catch(reject);
       });
-      free();
-      if (!current()) return;
-      asked = undefined;
-      done?.();
-    } catch {
-      free();
-      if (!current()) return;
-      asked = undefined;
-      if (!synth) return done?.();
-      finished = done;
-      start(sentences, voice());
+    } finally {
+      URL.revokeObjectURL(link);
     }
   }
   return {
@@ -357,7 +519,9 @@ export function speaker(notice, fetchVoice) {
     },
     // Call from a tap, before the reply is ready.
     unlock() {
-      if (!own || asked || !player.paused) return;
+      if (!own || asked) return;
+      ready();
+      if (!player.paused) return;
       player.src = hush;
       player.play().catch(() => {});
     },
@@ -367,17 +531,20 @@ export function speaker(notice, fetchVoice) {
     stop,
     choose(uri, speed) {
       failed.delete(uri);
+      restUntil = 0;
       localStorage.voiceSource = uri === OWN ? "app" : "device";
       if (uri !== OWN) localStorage.voice = uri;
       localStorage.voiceRate = speed;
     },
-    say(text, done, { device } = {}) {
+    say(text, done, { device, started } = {}) {
       const busy = synth?.speaking || synth?.pending;
       stop();
       // Short utterances start sooner and avoid Chrome's cutoff on long ones.
       const sentences = speakable(text);
       if (!sentences.length) return done?.();
-      if (usesOwn() && !device) return speakOwn(sentences, done);
+      begun = started;
+      if (usesOwn() && !device && Date.now() >= restUntil)
+        return speakOwn(sentences, done);
       if (!synth) return done?.();
       finished = done;
       if (busy) later(sentences, voice());

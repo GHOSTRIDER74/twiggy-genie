@@ -15,6 +15,8 @@ import { tripView } from "./trip.js";
 const input = z.strictObject({
   text: z.string().trim().min(1).max(600),
   personal: z.boolean().optional(),
+  // A spoken reply never uses the model's opening line, so don't wait for one.
+  aloud: z.boolean().optional(),
   pick: z
     .strictObject({
       setId: z.string().regex(/^[\w-]{32}$/),
@@ -152,6 +154,7 @@ export function mount(app, db, recommend) {
       let introduction = "";
       if (
         !shared &&
+        !request.aloud &&
         !result.grounded &&
         recommend?.stream &&
         ["preview", "options", "compare"].includes(result.kind)

@@ -35,6 +35,7 @@ try {
         heard = [];
         start() {
           window.takes.push(this);
+          if (!window.slowMic) setTimeout(() => this.onaudiostart?.());
         }
         hear(text, isFinal) {
           if (this.heard.at(-1)?.isFinal === false) this.heard.pop();
@@ -86,6 +87,8 @@ try {
             if (failure === "silent") return;
             if (failure) return setTimeout(() => u.onerror({ error: failure }));
             window.spoken.push([u.text, u.voice?.voiceURI, u.rate]);
+            window.utterance = u;
+            if (window.slowVoice) return;
             setTimeout(() => {
               u.onstart();
               if (!window.holding) u.onend();
@@ -250,28 +253,52 @@ try {
     await page.click("#talkBar [data-act]");
     await page.waitForSelector("#talkBar", { state: "hidden" });
 
+    // The labels follow what is really happening, not what was asked for.
+    const state = () => page.textContent("#talkBar [data-state]");
+    await page.evaluate(() => {
+      window.takes = [];
+      window.slowMic = window.slowVoice = true;
+    });
+    await page.click("#talk");
+    assert.equal(await state(), "One moment");
+    await page.evaluate(() => window.utterance.onstart());
+    assert.equal(await state(), "Genie is speaking");
+    await page.evaluate(() => window.utterance.onend());
+    await page.waitForFunction(() => window.takes.length);
+    assert.equal(await state(), "Opening the microphone");
+    await page.evaluate(() => window.takes[0].onaudiostart());
+    assert.equal(await state(), "Listening");
+    await page.evaluate(() => (window.slowVoice = window.slowMic = false));
+    // Finished words are sent without waiting for the recognizer to close.
+    const sentBefore = await page.locator(".sent").count();
+    await page.evaluate(() => (window.takes[0].stop = () => {}));
+    const from = Date.now();
+    await hear("Clear cart.");
+    assert.equal(await state(), "Hearing you");
+    await page.locator(".sent").nth(sentBefore).waitFor();
+    assert.ok(Date.now() - from < 1200, "words took " + (Date.now() - from));
+    await page.waitForFunction(() => window.takes.length > 1);
+    await page.click("#talkBar [data-end]");
+
     // With Genie's own voice on, the page plays the server's audio. It hands
     // over to the device when the server has none.
     const lines = [];
-    let quiet = false;
+    let quiet = false,
+      release;
     app.locals.speech = async (text) => {
       lines.push(text);
       if (quiet) return;
-      const audio = Buffer.alloc(44 + 4800);
-      audio.write("RIFF", 0);
-      audio.writeUInt32LE(audio.length - 8, 4);
-      audio.write("WAVEfmt ", 8);
-      audio.writeUInt32LE(16, 16);
-      audio.writeUInt16LE(1, 20);
-      audio.writeUInt16LE(1, 22);
-      audio.writeUInt32LE(24000, 24);
-      audio.writeUInt32LE(48000, 28);
-      audio.writeUInt16LE(2, 32);
-      audio.writeUInt16LE(16, 34);
-      audio.write("data", 36);
-      audio.writeUInt32LE(audio.length - 44, 40);
-      return { audio, model: "stand-in" };
+      const piece = Buffer.alloc(24000 * 0.3 * 2 + 1);
+      return {
+        model: "stand-in",
+        audio: (async function* () {
+          yield piece;
+          if (release) await release.wait;
+          yield piece;
+        })(),
+      };
     };
+    app.locals.speech.wait = () => (quiet ? 600000 : 0);
     await page.reload();
     await page.waitForSelector("#exploreTab:enabled");
     await page.click("#voiceSettings");
@@ -286,11 +313,24 @@ try {
     assert.equal(lines.at(-1), "Hi. What would you like to eat?");
     assert.equal(await turn("Clear cart."), "");
     assert.match(lines.at(-1), /empty|cleared/);
+    // At normal speed it starts with the first piece, while the rest is still being made.
+    await page.evaluate(() => (localStorage.voiceRate = 1));
+    release = {};
+    release.wait = new Promise((go) => (release.go = go));
+    await hear("Show my cart.");
+    await page.waitForSelector('#talkBar[data-phase="speaking"]');
+    release.go();
+    await page.waitForSelector('#talkBar[data-phase="listening"]');
+    release = undefined;
     quiet = true;
     assert.match(
       await turn("Show me options under 300 rupees."),
       /Which one would you like\?/,
     );
+    // It then stops asking for a while, so the device answers at once.
+    const asked = lines.length;
+    assert.match(await turn("Clear cart."), /cleared|empty/);
+    assert.equal(lines.length, asked);
     await page.click("#talkBar [data-end]");
     delete app.locals.speech;
     assert.deepEqual(errors, []);

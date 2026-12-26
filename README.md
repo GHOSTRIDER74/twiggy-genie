@@ -41,7 +41,7 @@ If no menu sells what you asked for, such as paneer tikka, Genie says so before 
 
 With a `GEMINI_API_KEY` in hybrid mode, replies are spoken by Google’s Gemini speech models. It is the same key the chat uses. [speech.js](src/speech.js) sends only the reply text, with the street address replaced, and keeps the key on the server. Group replies name other people, so they are never sent.
 
-The free tier allows only a few spoken replies a day for each model. Genie tries `gemini-3.8-flash-lite-tts`, then `gemini-3.8-flash-tts`, then `gemini-3.1-flash-tts-preview`, and remembers repeated lines. When none can answer within seven seconds, the page uses a voice on the device. Voice settings lets the diner choose either one. Run `npm run test:voice` to hear from the real service once. Set `GEMINI_TTS_VOICE` to change the voice or `VOICE=off` to keep speech on the device.
+The free tier allows only a few spoken replies a day for each model. Genie tries `gemini-3.8-flash-lite-tts`, then `gemini-3.8-flash-tts`, then `gemini-3.1-flash-tts-preview`, and remembers repeated lines. Speech plays while it is still being made. When no model makes a sound within two seconds, the page uses a voice on the device and gives Gemini a few minutes’ rest, so later replies start at once. Voice settings lets the diner choose either one. Run `npm run test:voice` to hear from the real service once. Set `GEMINI_TTS_VOICE` to change the voice or `VOICE=off` to keep speech on the device.
 
 ## For you and the weather
 
@@ -55,7 +55,7 @@ Ask “What suits this weather?” or say what it feels like: “something for a
 
 <img src="docs/talk.png" alt="Hands-free ordering on a phone, listening after an order" width="280">
 
-Press **Talk** for a hands-free order. Genie asks what you want, listens, answers aloud and listens again. The microphone opens only after Genie stops speaking. Spoken replies are shorter than the written ones and always include the dish, restaurant, total and delivery time before asking for a yes. Say “the second one” to pick. Corrections work in one breath: “a masala dosa, no, change it to idli”. **Interrupt** cuts a reply short. “That’s all”, **End**, Escape or two silent turns switch the microphone off. Speech runs in the browser, so Chrome, Edge or Safari is needed.
+Press **Talk** for a hands-free order. Genie asks what you want, listens, answers aloud and listens again. The microphone opens only after Genie stops speaking, and the bar says “Listening” or “Genie is speaking” only once that is true. Spoken replies are shorter than the written ones and always include the dish, restaurant, total and delivery time before asking for a yes. Say “the second one” to pick. Corrections work in one breath: “a masala dosa, no, change it to idli”. **Interrupt** cuts a reply short. “That’s all”, **End**, Escape or two silent turns switch the microphone off. Speech runs in the browser, so Chrome, Edge or Safari is needed.
 
 ## Dish plates and live tracking
 
@@ -313,7 +313,7 @@ Show the preview and ask before calling place_order. The latest preview expires 
 | POST /api/commerce/{tool_name}               | Same argument object and result as each MCP tool                                 |
 | GET /api/explore?city=Pune&conversation=main | Authenticated, read-only city catalogue, availability reasons and eligible picks |
 | GET /api/for-you?conversation=main           | Ranked suggestions with reasons, favourites and the current weather              |
-| POST /api/speech                             | Reply text as WAV audio, or 204 when the device should speak                     |
+| POST /api/speech                             | Reply text as streamed 24 kHz PCM, or 204 for a device voice                     |
 | GET /api/weather                             | Weather for the profile city, or null                                            |
 | PUT /api/favourites/{restaurant_id}          | `{"on":true}` saves a favourite and `{"on":false}` removes it                    |
 | GET /api/cart, GET /api/orders               | Current cart and last 20 orders                                                  |
@@ -354,7 +354,7 @@ The [hybrid run](eval-hybrid.json) was repeated on 26 December and scored **35/4
 
 | Command                        | What it verifies                                                                                                                                                                                         |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                     | 250 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
+| `npm test`                     | 254 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
 | `npm run test:groups`          | 25 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout                                                                                   |
 | `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion                                                           |
 | `npm run browser:groups`       | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation                                                                  |

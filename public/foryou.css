@@ -127,6 +127,8 @@
 [data-phase="listening"] .orb {
   background: #b9e26d;
 }
+[data-phase="opening"] .orb,
+[data-phase="preparing"] .orb,
 [data-phase="thinking"] .orb {
   background: var(--steel);
 }

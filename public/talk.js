@@ -15,34 +15,47 @@ export function talkMode({ bar, button, mic, speech, send, notice }) {
     bar.dataset.phase = next;
     state.textContent = text;
     act.textContent = next === "speaking" ? "Interrupt" : "Done talking";
-    act.hidden = next === "thinking";
+    act.hidden = !["listening", "speaking"].includes(next);
   }
   function listen() {
     if (!on) return;
     const mine = ++turn;
-    show("listening", "Listening");
-    mic.listen((heard) => {
-      if (!on || mine !== turn) return;
-      if (!heard) {
-        if (++quiet < 2) return speak("I’m still here. What would you like?");
-        return stop("Talk is off. Tap Talk to start again.");
-      }
-      quiet = 0;
-      if (closing.test(heard.trim())) return stop("Talk is off.");
-      send(heard);
-    }, stop);
+    // Opening the microphone takes a moment. Words said before it are lost.
+    show("opening", "Opening the microphone");
+    mic.listen(
+      (heard) => {
+        if (!on || mine !== turn) return;
+        if (!heard) {
+          if (++quiet < 2) return speak("I’m still here. What would you like?");
+          return stop("Talk is off. Tap Talk to start again.");
+        }
+        quiet = 0;
+        if (closing.test(heard.trim())) return stop("Talk is off.");
+        send(heard);
+      },
+      stop,
+      (event) => {
+        if (!on || mine !== turn) return;
+        show("listening", event === "hearing" ? "Hearing you" : "Listening");
+      },
+    );
   }
   function speak(text, how) {
     const mine = ++turn;
-    show("speaking", "Genie is speaking");
+    // Say so only once there is something to hear.
+    show("preparing", "One moment");
     speech.say(
       text,
       () => {
         // Leave a gap so the microphone never hears the last word.
         if (on && mine === turn)
-          setTimeout(() => mine === turn && listen(), 300);
+          setTimeout(() => mine === turn && listen(), 100);
       },
-      how,
+      {
+        ...how,
+        started: () =>
+          on && mine === turn && show("speaking", "Genie is speaking"),
+      },
     );
   }
   function start() {

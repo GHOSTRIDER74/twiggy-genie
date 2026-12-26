@@ -45,15 +45,14 @@ let signed = false,
   trip,
   stream,
   noticeTimer;
-const speech = speaker(notice, async (text, signal) => {
-  const r = await fetch("/api/speech", {
+const speech = speaker(notice, (text, signal) =>
+  fetch("/api/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Twiggy-Web": "1" },
     body: JSON.stringify({ text: text.slice(0, 700) }),
     signal,
-  });
-  return r.status === 200 ? r.blob() : undefined;
-});
+  }),
+);
 const mic = dictation({
   input: $("input"),
   button: $("mic"),
@@ -703,6 +702,7 @@ async function send(text, exploreTarget, personal, pick) {
         explore: exploreTarget,
         personal,
         pick,
+        aloud: talk.on || undefined,
         expectedGroup: chatGroup?.id ?? (chatGroup ? "setup" : ""),
       }),
       (line) => {
