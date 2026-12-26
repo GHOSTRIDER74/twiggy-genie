@@ -160,6 +160,12 @@ try {
   const credentials = async () => {
     await page.fill("[name=email]", "browser@example.com");
     await page.fill("[name=password]", "test-password-1234");
+    const typed = page.locator("[name=password]");
+    await page.getByRole("button", { name: "Show password" }).click();
+    assert.equal(await typed.getAttribute("type"), "text");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    assert.equal(await typed.getAttribute("type"), "password");
+    assert.equal(await typed.inputValue(), "test-password-1234");
     await page.click("#gate [type=submit]");
   };
   const questions = async () => {

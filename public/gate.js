@@ -108,11 +108,11 @@ export function createGate({ api, options, h, invited }) {
       (options.google ? '<div class="google-slot"></div>' : "") +
         '<form><label>Email<input name="email" type="email" required autocomplete="email" value="' +
         h(email) +
-        '"></label><label>Password<input type="password" name="password" minlength="10" maxlength="128" required ' +
+        '"></label><div class="password"><label>Password<input type="password" name="password" minlength="10" maxlength="128" required ' +
         (signup ? 'placeholder="10 or more characters" ' : "") +
         'autocomplete="' +
         (signup ? "new" : "current") +
-        '-password"></label><button type="submit" class="primary">' +
+        '-password"></label><button type="button" id="showPassword" aria-label="Show password">Show</button></div><button type="submit" class="primary">' +
         (signup ? "Continue" : "Sign in") +
         "</button></form>" +
         '<p class="gate-switch">' +
@@ -129,6 +129,13 @@ export function createGate({ api, options, h, invited }) {
       entry(!signup, panel.querySelector("[name=email]").value),
     );
     on("gateGuest", () => setup("guest"));
+    const secret = panel.querySelector("[name=password]");
+    on("showPassword", (e) => {
+      const shown = secret.type === "text";
+      secret.type = shown ? "password" : "text";
+      e.currentTarget.textContent = shown ? "Show" : "Hide";
+      e.currentTarget.ariaLabel = shown ? "Show password" : "Hide password";
+    });
     onSubmit(async (form) => {
       const { email, password } = Object.fromEntries(new FormData(form));
       if (signup) setup("signup", { email, password });

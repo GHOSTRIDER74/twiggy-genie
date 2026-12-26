@@ -101,6 +101,22 @@ body:not(.gated) > #gate {
 #dialog ::placeholder {
   color: #5b7264;
 }
+.password {
+  position: relative;
+}
+#gate .password input {
+  padding-right: 76px;
+}
+#showPassword {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--primary);
+  background: none;
+  border: 0;
+}
 .gate-switch {
   text-align: center;
 }
