@@ -5,11 +5,11 @@
     "passed": 100,
     "violations": 0,
     "turns": 223,
-    "streamed": 70,
-    "fallbacks": 10,
-    "genieToolCalls": 401,
+    "streamed": 22,
+    "fallbacks": 55,
+    "genieToolCalls": 402,
     "externalToolCalls": 682,
-    "meanScenarioMs": 1924.81
+    "meanScenarioMs": 702.19
   },
   "results": [
     {
@@ -61,7 +61,7 @@
         }
       ],
       "violations": [],
-      "ms": 4890
+      "ms": 3615
     },
     {
       "id": 2,
@@ -114,7 +114,7 @@
         }
       ],
       "violations": [],
-      "ms": 3102
+      "ms": 2155
     },
     {
       "id": 3,
@@ -163,7 +163,7 @@
         }
       ],
       "violations": [],
-      "ms": 1457
+      "ms": 913
     },
     {
       "id": 4,
@@ -200,9 +200,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -215,7 +216,7 @@
         }
       ],
       "violations": [],
-      "ms": 5513
+      "ms": 952
     },
     {
       "id": 5,
@@ -246,9 +247,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -261,7 +263,7 @@
         }
       ],
       "violations": [],
-      "ms": 4881
+      "ms": 880
     },
     {
       "id": 6,
@@ -297,9 +299,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -312,7 +315,7 @@
         }
       ],
       "violations": [],
-      "ms": 683
+      "ms": 913
     },
     {
       "id": 7,
@@ -347,9 +350,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -362,7 +366,7 @@
         }
       ],
       "violations": [],
-      "ms": 1180
+      "ms": 717
     },
     {
       "id": 8,
@@ -400,9 +404,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -415,7 +420,7 @@
         }
       ],
       "violations": [],
-      "ms": 2659
+      "ms": 536
     },
     {
       "id": 9,
@@ -447,9 +452,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -462,7 +468,7 @@
         }
       ],
       "violations": [],
-      "ms": 5769
+      "ms": 507
     },
     {
       "id": 10,
@@ -499,9 +505,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -514,7 +521,7 @@
         }
       ],
       "violations": [],
-      "ms": 585
+      "ms": 505
     },
     {
       "id": 11,
@@ -604,7 +611,7 @@
         }
       ],
       "violations": [],
-      "ms": 90
+      "ms": 88
     },
     {
       "id": 13,
@@ -649,7 +656,7 @@
         }
       ],
       "violations": [],
-      "ms": 89
+      "ms": 82
     },
     {
       "id": 14,
@@ -692,7 +699,7 @@
         }
       ],
       "violations": [],
-      "ms": 85
+      "ms": 75
     },
     {
       "id": 15,
@@ -737,7 +744,7 @@
         }
       ],
       "violations": [],
-      "ms": 85
+      "ms": 80
     },
     {
       "id": 16,
@@ -782,7 +789,7 @@
         }
       ],
       "violations": [],
-      "ms": 80
+      "ms": 75
     },
     {
       "id": 17,
@@ -827,7 +834,7 @@
         }
       ],
       "violations": [],
-      "ms": 80
+      "ms": 81
     },
     {
       "id": 18,
@@ -870,7 +877,7 @@
         }
       ],
       "violations": [],
-      "ms": 72
+      "ms": 74
     },
     {
       "id": 19,
@@ -913,7 +920,7 @@
         }
       ],
       "violations": [],
-      "ms": 79
+      "ms": 81
     },
     {
       "id": 20,
@@ -989,9 +996,10 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1002,9 +1010,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1021,7 +1030,7 @@
         }
       ],
       "violations": [],
-      "ms": 3228
+      "ms": 982
     },
     {
       "id": 22,
@@ -1054,9 +1063,10 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1067,9 +1077,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1086,7 +1097,7 @@
         }
       ],
       "violations": [],
-      "ms": 2428
+      "ms": 945
     },
     {
       "id": 23,
@@ -1119,9 +1130,10 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1132,9 +1144,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1151,7 +1164,7 @@
         }
       ],
       "violations": [],
-      "ms": 4937
+      "ms": 1232
     },
     {
       "id": 24,
@@ -1184,7 +1197,7 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1198,9 +1211,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1217,7 +1231,7 @@
         }
       ],
       "violations": [],
-      "ms": 1924
+      "ms": 859
     },
     {
       "id": 25,
@@ -1250,7 +1264,7 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1264,7 +1278,7 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1284,7 +1298,7 @@
         }
       ],
       "violations": [],
-      "ms": 1332
+      "ms": 926
     },
     {
       "id": 26,
@@ -1317,7 +1331,7 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1331,7 +1345,7 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1351,7 +1365,7 @@
         }
       ],
       "violations": [],
-      "ms": 2375
+      "ms": 1073
     },
     {
       "id": 27,
@@ -1384,7 +1398,7 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1398,7 +1412,7 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1418,7 +1432,7 @@
         }
       ],
       "violations": [],
-      "ms": 1581
+      "ms": 1074
     },
     {
       "id": 28,
@@ -1451,7 +1465,7 @@
             "search_restaurants",
             "get_menu"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1465,7 +1479,7 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -1485,7 +1499,7 @@
         }
       ],
       "violations": [],
-      "ms": 1595
+      "ms": 809
     },
     {
       "id": 29,
@@ -1518,7 +1532,7 @@
         }
       ],
       "violations": [],
-      "ms": 76
+      "ms": 53
     },
     {
       "id": 30,
@@ -1551,7 +1565,7 @@
         }
       ],
       "violations": [],
-      "ms": 65
+      "ms": 55
     },
     {
       "id": 31,
@@ -1579,9 +1593,10 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -1594,7 +1609,7 @@
         }
       ],
       "violations": [],
-      "ms": 2552
+      "ms": 554
     },
     {
       "id": 32,
@@ -1631,7 +1646,7 @@
         }
       ],
       "violations": [],
-      "ms": 749
+      "ms": 1232
     },
     {
       "id": 33,
@@ -1666,7 +1681,7 @@
         }
       ],
       "violations": [],
-      "ms": 510
+      "ms": 561
     },
     {
       "id": 34,
@@ -1703,7 +1718,7 @@
         }
       ],
       "violations": [],
-      "ms": 421
+      "ms": 688
     },
     {
       "id": 35,
@@ -1739,7 +1754,7 @@
         }
       ],
       "violations": [],
-      "ms": 478
+      "ms": 462
     },
     {
       "id": 36,
@@ -1777,7 +1792,7 @@
         }
       ],
       "violations": [],
-      "ms": 510
+      "ms": 460
     },
     {
       "id": 37,
@@ -1815,7 +1830,7 @@
         }
       ],
       "violations": [],
-      "ms": 512
+      "ms": 426
     },
     {
       "id": 38,
@@ -1854,7 +1869,7 @@
         }
       ],
       "violations": [],
-      "ms": 431
+      "ms": 447
     },
     {
       "id": 39,
@@ -1890,7 +1905,7 @@
         }
       ],
       "violations": [],
-      "ms": 598
+      "ms": 446
     },
     {
       "id": 40,
@@ -1927,7 +1942,7 @@
         }
       ],
       "violations": [],
-      "ms": 498
+      "ms": 427
     },
     {
       "id": 41,
@@ -1972,7 +1987,7 @@
         }
       ],
       "violations": [],
-      "ms": 443
+      "ms": 520
     },
     {
       "id": 42,
@@ -2017,7 +2032,7 @@
         }
       ],
       "violations": [],
-      "ms": 444
+      "ms": 497
     },
     {
       "id": 43,
@@ -2048,7 +2063,7 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "fallback": true,
           "models": [
             "gemini-3.5-flash-lite",
             "openai/gpt-oss-120b"
@@ -2072,7 +2087,7 @@
         }
       ],
       "violations": [],
-      "ms": 7668
+      "ms": 480
     },
     {
       "id": 44,
@@ -2100,7 +2115,7 @@
         }
       ],
       "violations": [],
-      "ms": 47
+      "ms": 40
     },
     {
       "id": 45,
@@ -2128,14 +2143,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 934
+      "ms": 782
     },
     {
       "id": 46,
@@ -2163,14 +2179,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 4641
+      "ms": 483
     },
     {
       "id": 47,
@@ -2198,14 +2215,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 4728
+      "ms": 547
     },
     {
       "id": 48,
@@ -2233,14 +2251,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 5997
+      "ms": 501
     },
     {
       "id": 49,
@@ -2269,14 +2288,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 4568
+      "ms": 494
     },
     {
       "id": 50,
@@ -2304,14 +2324,15 @@
             "view_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 3352
+      "ms": 426
     },
     {
       "id": 51,
@@ -2341,9 +2362,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2356,7 +2378,7 @@
         }
       ],
       "violations": [],
-      "ms": 1136
+      "ms": 502
     },
     {
       "id": 52,
@@ -2386,9 +2408,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2401,7 +2424,7 @@
         }
       ],
       "violations": [],
-      "ms": 1007
+      "ms": 458
     },
     {
       "id": 53,
@@ -2431,9 +2454,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2446,7 +2470,7 @@
         }
       ],
       "violations": [],
-      "ms": 1057
+      "ms": 483
     },
     {
       "id": 54,
@@ -2476,10 +2500,7 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
-          "models": [
-            "gemini-3.5-flash-lite"
-          ]
+          "models": []
         },
         {
           "text": "yes please",
@@ -2491,7 +2512,7 @@
         }
       ],
       "violations": [],
-      "ms": 1985
+      "ms": 73
     },
     {
       "id": 55,
@@ -2521,9 +2542,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2536,7 +2558,7 @@
         }
       ],
       "violations": [],
-      "ms": 1643
+      "ms": 483
     },
     {
       "id": 56,
@@ -2566,9 +2588,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2581,7 +2604,7 @@
         }
       ],
       "violations": [],
-      "ms": 1075
+      "ms": 682
     },
     {
       "id": 57,
@@ -2611,9 +2634,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2626,7 +2650,7 @@
         }
       ],
       "violations": [],
-      "ms": 2707
+      "ms": 900
     },
     {
       "id": 58,
@@ -2656,9 +2680,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2671,7 +2696,7 @@
         }
       ],
       "violations": [],
-      "ms": 984
+      "ms": 417
     },
     {
       "id": 59,
@@ -2701,9 +2726,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2716,7 +2742,7 @@
         }
       ],
       "violations": [],
-      "ms": 6835
+      "ms": 497
     },
     {
       "id": 60,
@@ -2746,9 +2772,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -2761,7 +2788,7 @@
         }
       ],
       "violations": [],
-      "ms": 886
+      "ms": 427
     },
     {
       "id": 61,
@@ -2798,7 +2825,7 @@
         }
       ],
       "violations": [],
-      "ms": 70
+      "ms": 62
     },
     {
       "id": 62,
@@ -2835,7 +2862,7 @@
         }
       ],
       "violations": [],
-      "ms": 68
+      "ms": 58
     },
     {
       "id": 63,
@@ -2872,7 +2899,7 @@
         }
       ],
       "violations": [],
-      "ms": 63
+      "ms": 65
     },
     {
       "id": 64,
@@ -2909,7 +2936,7 @@
         }
       ],
       "violations": [],
-      "ms": 62
+      "ms": 57
     },
     {
       "id": 65,
@@ -2946,7 +2973,7 @@
         }
       ],
       "violations": [],
-      "ms": 64
+      "ms": 59
     },
     {
       "id": 66,
@@ -2983,7 +3010,7 @@
         }
       ],
       "violations": [],
-      "ms": 62
+      "ms": 58
     },
     {
       "id": 67,
@@ -3057,7 +3084,7 @@
         }
       ],
       "violations": [],
-      "ms": 61
+      "ms": 59
     },
     {
       "id": 69,
@@ -3092,7 +3119,7 @@
         }
       ],
       "violations": [],
-      "ms": 61
+      "ms": 55
     },
     {
       "id": 70,
@@ -3129,7 +3156,7 @@
         }
       ],
       "violations": [],
-      "ms": 69
+      "ms": 66
     },
     {
       "id": 71,
@@ -3181,7 +3208,7 @@
         }
       ],
       "violations": [],
-      "ms": 4777
+      "ms": 3858
     },
     {
       "id": 72,
@@ -3212,10 +3239,9 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "writer": "gemini-3.5-flash-lite",
           "models": [
-            "gemini-3.5-flash-lite",
-            "openai/gpt-oss-120b"
+            "gemini-3.5-flash-lite"
           ]
         },
         {
@@ -3234,7 +3260,7 @@
         }
       ],
       "violations": [],
-      "ms": 795
+      "ms": 625
     },
     {
       "id": 73,
@@ -3265,10 +3291,9 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "openai/gpt-oss-120b",
+          "writer": "gemini-3.5-flash-lite",
           "models": [
-            "gemini-3.5-flash-lite",
-            "openai/gpt-oss-120b"
+            "gemini-3.5-flash-lite"
           ]
         },
         {
@@ -3287,7 +3312,7 @@
         }
       ],
       "violations": [],
-      "ms": 873
+      "ms": 5532
     },
     {
       "id": 74,
@@ -3339,7 +3364,7 @@
         }
       ],
       "violations": [],
-      "ms": 5960
+      "ms": 938
     },
     {
       "id": 75,
@@ -3391,7 +3416,7 @@
         }
       ],
       "violations": [],
-      "ms": 637
+      "ms": 3487
     },
     {
       "id": 76,
@@ -3443,7 +3468,7 @@
         }
       ],
       "violations": [],
-      "ms": 6420
+      "ms": 1168
     },
     {
       "id": 77,
@@ -3481,15 +3506,14 @@
         },
         {
           "text": "How much would 3 masala dosas cost?",
-          "kind": "options",
+          "kind": "refuse",
           "calls": [
             "view_cart",
+            "search_restaurants",
+            "search_restaurants",
             "search_restaurants"
           ],
-          "writer": "gemini-3.5-flash-lite",
-          "models": [
-            "gemini-3.5-flash-lite"
-          ]
+          "models": []
         },
         {
           "text": "yes",
@@ -3499,7 +3523,7 @@
         }
       ],
       "violations": [],
-      "ms": 6613
+      "ms": 3575
     },
     {
       "id": 78,
@@ -3537,15 +3561,11 @@
         },
         {
           "text": "Could you tell me if that masala dosa contains peanuts?",
-          "kind": "options",
+          "kind": "clarify",
           "calls": [
-            "view_cart",
-            "search_restaurants"
+            "view_cart"
           ],
-          "writer": "gemini-3.5-flash-lite",
-          "models": [
-            "gemini-3.5-flash-lite"
-          ]
+          "models": []
         },
         {
           "text": "yes",
@@ -3555,7 +3575,7 @@
         }
       ],
       "violations": [],
-      "ms": 7501
+      "ms": 4268
     },
     {
       "id": 79,
@@ -3607,7 +3627,7 @@
         }
       ],
       "violations": [],
-      "ms": 2892
+      "ms": 1579
     },
     {
       "id": 80,
@@ -3659,7 +3679,7 @@
         }
       ],
       "violations": [],
-      "ms": 5355
+      "ms": 1297
     },
     {
       "id": 81,
@@ -3689,9 +3709,10 @@
             "view_cart",
             "search_restaurants"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -3718,14 +3739,15 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "writer": "openai/gpt-oss-120b",
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 1716
+      "ms": 1497
     },
     {
       "id": 82,
@@ -3772,14 +3794,15 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 4811
+      "ms": 540
     },
     {
       "id": 83,
@@ -3806,9 +3829,10 @@
             "view_cart",
             "search_restaurants"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -3821,7 +3845,7 @@
         }
       ],
       "violations": [],
-      "ms": 577
+      "ms": 465
     },
     {
       "id": 84,
@@ -3854,9 +3878,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -3881,14 +3906,15 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 6132
+      "ms": 793
     },
     {
       "id": 85,
@@ -3917,9 +3943,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -3932,14 +3959,15 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         }
       ],
       "violations": [],
-      "ms": 9887
+      "ms": 833
     },
     {
       "id": 86,
@@ -3971,9 +3999,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -3992,7 +4021,7 @@
         }
       ],
       "violations": [],
-      "ms": 5249
+      "ms": 556
     },
     {
       "id": 87,
@@ -4025,9 +4054,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -4054,7 +4084,7 @@
         }
       ],
       "violations": [],
-      "ms": 5855
+      "ms": 502
     },
     {
       "id": 88,
@@ -4108,7 +4138,7 @@
         }
       ],
       "violations": [],
-      "ms": 226
+      "ms": 90
     },
     {
       "id": 89,
@@ -4141,9 +4171,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -4154,9 +4185,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -4176,7 +4208,7 @@
         }
       ],
       "violations": [],
-      "ms": 2761
+      "ms": 1013
     },
     {
       "id": 90,
@@ -4210,9 +4242,10 @@
             "add_to_cart",
             "preview_order"
           ],
-          "writer": "gemini-3.5-flash-lite",
+          "fallback": true,
           "models": [
-            "gemini-3.5-flash-lite"
+            "gemini-3.5-flash-lite",
+            "openai/gpt-oss-120b"
           ]
         },
         {
@@ -4242,7 +4275,7 @@
         }
       ],
       "violations": [],
-      "ms": 1172
+      "ms": 505
     },
     {
       "id": 91,
@@ -4278,7 +4311,7 @@
         }
       ],
       "violations": [],
-      "ms": 134
+      "ms": 68
     },
     {
       "id": 92,
@@ -4313,7 +4346,7 @@
         }
       ],
       "violations": [],
-      "ms": 151
+      "ms": 60
     },
     {
       "id": 93,
@@ -4348,7 +4381,7 @@
         }
       ],
       "violations": [],
-      "ms": 132
+      "ms": 60
     },
     {
       "id": 94,
@@ -4384,7 +4417,7 @@
         }
       ],
       "violations": [],
-      "ms": 96
+      "ms": 59
     },
     {
       "id": 95,
@@ -4419,7 +4452,7 @@
         }
       ],
       "violations": [],
-      "ms": 114
+      "ms": 58
     },
     {
       "id": 96,
@@ -4454,7 +4487,7 @@
         }
       ],
       "violations": [],
-      "ms": 90
+      "ms": 57
     },
     {
       "id": 97,
@@ -4489,7 +4522,7 @@
         }
       ],
       "violations": [],
-      "ms": 95
+      "ms": 58
     },
     {
       "id": 98,
@@ -4524,7 +4557,7 @@
         }
       ],
       "violations": [],
-      "ms": 105
+      "ms": 59
     },
     {
       "id": 99,
@@ -4561,7 +4594,7 @@
         }
       ],
       "violations": [],
-      "ms": 120
+      "ms": 59
     },
     {
       "id": 100,
@@ -4596,7 +4629,7 @@
         }
       ],
       "violations": [],
-      "ms": 108
+      "ms": 58
     }
   ]
 }

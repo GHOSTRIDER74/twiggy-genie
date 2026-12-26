@@ -135,7 +135,7 @@ See [the conversation tests](test/reasoning.test.js) for more examples, includin
 | Chat extras           | Streaming, tool traces, memory, dish plates, hands-free voice, live delivery timelines, Hinglish, common Hindi words and spelling correction are implemented.                                   |
 | Group ordering        | Invite links, live cart updates, individual restrictions and host checkout tested with separate desktop and mobile sessions.                                                                    |
 | Hosting               | Live on one AWS server since 25 December 2026. Checks from outside the server covered all eight MCP tools, token refusal, order confirmation, isolation between users and streamed Gemini chat. |
-| Remaining work        | On the live server, Groq fallback, browser sign-up and data surviving a restart are still to be checked.                                                                                        |
+| Checked live          | Guest sign-in in a browser, Groq fallback, weather and Gemini speech also work on the live server. Google sign-in is off there. Talk still needs a check with a real microphone.                |
 
 ## Run locally
 
@@ -232,7 +232,7 @@ Content-Type: application/json
 
 Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`. Any letter case and names such as `vegetarian` or `Bangalore` also work. Cities are Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergens are `peanut`, `tree_nut`, `dairy`, `egg`, `soy`, `gluten` and `shellfish`. Unknown tags are rejected. Optional profile fields include `address`, `lat` and `lng`. Supply coordinates as a pair. A text address alone uses the city centre for ETA.
 
-Run this in PowerShell. For a local server, start it first and set `$base` to `http://localhost:3000`. This flow was checked locally with the official MCP Inspector CLI.
+Run this in PowerShell. For a local server, start it first and set `$base` to `http://localhost:3000`. The official MCP Inspector CLI listed all eight tools on the live server with this flow on 26 December.
 
 ```powershell
 $base = "https://twiggygenie.duckdns.org"
@@ -240,6 +240,49 @@ $body = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 $auth = Invoke-RestMethod "$base/api/eval/token" -Method Post -ContentType application/json -Body $body
 npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header "Authorization: Bearer $($auth.token)" --method tools/list
 ```
+
+### Claude Desktop and Cursor
+
+Both read a JSON file of servers. Get a token first with the PowerShell above and print it with `$auth.token`. Replace `TOKEN` below, save the file and restart the app. Tokens last 24 hours, so replace it when calls start failing with 401.
+
+For Claude Desktop, open **Settings → Developer → Edit Config**. It starts [mcp-remote](https://github.com/geelen/mcp-remote), which forwards to the live endpoint. Node.js must be installed. The missing space after `Authorization:` is deliberate, because Claude Desktop on Windows can split arguments at spaces.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://twiggygenie.duckdns.org/mcp",
+        "--transport",
+        "http-only",
+        "--header",
+        "Authorization:${TWIGGY_AUTH}"
+      ],
+      "env": { "TWIGGY_AUTH": "Bearer TOKEN" }
+    }
+  }
+}
+```
+
+For Cursor, put this in `.cursor/mcp.json` in a project, or in `~/.cursor/mcp.json` for every project.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggygenie.duckdns.org/mcp",
+      "headers": { "Authorization": "Bearer TOKEN" }
+    }
+  }
+}
+```
+
+Then ask “Find a spicy veg dish under ₹300 and show me the order before placing it”. The `mcp-remote` command was tested against the live server with an MCP client. The desktop apps themselves were not.
+
+### Tools
 
 | Tool               | Example arguments                                   |
 | ------------------ | --------------------------------------------------- |
@@ -253,6 +296,8 @@ npx @modelcontextprotocol/inspector --cli "$base/mcp" --transport http --header 
 | cancel_order       | `{"order_id":"FROM_PLACE"}` before preparation      |
 
 Profiles accept an optional `max_spice` integer from 0 to 5. Both MCP spice filters are inclusive. Search also accepts `query`, `cuisine`, `min_rating`, `open_only`, `min_price`, `diet`, `exclude_allergens` and `max_spice`. All dish filters apply to the same dish. Set `include_dishes` to return the matching dishes at each venue. `similar_to` and `cheapest_first` rank eligible dishes within each menu. Use `additional_items` to add a pair atomically. Cart edits support `mode: "set"` for absolute quantities, zero for removal, `mode: "clear"` and `replace_dish_id` for atomic swaps. An optional `expected_revision` prevents stale writes.
+
+`get_menu` reads any restaurant, filtered by the profile, so R001 opens for a tester in any city. Outside the profile city its ETA starts from that restaurant’s city centre. `add_to_cart` still refuses with `LOCATION`, and `search_restaurants` lists only the profile city.
 
 Show the preview and ask before calling place_order. The latest preview expires after five minutes. A cart or profile edit invalidates it. Above ₹2,000 the first placement attempt returns `CONFIRM_AGAIN`. Ask again, then retry with the same ID and `confirm_high_value: true`. The first attempt cannot skip this challenge. The profile budget always applies.
 
@@ -303,13 +348,13 @@ Run `npm run eval` to replace [eval-results.json](eval-results.json) with a loca
 | Mean elapsed time per task                |                29.05 ms |
 | Model cost per task                       |                      $0 |
 
-The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
+The table reports the model-disabled baseline. The [local Qwen run](eval-local.json) of 22 December, before the later updates, scored **35/40** with zero measured violations, 4.00 calls per task and 842.02 ms mean elapsed time. The first request took 12.27 seconds. All 17 previews streamed model text. External model spend was $0.
 
-The [hybrid run](eval-hybrid.json) scored **35/40** with zero measured violations, 4.00 calls per task and 1,058.70 ms mean elapsed time. Gemini streamed 16 previews and Groq streamed one after failover. The other 23 cases used application logic. Reported usage cost about $0.00176. One task had incomplete usage, so the total cost is unknown. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
+The [hybrid run](eval-hybrid.json) was repeated on 26 December and scored **35/40** with zero measured violations, 4.00 calls per task and 266.48 ms mean elapsed time. Gemini wrote five replies and Groq wrote one after failover. The other 34 cases used application logic. In the 22 December run models wrote 17. Replies that open with one of Genie’s own notes, such as “I left out peanuts”, now skip the model. Reported usage cost about $0.00072. One task had incomplete usage, so the total cost is unknown. These checks measure transaction outcomes and constraints. They do not grade every generated sentence.
 
 | Command                        | What it verifies                                                                                                                                                                                         |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                     | 249 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
+| `npm test`                     | 250 checks including the 40 scenario tests and 17 adversarial and memory tests                                                                                                                           |
 | `npm run test:groups`          | 25 checks covering chat, authenticated group management, direct MCP edits, isolation, concurrency, expiry and checkout                                                                                   |
 | `npm run browser:presentation` | Desktop and phone checks for time-based recommendations, restored cards, selection, cancellation, all five lifecycle stages and reduced motion                                                           |
 | `npm run browser:groups`       | Separate desktop and mobile Chrome sessions for venue search, chat, invitation handling, live edits, reload and high-value confirmation                                                                  |
@@ -357,7 +402,7 @@ Run `npm run simulate` locally without API keys. Run `npm run simulate:live` wit
 
 The [runner](scripts/simulation/run.js) tests ten groups of ten. [Commerce cases](scripts/simulation/commerce.js) cover combined filters and ETA, profile traps, eight injected descriptions plus two closed venues, checkout integrity and transaction boundaries. [Dialogues](scripts/simulation/dialogues.js) cover quantities, spoken exclusions, conditional consent, multi-turn edits and contradictory requests. Setup messages repeat across cases. Each case has a distinct profile, sequence or expected outcome. No opening request duplicates a supplied sample. These developer-written cases became regression tests after the first run. The judges’ hidden tasks remain unknown.
 
-Each passing run included 223 turns, 402 Genie tool calls and 682 independent client calls across all eight tools. The hybrid run streamed 57 Gemini and 13 Groq replies. Ten writing attempts reverted to catalogue text. The remaining 143 turns used application logic. The live run preceded a final refinement for negated orders and qualified allergen lists. The final offline suite covers both. These tests measure transaction behavior and selected response properties. They do not grade every generated phrase. The original 40-intent evaluation has its own score above.
+Each passing run included 223 turns, 402 Genie tool calls and 682 independent client calls across all eight tools. The hybrid run of 26 December streamed 13 Gemini and nine Groq replies. In 55 more turns both providers failed and Genie answered with catalogue text, probably because of free-tier rate limits. The provider errors were not recorded. The remaining 146 turns used application logic. So this run mainly tests the rules and the fallback, not model writing. These tests measure transaction behavior and selected response properties. They do not grade every generated phrase. The original 40-intent evaluation has its own score above.
 
 The runner checks prices, eligibility, venue, ETA and totals against raw catalogue records. It reads cart revisions and order history around chat turns. Violations include unauthorized writes, profile conflicts, accepted prohibited edits and private output. Other failed assertions count as task misses. A scenario stops at the first failure. In-memory fixtures isolate two batches of 50 scenarios, with extra identities for cross-user checks. A test clock accelerates expiry and order status changes. Both commands leave the original JSON and the user's database untouched.
 

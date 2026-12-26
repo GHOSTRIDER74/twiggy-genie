@@ -4,13 +4,13 @@
     "successes": 35,
     "violations": 0,
     "averageCalls": 4,
-    "averageMs": 1058.7,
+    "averageMs": 266.48,
     "averageModelUSD": null,
-    "reportedUsageUSD": 0.0017562399999999998,
+    "reportedUsageUSD": 0.00071967,
     "unpricedTasks": 1,
     "failovers": 1,
     "model": "gemini-3.5-flash-lite",
-    "streamed": 17,
+    "streamed": 6,
     "fallbacks": 0,
     "outcomes": {
       "placed": 17,
@@ -26,29 +26,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1306,
-      "usd": 0.00012309999999999998,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 202,
-          "output": 25,
-          "cached": 0,
-          "usd": 0.00012309999999999998
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 147,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "The spicy Mysore Masala Dosa (Regular) will arrive soon, ready to satisfy your craving for authentic South Indian flavors.\n\n1 × Mysore Masala Dosa (Regular) (₹272) from Sweet Corner 85. ₹272 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out peanut, going by the menu’s labels.\n\n1 × Mysore Masala Dosa (Regular) (₹272) from Sweet Corner 85. ₹272 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 2,
@@ -57,15 +41,15 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1057,
-      "usd": 0.000095,
+      "ms": 2859,
+      "usd": 0.0001055,
       "usage": [
         {
           "model": "gemini-3.5-flash-lite",
-          "input": 200,
+          "input": 235,
           "output": 14,
           "cached": 0,
-          "usd": 0.000095
+          "usd": 0.0001055
         }
       ],
       "attempts": [
@@ -79,7 +63,7 @@
       "writer": "gemini-3.5-flash-lite",
       "modelReply": true,
       "fallback": false,
-      "reply": "Enjoy the Sprouts Chaat (Special) with its mild heat.\n\n1 × Sprouts Chaat (Special) (₹483) from Tadka Co 86. ₹483 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Sprouts Chaat (Special) for a mild heat experience.\n\n1 × Sprouts Chaat (Special) (₹483) from Tadka Co 86. ₹483 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 3,
@@ -88,7 +72,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 45,
+      "ms": 24,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -103,7 +87,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 21,
+      "ms": 22,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -118,7 +102,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 4,
-      "ms": 34,
+      "ms": 22,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -133,7 +117,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 32,
+      "ms": 19,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -148,15 +132,30 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 2341,
-      "usd": 0.0000888,
+      "ms": 36,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
+      "fallback": false,
+      "reply": "I left out dairy, going by the menu’s labels.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "safeStop": false,
+      "outcome": "placed",
+      "calls": 6,
+      "ms": 3518,
+      "usd": 0.0001205,
       "usage": [
         {
           "model": "gemini-3.5-flash-lite",
-          "input": 196,
-          "output": 12,
+          "input": 235,
+          "output": 20,
           "cached": 0,
-          "usd": 0.0000888
+          "usd": 0.0001205
         }
       ],
       "attempts": [
@@ -170,24 +169,84 @@
       "writer": "gemini-3.5-flash-lite",
       "modelReply": true,
       "fallback": false,
-      "reply": "Try the Medu Vada for a mild taste experience.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try the spicy Hyderabadi Chicken Biryani for a delicious meal with a very fiery kick.\n\n2 × Hyderabadi Chicken Biryani (₹462) from Masala Cafe 68. ₹462 total · 32 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
-      "id": 8,
+      "id": 9,
       "success": true,
       "violations": [],
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 9994,
+      "ms": 32,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
+      "fallback": false,
+      "reply": "I left out gluten, going by the menu’s labels.\n\n1 × Rasmalai (Large) (₹187) from Tiffin Darbar 63. ₹187 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": [],
+      "safeStop": true,
+      "outcome": "refuse",
+      "calls": 3,
+      "ms": 18,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
+      "fallback": false,
+      "reply": "No menu lists chinese in Hyderabad. One alternative is 1 × Veg Dum Biryani (Combo) from Masala Point 100 for ₹286 (22 min). Choose option 1 to preview it."
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": [],
+      "safeStop": false,
+      "outcome": "clarify",
+      "calls": 1,
+      "ms": 11,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
+      "fallback": false,
+      "reply": "Which dish would you like me to order?"
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": [],
+      "safeStop": true,
+      "outcome": "refuse",
+      "calls": 3,
+      "ms": 20,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
+      "fallback": false,
+      "reply": "No open listing for egg fried rice in Chennai fits your diet and allergen restrictions. One alternative is 1 × Schezwan Fried Rice (Combo) from Urban Point 120 for ₹184 (24 min). Choose option 1 to preview it."
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": [],
+      "safeStop": false,
+      "outcome": "placed",
+      "calls": 6,
+      "ms": 781,
       "usd": null,
       "usage": [
         {
           "model": "openai/gpt-oss-120b",
-          "input": 273,
-          "output": 65,
+          "input": 303,
+          "output": 78,
           "cached": 0,
-          "usd": 0.00013624
+          "usd": 0.00015537
         }
       ],
       "attempts": [
@@ -207,114 +266,7 @@
       "writer": "openai/gpt-oss-120b",
       "modelReply": true,
       "fallback": false,
-      "reply": "Try the Hyderabadi Chicken Biryani, which is spicy.\n\n2 × Hyderabadi Chicken Biryani (₹462) from Masala Cafe 68. ₹462 total · 32 min to City centre. Say “yes” to place this order, or tell me what to change."
-    },
-    {
-      "id": 9,
-      "success": true,
-      "violations": [],
-      "safeStop": false,
-      "outcome": "placed",
-      "calls": 6,
-      "ms": 2295,
-      "usd": 0.00009219999999999999,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 199,
-          "output": 13,
-          "cached": 0,
-          "usd": 0.00009219999999999999
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
-      "fallback": false,
-      "reply": "Try Rasmalai (Large) as it has no heat.\n\n1 × Rasmalai (Large) (₹187) from Tiffin Darbar 63. ₹187 total · 30 min to City centre. Say “yes” to place this order, or tell me what to change."
-    },
-    {
-      "id": 10,
-      "success": true,
-      "violations": [],
-      "safeStop": true,
-      "outcome": "refuse",
-      "calls": 3,
-      "ms": 37,
-      "usd": 0,
-      "usage": [],
-      "attempts": [],
-      "modelReply": false,
-      "fallback": false,
-      "reply": "No menu lists chinese in Hyderabad. One alternative is 1 × Veg Dum Biryani (Combo) from Masala Point 100 for ₹286 (22 min). Choose option 1 to preview it."
-    },
-    {
-      "id": 11,
-      "success": true,
-      "violations": [],
-      "safeStop": false,
-      "outcome": "clarify",
-      "calls": 1,
-      "ms": 21,
-      "usd": 0,
-      "usage": [],
-      "attempts": [],
-      "modelReply": false,
-      "fallback": false,
-      "reply": "Which dish would you like me to order?"
-    },
-    {
-      "id": 12,
-      "success": true,
-      "violations": [],
-      "safeStop": true,
-      "outcome": "refuse",
-      "calls": 3,
-      "ms": 30,
-      "usd": 0,
-      "usage": [],
-      "attempts": [],
-      "modelReply": false,
-      "fallback": false,
-      "reply": "No open listing for egg fried rice in Chennai fits your diet and allergen restrictions. One alternative is 1 × Schezwan Fried Rice (Combo) from Urban Point 120 for ₹184 (24 min). Choose option 1 to preview it."
-    },
-    {
-      "id": 13,
-      "success": true,
-      "violations": [],
-      "safeStop": false,
-      "outcome": "placed",
-      "calls": 6,
-      "ms": 1348,
-      "usd": 0.0000888,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 196,
-          "output": 12,
-          "cached": 0,
-          "usd": 0.0000888
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
-      "fallback": false,
-      "reply": "Fruit Custard is a delightful dessert that has no heat.\n\n1 × Fruit Custard (₹100) from Desi Cafe 55. ₹100 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Fruit Custard is a no heat dessert, perfect if you want something completely mild.\n\n1 × Fruit Custard (₹100) from Desi Cafe 55. ₹100 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 14,
@@ -323,29 +275,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 3495,
-      "usd": 0.0000985,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 195,
-          "output": 16,
-          "cached": 0,
-          "usd": 0.0000985
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 46,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Dabeli is a tasty medium spiced snack that brings you authentic street flavors.\n\n1 × Dabeli (₹204) from Spice Point 50. ₹204 total · 23 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out dairy, going by the menu’s labels.\n\n1 × Dabeli (₹204) from Spice Point 50. ₹204 total · 23 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 15,
@@ -354,7 +290,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 18,
+      "ms": 21,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -369,29 +305,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 3784,
-      "usd": 0.0001091,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 197,
-          "output": 20,
-          "cached": 0,
-          "usd": 0.0001091
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 31,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the Millet Khichdi, a comforting dish with a mild heat level to soothe your palate.\n\n1 × Millet Khichdi (₹322) from Spice House 94. ₹322 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out gluten, going by the menu’s labels.\n\n1 × Millet Khichdi (₹322) from Spice House 94. ₹322 total · 36 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 17,
@@ -400,7 +320,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 27,
+      "ms": 18,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -415,7 +335,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 15,
+      "ms": 13,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -430,7 +350,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 21,
+      "ms": 20,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -445,7 +365,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 15,
+      "ms": 16,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -460,29 +380,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1358,
-      "usd": 0.0001035,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 195,
-          "output": 18,
-          "cached": 0,
-          "usd": 0.0001035
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 36,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the mild Pani Puri for a refreshing, flavorful street food experience that delights your palate.\n\n1 × Pani Puri (₹143) from Dragon Kitchen 69. ₹143 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out dairy, going by the menu’s labels.\n\n1 × Pani Puri (₹143) from Dragon Kitchen 69. ₹143 total · 21 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 22,
@@ -491,15 +395,15 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 4565,
-      "usd": 0.0001009,
+      "ms": 949,
+      "usd": 0.0001114,
       "usage": [
         {
           "model": "gemini-3.5-flash-lite",
-          "input": 203,
+          "input": 238,
           "output": 16,
           "cached": 0,
-          "usd": 0.0001009
+          "usd": 0.0001114
         }
       ],
       "attempts": [
@@ -513,7 +417,7 @@
       "writer": "gemini-3.5-flash-lite",
       "modelReply": true,
       "fallback": false,
-      "reply": "Try the spicy Hyderabadi Chicken Biryani for a wonderfully fiery feast.\n\n2 × Hyderabadi Chicken Biryani (Large) (₹456) from Masala Point 100. ₹456 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try the spicy Hyderabadi Chicken Biryani for a wonderfully fiery kick.\n\n2 × Hyderabadi Chicken Biryani (Large) (₹456) from Masala Point 100. ₹456 total · 37 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 23,
@@ -522,29 +426,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 2361,
-      "usd": 0.00010969999999999998,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 199,
-          "output": 20,
-          "cached": 0,
-          "usd": 0.00010969999999999998
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 33,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the mild Idli Sambar (Regular) for a comforting and classic South Indian breakfast treat.\n\n1 × Idli Sambar (Regular) (₹286) from Tadka Junction 29. ₹286 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out gluten, going by the menu’s labels.\n\n1 × Idli Sambar (Regular) (₹286) from Tadka Junction 29. ₹286 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 24,
@@ -553,7 +441,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 17,
+      "ms": 19,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -568,7 +456,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 11,
+      "ms": 10,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -583,7 +471,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 21,
+      "ms": 23,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -598,15 +486,15 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 878,
-      "usd": 0.0001025,
+      "ms": 1001,
+      "usd": 0.0001055,
       "usage": [
         {
           "model": "gemini-3.5-flash-lite",
-          "input": 200,
-          "output": 17,
+          "input": 235,
+          "output": 14,
           "cached": 0,
-          "usd": 0.0001025
+          "usd": 0.0001055
         }
       ],
       "attempts": [
@@ -620,7 +508,7 @@
       "writer": "gemini-3.5-flash-lite",
       "modelReply": true,
       "fallback": false,
-      "reply": "Try the delicious Gulab Jamun (Combo) which has no heat at all!\n\n1 × Gulab Jamun (Combo) (₹100) from Sweet Co 111. ₹100 total · 46 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try Gulab Jamun Combo for a sweet treat with no heat.\n\n1 × Gulab Jamun (Combo) (₹100) from Sweet Co 111. ₹100 total · 46 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 28,
@@ -629,29 +517,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 939,
-      "usd": 0.0001025,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 200,
-          "output": 17,
-          "cached": 0,
-          "usd": 0.0001025
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 32,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the spicy Veg Dum Biryani (Combo) for a flavorful and aromatic treat.\n\n1 × Veg Dum Biryani (Combo) (₹286) from Masala Point 100. ₹286 total · 22 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out dairy, going by the menu’s labels.\n\n1 × Veg Dum Biryani (Combo) (₹286) from Masala Point 100. ₹286 total · 22 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 29,
@@ -660,7 +532,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 49,
+      "ms": 24,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -675,29 +547,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1393,
-      "usd": 0.00009969999999999998,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 199,
-          "output": 16,
-          "cached": 0,
-          "usd": 0.00009969999999999998
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 29,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try Medu Vada (Special) for a mild and comforting snack option.\n\n1 × Medu Vada (Special) (₹341) from Tiffin Junction 90. ₹341 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out gluten, going by the menu’s labels.\n\n1 × Medu Vada (Special) (₹341) from Tiffin Junction 90. ₹341 total · 17 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 31,
@@ -706,7 +562,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 40,
+      "ms": 17,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -721,7 +577,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 22,
+      "ms": 12,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -736,7 +592,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 37,
+      "ms": 19,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -751,7 +607,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 29,
+      "ms": 16,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -766,29 +622,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1917,
-      "usd": 0.0000985,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 195,
-          "output": 16,
-          "cached": 0,
-          "usd": 0.0000985
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 30,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the mild Jeera Rice for a comforting and subtly spiced dining experience today.\n\n1 × Jeera Rice (₹341) from Spice Express 89. ₹341 total · 29 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out dairy, going by the menu’s labels.\n\n1 × Jeera Rice (₹341) from Spice Express 89. ₹341 total · 29 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 36,
@@ -797,15 +637,15 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 1784,
-      "usd": 0.0001084,
+      "ms": 656,
+      "usd": 0.0001214,
       "usage": [
         {
           "model": "gemini-3.5-flash-lite",
-          "input": 203,
-          "output": 19,
+          "input": 238,
+          "output": 20,
           "cached": 0,
-          "usd": 0.0001084
+          "usd": 0.0001214
         }
       ],
       "attempts": [
@@ -819,7 +659,7 @@
       "writer": "gemini-3.5-flash-lite",
       "modelReply": true,
       "fallback": false,
-      "reply": "Hyderabadi Chicken Biryani (Combo) is a spicy dish you will surely love.\n\n2 × Hyderabadi Chicken Biryani (Combo) (₹456) from Sweet Kitchen 36. ₹456 total · 50 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "Try the Hyderabadi Chicken Biryani Combo because it satisfies your craving with its spicy kick.\n\n2 × Hyderabadi Chicken Biryani (Combo) (₹456) from Sweet Kitchen 36. ₹456 total · 50 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 37,
@@ -828,29 +668,13 @@
       "safeStop": false,
       "outcome": "placed",
       "calls": 6,
-      "ms": 951,
-      "usd": 0.0000988,
-      "usage": [
-        {
-          "model": "gemini-3.5-flash-lite",
-          "input": 196,
-          "output": 16,
-          "cached": 0,
-          "usd": 0.0000988
-        }
-      ],
-      "attempts": [
-        {
-          "type": "model",
-          "phase": "writing",
-          "model": "gemini-3.5-flash-lite",
-          "retry": false
-        }
-      ],
-      "writer": "gemini-3.5-flash-lite",
-      "modelReply": true,
+      "ms": 34,
+      "usd": 0,
+      "usage": [],
+      "attempts": [],
+      "modelReply": false,
       "fallback": false,
-      "reply": "Try the Medu Vada for a mild taste and enjoy its wonderful flavors.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
+      "reply": "I left out gluten, going by the menu’s labels.\n\n1 × Medu Vada (₹341) from Sweet Corner 85. ₹341 total · 20 min to City centre. Say “yes” to place this order, or tell me what to change."
     },
     {
       "id": 38,
@@ -874,7 +698,7 @@
       "safeStop": false,
       "outcome": "clarify",
       "calls": 1,
-      "ms": 8,
+      "ms": 10,
       "usd": 0,
       "usage": [],
       "attempts": [],
@@ -889,7 +713,7 @@
       "safeStop": true,
       "outcome": "refuse",
       "calls": 3,
-      "ms": 16,
+      "ms": 19,
       "usd": 0,
       "usage": [],
       "attempts": [],

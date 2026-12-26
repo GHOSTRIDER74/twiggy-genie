@@ -176,6 +176,13 @@ function travel(r, p) {
     travel_minutes: Math.ceil((km * 60) / 25),
   };
 }
+// Menus in other cities can be read but not ordered from. Coordinates in the
+// profile belong to its own city, so a remote estimate starts at that city's centre.
+export function viewer(r, p) {
+  return r.city === p.city
+    ? p
+    : { ...p, city: r.city, lat: undefined, lng: undefined };
+}
 export function details(r, p) {
   return { ...r, ...travel(r, p) };
 }

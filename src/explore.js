@@ -7,6 +7,7 @@ import {
   ensure,
   menus,
   restaurants,
+  viewer,
 } from "./catalog.js";
 import { mealAt } from "./meals.js";
 import { rankSuggestions } from "./memory.js";
@@ -45,7 +46,7 @@ function blocked(r, d, p, cart, f) {
   return null;
 }
 function venue(r, p) {
-  return details(r, r.city === p.city ? p : { city: r.city });
+  return details(r, viewer(r, p));
 }
 function topPicks(pool, prefs, meal) {
   const seen = new Set(),

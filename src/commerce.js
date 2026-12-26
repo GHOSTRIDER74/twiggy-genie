@@ -4,6 +4,7 @@ import {
   byDish,
   compatible,
   details,
+  viewer,
   matches,
   search,
   ensure,
@@ -105,7 +106,7 @@ function local(r, p) {
   ensure(
     r && r.city === p.city,
     "LOCATION",
-    "Restaurant unavailable in your city",
+    "This restaurant is outside your delivery city. You can read its menu but not order from it.",
     404,
   );
   return r;
@@ -211,11 +212,12 @@ export const tools = {
     (_, u, a) => ({ restaurants: search(u.profile, a) }),
   ),
   get_menu: spec(
-    "Read compatible menu items with dish IDs and ETA. Include group_id for the shared venue and group restrictions.",
+    "Read compatible menu items with dish IDs and ETA. Any city can be read, but orders only work in the profile city. Include group_id for the shared venue and group restrictions.",
     { restaurant_id: key, group_id: groupKey, ...filters },
     z.object({ restaurant, dishes: z.array(item) }),
     (db, u, a) => {
-      const r = local(byRestaurant.get(a.restaurant_id), u.profile);
+      const r = byRestaurant.get(a.restaurant_id);
+      ensure(r, "RESTAURANT", "Restaurant not found", 404);
       if (a.group_id) {
         const g = roomFor(db, u.uid, a.group_id);
         ensure(
@@ -230,10 +232,8 @@ export const tools = {
           dishes: matches(r, p, a).filter((d) => eligible.has(d.id)),
         };
       }
-      return {
-        restaurant: details(r, u.profile),
-        dishes: matches(r, u.profile, a),
-      };
+      const p = viewer(r, u.profile);
+      return { restaurant: details(r, p), dishes: matches(r, p, a) };
     },
   ),
   add_to_cart: spec(

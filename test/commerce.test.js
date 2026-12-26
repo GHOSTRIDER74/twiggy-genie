@@ -66,6 +66,27 @@ test("direct IDs cannot bypass diet, allergy, city, closed or cart budget", asyn
   assert.throws(() => a("add_to_cart", add), /budget/);
   assert.equal(a("view_cart", {}).total, 272);
 });
+test("menus in other cities can be read but not ordered from", async (t) => {
+  const far = { city: "Mumbai", diet: "veg", allergens: ["peanut"] };
+  const { a } = await setup(t, profile.parse(far));
+  const menu = a("get_menu", { restaurant_id: "R001" });
+  assert.equal(menu.restaurant.city, "Bengaluru");
+  assert.ok(menu.dishes.some((d) => d.id === "D0001"));
+  assert.ok(menu.dishes.every((d) => compatible(d, profile.parse(far))));
+  assert.throws(() => a("add_to_cart", { dish_id: "D0001" }), {
+    code: "LOCATION",
+  });
+  assert.equal(a("view_cart", {}).total, 0);
+  assert.throws(() => a("get_menu", { restaurant_id: "R999" }), {
+    code: "RESTAURANT",
+  });
+  // Coordinates in Mumbai must not become a 1,000 km delivery estimate.
+  const pinned = await setup(
+    t,
+    profile.parse({ ...far, lat: 19.07, lng: 72.87 }),
+  );
+  assert.deepEqual(pinned.a("get_menu", { restaurant_id: "R001" }), menu);
+});
 test("user binding, expiry, revision, single use and simulator", async (t) => {
   const { a, b, advance } = await setup(t);
   a("add_to_cart", add);
